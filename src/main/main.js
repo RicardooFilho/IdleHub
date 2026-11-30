@@ -1,23 +1,22 @@
-const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, Notification, shell, dialog, protocol, net, powerMonitor, clipboard } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, Notification, shell, dialog, protocol, net, powerMonitor } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const config = require('./config');
 const { BUNDLED, PRESETS, gameFromPreset, sanitizeGame, migrateSessionTaken, migrateReconnecting } = require('./games');
 const { createCatalog, syncGame, baseOf } = require('./catalog');
 const { AccountManager } = require('./accounts');
+const { VoteStore } = require('./votetimer');
 const { IdleLive } = require('./idlelive');
 const { PanelView } = require('./panel');
 const { setupPower } = require('./power');
 const { attachShortcuts } = require('./shortcuts');
+const devreload = require('./devreload');
 const { createRemote } = require('./remote');
 const { MetricsTracker } = require('./metrics');
 const { createEventLog, summarize } = require('./events');
 const { setupAway } = require('./away');
 const daily = require('./daily');
-const groups = require('./groups');
 const { ExtensionStore } = require('./extensions');
-const { createVault, createClipboardGuard } = require('./vault');
-const { canFill, runFill } = require('./loginfill');
 const { UserScriptStore } = require('./userscript-store');
 const { createManualFetch } = require('./netfetch');
 
@@ -61,15 +60,18 @@ function serveUi() {
   });
 }
 
-// Abrir com o Windows: em dev (npm start) o exe é o electron.exe genérico, e sem a pasta do app
-// ele abriria a tela vazia do Electron no lugar do IdleHub. Empacotado, o exe já é o app.
-const loginItem = () => (app.isPackaged ? {} : { path: process.execPath, args: [path.resolve(APP_ROOT)] });
+// Abrir com o Windows: em dev o exe é o electron.exe genérico, e sem a pasta do app ele abriria a
+// tela vazia do Electron no lugar do IdleHub. Empacotado, o exe já é o app. Fora do instalador, abre
+// em modo dev: senão a cópia aberta no login ocupa o lugar (uma cópia só) e o atalho dev só a mostra.
+const loginItem = () => (app.isPackaged ? {} : { path: process.execPath, args: [path.resolve(APP_ROOT), '--dev'] });
 const getOpenAtLogin = () => app.getLoginItemSettings(loginItem()).openAtLogin;
 const setOpenAtLogin = (on) => app.setLoginItemSettings({ openAtLogin: !!on, ...loginItem() });
 
-// Versões antigas gravaram em dev só o electron.exe (sem a pasta): troca pela entrada certa.
+// Versões antigas gravaram em dev só o electron.exe, ou ele com a pasta mas sem --dev: troca pela entrada certa.
 function fixLoginItem() {
-  if (!app.isPackaged && app.getLoginItemSettings().openAtLogin && !getOpenAtLogin()) setOpenAtLogin(true);
+  if (app.isPackaged || getOpenAtLogin()) return;
+  const old = [[], [path.resolve(APP_ROOT)]].some((args) => app.getLoginItemSettings({ path: process.execPath, args }).openAtLogin);
+  if (old) setOpenAtLogin(true);
 }
 
 let cfg;
@@ -80,8 +82,6 @@ let idlelive = null;
 let panel = null;
 let remote = null;
 let extensions = null; // extensões do Chrome por conta (extensions.js)
-let vault = null; // cofre de logins (vault.js): usuário, senha e 2FA criptografados
-let clip = null; // copiar do cofre e limpar a área de transferência depois (vault.js)
 let userscripts = null; // scripts de usuário por conta (userscript-store.js)
 const tracker = new MetricsTracker(); // histórico de CPU e memória (metrics.js)
 let events = null;
@@ -89,11 +89,37 @@ let away = null;
 let dailyJob = null;
 let catalog = null; // lista de jogos prontos (do app + baixada da internet)
 let quitting = false;
+// npm run dev: a interface se recarrega sozinha quando o código dela muda (devreload.js). Nunca no app instalado.
+// let: abrir o atalho dev com o app já aberto sem --dev liga o modo na hora (second-instance).
+let DEV = !app.isPackaged && process.argv.includes('--dev');
 let trayHintShown = false;
 let emitQueued = false;
 let rev = 0; // sobe quando a config muda por fora da interface (bandeja): ela vê e busca de novo
 
 const saveConfig = () => config.save(cfg);
+
+// Só a página da interface recarrega: as contas e o Painel são outras páginas e seguem rodando.
+let devWatching = false;
+function startDevReload() {
+  if (devWatching) return;
+  devWatching = true;
+  devreload.watchSource({
+    root: path.join(__dirname, '..'),
+    onUi: () => win && !win.isDestroyed() && win.webContents.reloadIgnoringCache(),
+    log: (m) => console.warn('[dev]', m),
+  });
+}
+
+// Abriram o app de novo (atalho, menu Iniciar). Veio com --dev e esta cópia abriu sem: liga o modo
+// dev aqui mesmo, sem fechar as contas, e recarrega a interface para pegar o código de agora.
+function onSecondInstance(_e, argv) {
+  if (!app.isPackaged && !DEV && argv.includes('--dev')) {
+    DEV = true;
+    startDevReload();
+    win?.webContents.reloadIgnoringCache();
+  }
+  showWindow();
+}
 
 function showWindow() {
   if (!win) return;
@@ -176,34 +202,15 @@ function updateTrayMenu() {
   tray.setToolTip(`IdleHub — ${running}/${all.length} contas rodando`);
 }
 
-// Troca de grupo ou perfil (interface e bandeja): dorme o que sobra e acorda o resto em fila (accounts.js).
-function applyPlan(plan) {
-  if (plan.error) return { ok: false, error: plan.error };
-  if (plan.settings) {
-    Object.assign(cfg.settings, plan.settings);
-    for (const rt of mgr.rt.values()) rt.muted = undefined; // o som é refeito no applyLayout
-  }
-  mgr.applyArrangement(plan, plan.name);
-  mgr.applyLayout();
-  rev++;
-  return { ok: true, name: plan.name, wake: plan.wake.length, sleep: plan.sleep.length };
-}
+// Chaves "idDoJogo:idDaConta" de todas as contas (as mesmas de accounts.js e da interface).
 
-// Menu da bandeja. Refeito quando os perfis mudam (o submenu Perfis lista os salvos).
+// Menu da bandeja.
 function buildTrayMenu() {
   if (!tray) return;
-  const profiles = cfg.profiles.map((p) => ({
-    label: p.name,
-    click: () => {
-      const r = applyPlan(groups.planProfile(cfg, p.id));
-      notify(r.ok ? `Perfil ${r.name}` : 'Perfil não aplicado', r.ok ? `${r.wake} acordando e ${r.sleep} dormindo.` : r.error, undefined, { phone: false });
-    },
-  }));
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: 'Abrir painel', click: showWindow },
       { type: 'separator' },
-      { label: 'Perfis', submenu: profiles.length ? profiles : [{ label: 'Nenhum perfil salvo', enabled: false }] },
       { label: 'Acordar todas as contas', click: () => mgr.gameAction(null, 'wake-all') },
       { label: 'Dormir todas as contas', click: () => mgr.gameAction(null, 'sleep-all') },
       { type: 'separator' },
@@ -283,7 +290,6 @@ function registerIpc() {
     dataPath: app.getPath('userData'),
     openAtLogin: getOpenAtLogin(),
     rev,
-    groupColors: groups.COLORS,
     idlelive: idlelive.snapshot(),
   }));
 
@@ -377,16 +383,11 @@ function registerIpc() {
     if (idx >= 0) {
       const removed = cfg.games[idx].accounts.filter((a) => !game.accounts.some((b) => b.id === a.id));
       cfg.games[idx] = game;
-      removed.forEach((a) => {
-        mgr.forget(game.id, a.id);
-        vault.remove(`${game.id}:${a.id}`); // o login do cofre sai junto com a conta
-      });
+      removed.forEach((a) => mgr.forget(game.id, a.id));
     } else {
       cfg.games.push(game);
     }
-    groups.normalize(cfg); // conta removida sai dos grupos e dos perfis
     saveConfig();
-    buildTrayMenu();
     mgr.sync();
     extensions.pruneAccounts();
     userscripts.pruneAccounts();
@@ -397,16 +398,11 @@ function registerIpc() {
     const g = cfg.games.find((x) => x.id === id);
     if (!g) return cfg;
     cfg.games = cfg.games.filter((x) => x.id !== id);
-    groups.normalize(cfg);
     saveConfig();
-    buildTrayMenu();
     mgr.sync();
     extensions.pruneAccounts();
     userscripts.pruneAccounts();
-    g.accounts.forEach((a) => {
-      mgr.forget(g.id, a.id);
-      vault.remove(`${g.id}:${a.id}`);
-    });
+    g.accounts.forEach((a) => mgr.forget(g.id, a.id));
     return cfg;
   });
 
@@ -504,31 +500,6 @@ function registerIpc() {
     return bad ? { ok: false, error: bad.error || 'Não consegui enviar.' } : { ok: true };
   });
 
-  // Grupos e perfis. kind: 'group' | 'profile'. Perfil novo guarda a arrumação de agora (contas acordadas, tamanho-base e som).
-  ipcMain.handle('arrangement:save', (_e, kind, raw) => {
-    const known = new Set(groups.accountKeys(cfg));
-    const [list, max, item] =
-      kind === 'group' ? [cfg.groups, groups.MAX_GROUPS, groups.sanitizeGroup(raw, known)] : [cfg.profiles, groups.MAX_PROFILES, groups.snapshotProfile(cfg, raw?.name, raw?.id)];
-    const i = list.findIndex((x) => x.id === item.id);
-    if (i < 0 && list.length >= max) return { ok: false, error: `Chegou no limite de ${max}. Apague algum para criar outro.` };
-    if (i >= 0) list[i] = item;
-    else list.push(item);
-    saveConfig();
-    buildTrayMenu();
-    return { ok: true, config: cfg };
-  });
-  ipcMain.handle('arrangement:delete', (_e, kind, id) => {
-    const key = kind === 'group' ? 'groups' : 'profiles';
-    cfg[key] = cfg[key].filter((x) => x.id !== id);
-    saveConfig();
-    buildTrayMenu();
-    return { ok: true, config: cfg };
-  });
-  ipcMain.handle('arrangement:apply', (_e, kind, id) => {
-    const r = applyPlan(kind === 'group' ? groups.planGroup(cfg, id) : groups.planProfile(cfg, id));
-    return { ...r, config: cfg };
-  });
-
   // Extensões do Chrome (TAG-34/36): instalar sempre passa por uma análise (prepare) e pelo "sim" da pessoa (confirm).
   // Depois de mudar o que roda numa conta, a conta é recarregada (mgr.applyExtensions).
   const applied = async (r) => {
@@ -553,70 +524,11 @@ function registerIpc() {
     if (r.ok) await mgr.applyExtensions([String(key)]);
     return r;
   });
-
-  // Cofre de logins (TAG-19). A interface só recebe o usuário e se tem senha, notas e 2FA; senha, notas e segredo do 2FA
-  // ficam aqui: ela só os vê pedindo "Mostrar" (por alguns segundos) ou "Copiar" (que nem passa pela interface).
-  const vaultState = () => ({ ...vault.status(), entries: vault.entries() });
-  const accountExists = (key) => groups.accountKeys(cfg).includes(key);
-  const text = (v) => (typeof v === 'string' ? v : v === null ? null : undefined);
-  const withState = (r) => ({ ...r, state: vaultState() });
-
-  ipcMain.handle('vault:state', () => vaultState());
-  ipcMain.handle('vault:unlock', async (_e, pw) => withState(await vault.unlock(String(pw ?? ''))));
-  ipcMain.handle('vault:lock', () => {
-    vault.lock();
-    return vaultState();
-  });
-  ipcMain.handle('vault:master', async (_e, op, a, b) => {
-    const [x, y] = [String(a ?? ''), String(b ?? '')];
-    const r = op === 'set' ? await vault.setMaster(x) : op === 'change' ? await vault.changeMaster(x, y) : op === 'remove' ? await vault.removeMaster(x) : { ok: false, error: 'Ação desconhecida.' };
-    return withState(r);
-  });
-  ipcMain.handle('vault:reset', () => withState(vault.reset()));
-  ipcMain.handle('vault:lock-minutes', (_e, n) => withState(vault.setLockMinutes(n)));
-  ipcMain.handle('vault:save', (_e, key, data, totpAck) => {
-    const k = String(key);
-    if (!accountExists(k)) return withState({ ok: false, error: 'Conta desconhecida.' });
-    const d = data && typeof data === 'object' ? data : {};
-    // Só os campos conhecidos: texto troca, null apaga, ausente mantém.
-    return withState(vault.save(k, { username: text(d.username), password: text(d.password), notes: text(d.notes), host: text(d.host), totp: text(d.totp) }, { totpAck: totpAck === true }));
-  });
-  ipcMain.handle('vault:delete', (_e, key) => withState(vault.remove(String(key))));
-
-  // Mostrar na tela por alguns segundos: só senha e notas, e só destrancado.
-  ipcMain.handle('vault:reveal', (_e, key, field) => {
-    if (field !== 'password' && field !== 'notes') return { ok: false, error: 'Campo desconhecido.' };
-    const r = vault.secretFor(String(key));
-    if (!r.ok) return r;
-    return r.secret[field] ? { ok: true, value: r.secret[field] } : { ok: false, error: field === 'notes' ? 'Não há notas salvas.' : 'Não há senha salva.' };
-  });
-  // Copiar: o valor vai do cofre direto para a área de transferência, sem passar pela interface, e é apagado dela depois de 30 s.
-  ipcMain.handle('vault:copy', (_e, key, field) => {
-    const r = field === 'totp' ? vault.totpCode(String(key)) : vault.secretFor(String(key));
-    if (!r.ok) return r;
-    const value = field === 'totp' ? r.code : field === 'username' || field === 'password' ? r.secret[field] : '';
-    if (!value) return { ok: false, error: 'Não há nada salvo para copiar.' };
-    return { ok: true, clearSec: Math.round(clip.copy(value) / 1000) };
-  });
-  ipcMain.handle('vault:totp', (_e, key) => {
-    const r = vault.totpCode(String(key));
-    return r.ok ? { ok: true, code: r.code, remaining: r.remaining, period: r.period } : r;
-  });
-
-  // Preencher login: só com o clique da pessoa, só em página https do site do jogo (ou do login salvo), nunca no Google, e nunca envia.
-  ipcMain.handle('vault:fill', async (_e, key) => {
-    const k = String(key);
-    const page = mgr.frontPage(k);
-    if (!page) return { ok: false, reason: 'closed' };
-    const meta = vault.meta(k);
-    if (!meta) return { ok: false, reason: 'empty' };
-    const can = canFill({ pageUrl: page.url, gameUrl: page.gameUrl, loginHost: meta.host });
-    if (!can.ok) return { ok: false, reason: can.reason };
-    const s = vault.secretFor(k);
-    if (!s.ok) return s.locked ? { ok: false, reason: 'locked' } : { ok: false, error: s.error };
-    const r = await runFill(page.wc, { origin: can.origin, username: s.secret.username, password: s.secret.password });
-    if (r.ok) mgr.loginFilled(k);
-    return r;
+  // Popup ou painel lateral da extensão numa janela própria. O preload dela pergunta (de forma síncrona, antes da
+  // página rodar) qual página do jogo é a "aba ativa"; para qualquer outra página a resposta é -1.
+  ipcMain.handle('ext:page', (_e, key, id) => mgr.openExtensionPage(String(key), String(id)));
+  ipcMain.on('ext-popup:tab', (e) => {
+    e.returnValue = mgr.popupTabOf(e.sender);
   });
 
   // Scripts de usuário (TAG-35): a tela usa os canais 'us:*' com invoke; as páginas das contas usam os de baixo,
@@ -743,7 +655,6 @@ function start() {
   catalog.load();
   migrateConfig();
   syncCatalog();
-  if (groups.normalize(cfg)) saveConfig();
   fixLoginItem();
   serveUi();
   createWindow();
@@ -757,10 +668,8 @@ function start() {
     fetch: (url, init) => net.fetch(url, init),
     chromeVersion: process.versions.chrome,
   });
-  vault = createVault({ onLockChange: () => win && !win.isDestroyed() && win.webContents.send('vault', { ...vault.status(), entries: vault.entries() }) });
-  clip = createClipboardGuard({ clipboard });
-  // Rede de segurança: login de conta que não existe mais. Com config vazia (arquivo ilegível), não mexe em nada.
-  if (cfg.games.length) vault.prune(groups.accountKeys(cfg));
+  // O cofre de logins saiu do app: apaga o arquivo dele, para logins criptografados não ficarem esquecidos no PC.
+  require('fs').rm(path.join(config.dataDir(), 'vault.json'), { force: true }, () => {});
   userscripts = new UserScriptStore({
     root: path.join(config.dataDir(), 'userscripts'),
     getConfig: () => cfg,
@@ -771,7 +680,8 @@ function start() {
     notify: (key, script, title, text) => notify(title ? `${script} · ${title}` : script, text, key, { phone: false }),
     onProblem: (key, text) => mgr?.log(mgr.rt.get(key), text, 'warn'),
   });
-  mgr = new AccountManager({ win, getConfig: () => cfg, saveConfig, notify, onChange: scheduleEmit, onShortcut: sendShortcut, events, extensions, userscripts });
+  const votes = new VoteStore(path.join(config.dataDir(), 'votes.json'));
+  mgr = new AccountManager({ win, getConfig: () => cfg, saveConfig, notify, onChange: scheduleEmit, onShortcut: sendShortcut, events, extensions, userscripts, votes });
   idlelive = new IdleLive({ onChange: scheduleEmit, onReady: () => panel?.onServerReady() });
   panel = new PanelView({ win, idlelive, onShortcut: sendShortcut });
   registerIpc();
@@ -779,9 +689,6 @@ function start() {
   mgr.sync();
   mgr.startWatchdog();
   setupPower({ powerMonitor, mgr, net, events });
-  // PC bloqueado ou dormindo: o cofre com senha mestra tranca.
-  powerMonitor.on('lock-screen', () => vault.lock());
-  powerMonitor.on('suspend', () => vault.lock());
   away = setupAway({ powerMonitor, getHours: () => cfg.settings.awaySummaryHours, onBack });
   dailyJob = daily.setupDaily({
     getSettings: () => cfg.settings,
@@ -798,6 +705,7 @@ function start() {
     win.webContents.once('did-finish-load', () => setTimeout(() => onBack({ from: Date.now() - Number(process.env.IDLEHUB_AWAY_DEMO) * 3600 * 1000, to: Date.now() }), 3000));
   }
   createTray();
+  if (DEV) startDevReload();
   setInterval(emitState, 3000);
   checkUpdates();
   catalog.start(); // baixa a lista de jogos agora e a cada 6 horas
@@ -806,13 +714,11 @@ function start() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', showWindow);
+  app.on('second-instance', onSecondInstance);
   app.whenReady().then(start);
   app.on('before-quit', () => {
     quitting = true;
     away?.dispose();
-    vault?.lock();
-    clip?.clearNow(); // senha ou código copiado não fica na área de transferência
     dailyJob?.dispose();
     catalog?.stop();
     events?.add({ type: 'app-stop' });

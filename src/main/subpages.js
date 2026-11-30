@@ -6,6 +6,11 @@ const crypto = require('crypto');
 const MAX_SUBPAGES = 6;
 const GAME_TAB = 'game'; // a aba do próprio jogo; as outras são os ids das subpáginas
 const MAX_TITLE = 20;
+// Ícones que a pessoa pode escolher para a aba (Font Awesome grátis, solid). A lista da tela (SUB_ICONS em
+// src/renderer/app.js) tem os mesmos nomes; qualquer outro vira o padrão.
+const SUBPAGE_ICONS = ['globe', 'check-to-slot', 'trophy', 'ranking-star', 'book-open', 'circle-question', 'cart-shopping', 'store',
+  'gift', 'coins', 'calendar-days', 'newspaper', 'comments', 'users', 'chart-line', 'calculator', 'map', 'star', 'house'];
+const DEFAULT_ICON = 'globe';
 
 const newId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 10);
 
@@ -26,7 +31,7 @@ function normalizeUrl(raw) {
 }
 
 // Limpa a lista vinda da tela de edição: descarta o que não tem link válido, passa do máximo
-// ou repete o id. Sem título, usa o nome do site.
+// ou repete o id. Sem título, usa o nome do site. Ícone fora da lista vira o padrão.
 function sanitizeSubpages(list, makeId = newId) {
   if (!Array.isArray(list)) return [];
   const seen = new Set();
@@ -39,7 +44,8 @@ function sanitizeSubpages(list, makeId = newId) {
     if (!id || id === GAME_TAB || seen.has(id)) id = makeId();
     seen.add(id);
     const title = String(raw?.title ?? '').trim().slice(0, MAX_TITLE) || new URL(url).hostname.replace(/^www\./, '').slice(0, MAX_TITLE);
-    out.push({ id, title, url });
+    const icon = SUBPAGE_ICONS.includes(raw?.icon) ? raw.icon : DEFAULT_ICON;
+    out.push({ id, title, url, icon });
   }
   return out;
 }
@@ -67,4 +73,4 @@ function pruneTabs(tabs, subpages) {
   return { active: tabs.active === GAME_TAB || ids.has(tabs.active) ? tabs.active : GAME_TAB, open };
 }
 
-module.exports = { MAX_SUBPAGES, GAME_TAB, MAX_TITLE, normalizeUrl, sanitizeSubpages, initialTabs, selectTab, closeTab, pruneTabs };
+module.exports = { MAX_SUBPAGES, GAME_TAB, MAX_TITLE, SUBPAGE_ICONS, DEFAULT_ICON, normalizeUrl, sanitizeSubpages, initialTabs, selectTab, closeTab, pruneTabs };

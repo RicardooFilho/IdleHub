@@ -1,6 +1,7 @@
 // Gerencia as contas: uma WebContentsView por conta, cada uma com sua própria
 // sessão (cookies/login separados), mais o watchdog e os alertas.
-const { WebContentsView, session } = require('electron');
+const { BrowserWindow, WebContentsView, session, shell } = require('electron');
+const fs = require('fs');
 const path = require('path');
 const { attachShortcuts } = require('./shortcuts');
 const { normalizeCpu } = require('./metrics');
@@ -9,7 +10,6 @@ const {
   CHALLENGE_NOTIFY_MS, backoffMs, recordFailure, tooManyFailures, reconnectingTooLong, classifyPage, checkInternet,
 } = require('./recovery');
 const { AUTO_GAP_MS, ALL_GAP_MS, sameSite, pickReturnUrl, staggerDelays, autoOptimizeReason } = require('./optimize');
-const { WAKE_GAP_MS } = require('./groups');
 const {
   RELOAD_GAP_MS, createConnection, noteHttp, noteSockets, restartDropWait, connectionState, silentAfterMs,
   shouldNotifySilence, countsAsActivity, fmtIdle,
@@ -17,6 +17,9 @@ const {
 const { ISSUE_TYPES } = require('./events');
 const { GAME_TAB, initialTabs, selectTab, closeTab, pruneTabs } = require('./subpages');
 const { PICK_CODE, PICK_CANCEL_CODE } = require('./selector');
+const { extensionPage } = require('./extrisk');
+const { safeRelPath } = require('./crx');
+const { parseVoteWait, VoteStore, keyOf: voteKey } = require('./votetimer');
 
 const PROBE_TIMEOUT_MS = 15000;
 const LOADING_GRACE_MS = 90000;
@@ -140,7 +143,7 @@ function fmtNum(v) {
 }
 
 class AccountManager {
-  constructor({ win, getConfig, saveConfig, notify, onChange, onShortcut, events, extensions, userscripts }) {
+  constructor({ win, getConfig, saveConfig, notify, onChange, onShortcut, events, extensions, userscripts, votes }) {
     this.win = win;
     this.getConfig = getConfig;
     this.saveConfig = saveConfig;
@@ -150,6 +153,7 @@ class AccountManager {
     this.events = events || { add() {} }; // registro de eventos (events.js): alimenta os resumos
     this.extensions = extensions || null; // extensões do Chrome por conta (extensions.js)
     this.userscripts = userscripts || null; // scripts de usuário por conta (userscript-store.js)
+    this.votes = votes || null; // quando o voto libera em cada subpágina de votação (votetimer.js)
     this.rt = new Map(); // key -> runtime
     this.layout = [];
     this.logs = [];
@@ -159,8 +163,9 @@ class AccountManager {
     this.nextOptimizeAt = 0; // otimização automática: uma por vez, com espaço entre elas
     this.nextConnReloadAt = 0; // recarga por conexão caída: uma por vez, com espaço entre elas
     this.optimizeTimers = new Set(); // fila do "Otimizar todas"
-    this.wakeTimers = new Set(); // fila de contas acordando ao trocar de grupo ou perfil
     this.picking = null; // "Escolher na tela": { key, wc, finish } da conta em que a pessoa está clicando
+    this.popups = new Map(); // "conta|extensão" -> janela da extensão aberta (popup ou painel, uma por extensão em cada conta)
+    this.popupTabs = new Map(); // webContents de janela de extensão -> id da página do jogo (preload/extpopup.js pergunta)
   }
 
   // ---------- helpers ----------
@@ -380,7 +385,10 @@ class AccountManager {
     for (const p of problems) this.log(rt, `Não carreguei a extensão ${p.name}: os arquivos dela foram alterados depois de instalada. Reinstale pela tela Extensões.`, 'warn');
     for (const cur of ses.extensions.getAllExtensions()) {
       const x = want.get(cur.id);
-      if (!x || path.resolve(cur.path) !== path.resolve(x.dir)) ses.extensions.removeExtension(cur.id);
+      if (!x || path.resolve(cur.path) !== path.resolve(x.dir)) {
+        this.closeExtensionPopups(rt.key, cur.id); // popup de extensão desligada ou de versão antiga fecha junto
+        ses.extensions.removeExtension(cur.id);
+      }
     }
     for (const x of loads) {
       if (ses.extensions.getExtension(x.id)) continue;
@@ -402,6 +410,108 @@ class AccountManager {
         await this.syncExtensions(rt, rt.view.webContents.session);
       } catch {}
       if (this.rt.get(key)?.view) this.action(key, 'reload');
+    }
+  }
+
+  // Tela de uma extensão: o popup (a janelinha do ícone no Chrome) ou o painel lateral. Abre numa janela própria, na
+  // sessão da conta, com a página que o manifest indica. O preload faz a extensão enxergar a conta como a aba ativa.
+  // Uma janela por extensão em cada conta: clicar de novo só traz a janela para a frente.
+  openExtensionPage(key, extId) {
+    const rt = this.rt.get(key);
+    if (!rt?.view) return { ok: false, error: 'A conta está dormindo. Acorde a conta para abrir a extensão.' };
+    const id = `${key}|${extId}`;
+    const open = this.popups.get(id);
+    if (open && !open.isDestroyed()) {
+      open.show();
+      open.focus();
+      return { ok: true };
+    }
+    const ses = rt.view.webContents.session;
+    const ext = ses.extensions.getExtension(String(extId));
+    if (!ext) return { ok: false, error: 'Essa extensão não está ligada nesta conta. Ligue em Extensões e scripts.' };
+    // O código de fundo é lido da pasta que o IdleHub carregou (só para achar a página que o ícone abriria).
+    const readText = (rel) => {
+      try {
+        return fs.readFileSync(path.join(ext.path, safeRelPath(rel)), 'utf8');
+      } catch {
+        return '';
+      }
+    };
+    const page = extensionPage(ext.manifest, readText);
+    if (!page) return { ok: false, error: 'Essa extensão não tem uma tela para abrir (popup, painel ou janela).' };
+    const { a } = this.find(key);
+    const popupKind = page.kind === 'popup';
+    const webPreferences = {
+      session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false,
+      enablePreferredSizeMode: popupKind, // só o popup segue o tamanho da página; o painel ocupa a janela toda
+      preload: path.join(__dirname, '../preload/extpopup.js'),
+    };
+    const win = new BrowserWindow({
+      // Popup: tamanho do Chrome até a página dizer o dela (até 800 × 600). Painel lateral: estreito e alto, como no
+      // Chrome. Janela (a página que o ícone abriria): o tamanho que a extensão pede.
+      ...(popupKind
+        ? { width: 400, height: 500, minWidth: 200, minHeight: 120 }
+        : page.kind === 'window'
+          ? { width: page.width, height: page.height, minWidth: 400, minHeight: 300 }
+          : { width: 420, height: 760, minWidth: 320, minHeight: 300 }),
+      useContentSize: true,
+      title: `${ext.name} · ${a?.name || 'conta'}`,
+      parent: this.win, // fica na frente do IdleHub, como o popup fica na frente da aba
+      autoHideMenuBar: true, show: false, backgroundColor: '#ffffff',
+      webPreferences,
+    });
+    this.popups.set(id, win);
+    win.on('closed', () => this.popups.delete(id));
+    this.guardExtensionWindow(win, `chrome-extension://${ext.id}/`, rt.view.webContents.id, webPreferences);
+    const wc = win.webContents;
+    if (popupKind) {
+      wc.on('preferred-size-changed', (_e, { width, height }) => {
+        if (!win.isDestroyed()) win.setContentSize(Math.min(800, Math.max(200, width)), Math.min(600, Math.max(120, height)));
+      });
+    }
+    // Só aparece depois de carregar (sem piscar em branco).
+    const show = () => !win.isDestroyed() && !win.isVisible() && win.show();
+    wc.once('did-finish-load', show);
+    win.loadURL(`chrome-extension://${ext.id}/${page.page}`).catch(show);
+    return { ok: true };
+  }
+
+  // Regras de toda janela de extensão (a tela e as que ela abrir): só navega dentro da própria extensão, links para
+  // fora abrem no navegador da pessoa e outra página da extensão (ex.: um planner) abre em janela nova, com as mesmas
+  // regras e a mesma conta como aba ativa. Fechar a janela fecha as que ela abriu.
+  guardExtensionWindow(win, base, tabId, webPreferences) {
+    const wc = win.webContents;
+    this.popupTabs.set(wc, tabId);
+    win.on('closed', () => this.popupTabs.delete(wc));
+    const title = win.getTitle();
+    win.on('page-title-updated', (e) => e.preventDefault()); // mantém extensão · conta no título
+    const outside = (url) => {
+      if (/^https?:\/\//i.test(url)) shell.openExternal(url).catch(() => {});
+    };
+    wc.on('will-navigate', (e, url) => {
+      if (url.startsWith(base)) return;
+      e.preventDefault();
+      outside(url);
+    });
+    wc.setWindowOpenHandler(({ url }) => {
+      if (!url.startsWith(base)) {
+        outside(url);
+        return { action: 'deny' };
+      }
+      return { action: 'allow', overrideBrowserWindowOptions: { parent: win, title, autoHideMenuBar: true, backgroundColor: '#ffffff', webPreferences } };
+    });
+    wc.on('did-create-window', (child) => this.guardExtensionWindow(child, base, tabId, webPreferences));
+  }
+
+  // Id da página do jogo dona desta janela de extensão (para o preload/extpopup.js). -1 se não for uma aberta por aqui.
+  popupTabOf(wc) {
+    return this.popupTabs.get(wc) ?? -1;
+  }
+
+  closeExtensionPopups(key, extId) {
+    for (const [id, win] of this.popups) {
+      const [k, x] = id.split('|');
+      if (k === key && (!extId || x === extId) && !win.isDestroyed()) win.close();
     }
   }
 
@@ -498,6 +608,7 @@ class AccountManager {
 
   destroyView(rt) {
     if (this.picking?.key === rt.key) this.cancelPick('closed');
+    this.closeExtensionPopups(rt.key); // sem a página do jogo, o popup não tem com quem falar
     clearTimeout(rt.retryTimer);
     clearTimeout(rt.crashTimer);
     rt.retryTimer = rt.crashTimer = null;
@@ -551,6 +662,8 @@ class AccountManager {
     wc.on('did-stop-loading', () => {
       sub.zoom = null;
       this.applyLayout();
+      // Página de votação: o tempo costuma aparecer depois que a página termina de montar.
+      setTimeout(() => this.readVote(rt, sub), 2000);
     });
     wc.on('render-process-gone', () => {
       this.destroySub(rt, cfg.id); // subpágina que travou fecha; o jogo segue
@@ -616,6 +729,52 @@ class AccountManager {
     return this.tabState(rt);
   }
 
+  // ---------- voto liberado (votetimer.js) ----------
+  // Lê o texto da subpágina aberta e guarda quando o próximo voto libera. Só o texto: nada da página roda aqui.
+  async readVote(rt, sub) {
+    if (!this.votes || rt.subs.get(sub.id) !== sub) return;
+    const wc = sub.view.webContents;
+    if (wc.isDestroyed()) return;
+    let text = '';
+    try {
+      text = await withTimeout(wc.executeJavaScript('document.body ? document.body.innerText.slice(0, 50000) : ""', true), PROBE_TIMEOUT_MS);
+    } catch {
+      return;
+    }
+    const wait = parseVoteWait(typeof text === 'string' ? text : '');
+    if (wait != null && this.votes.seen(rt.key, sub.id, wait)) this.onChange();
+  }
+
+  // A cada rodada do watchdog: relê as subpáginas abertas, esquece as que sumiram e avisa o voto que liberou.
+  async checkVotes() {
+    if (!this.votes) return;
+    await Promise.all([...this.rt.values()].flatMap((rt) => [...rt.subs.values()].map((sub) => this.readVote(rt, sub).catch(() => {}))));
+    const subs = new Map();
+    for (const g of this.getConfig().games || []) {
+      for (const a of g.accounts || []) for (const sp of a.subpages || []) subs.set(voteKey(`${g.id}:${a.id}`, sp.id), { g, a, sp });
+    }
+    this.votes.prune([...subs.keys()]);
+    for (const k of this.votes.takeNewlyDue()) {
+      const s = subs.get(k);
+      const rt = s && this.rt.get(`${s.g.id}:${s.a.id}`);
+      if (!s) continue;
+      const text = `Já dá para votar de novo (${s.sp.title}).`;
+      if (rt) this.alert(rt, text);
+      else this.notify(`${s.g.name} · ${s.a.name}`, text);
+    }
+  }
+
+  // Hora em que o voto libera em cada subpágina da conta (só as que já mostraram o tempo).
+  voteState(key, a) {
+    if (!this.votes) return {};
+    const out = {};
+    for (const sp of a?.subpages || []) {
+      const due = this.votes.dueAt(key, sp.id);
+      if (due != null) out[sp.id] = due;
+    }
+    return out;
+  }
+
   reloadSub(key, id) {
     const wc = this.rt.get(key)?.subs.get(id)?.view.webContents;
     if (wc && !wc.isDestroyed()) wc.reload();
@@ -672,23 +831,6 @@ class AccountManager {
     } catch {
       return null;
     }
-  }
-
-  // ---------- login do cofre (loginfill.js) ----------
-  // A página que a pessoa está vendo agora (o jogo ou a subpágina da frente), para o "Preencher login".
-  frontPage(key) {
-    const rt = this.rt.get(key);
-    if (!rt?.view) return null;
-    const front = rt.tabs.active !== GAME_TAB ? rt.subs.get(rt.tabs.active) : null;
-    const wc = (front?.view || rt.view).webContents;
-    if (wc.isDestroyed()) return null;
-    return { wc, url: wc.getURL(), gameUrl: this.find(key).g?.url || '' };
-  }
-
-  // Só o fato (sem usuário, senha ou endereço) fica na Atividade.
-  loginFilled(key) {
-    const rt = this.rt.get(key);
-    if (rt) this.log(rt, 'Preenchi o login do cofre (você pediu). Nada foi enviado.');
   }
 
   // Conta removida de vez: também apaga o login salvo dela.
@@ -784,31 +926,6 @@ class AccountManager {
     a.sleeping = sleeping;
     this.saveConfig();
     this.sync();
-  }
-
-  // Grupo ou perfil: as contas de `sleep` dormem já (libera memória) e as de `wake` acordam uma por vez,
-  // com espaço entre elas, para o PC não carregar tudo junto. Uma troca nova cancela a fila da anterior.
-  applyArrangement({ wake, sleep }, label) {
-    this.cancelWakeQueue();
-    for (const key of sleep) {
-      const { a } = this.find(key);
-      if (a) a.sleeping = true;
-    }
-    this.log(null, `${label}: ${wake.length} acordando, ${sleep.length} dormindo`);
-    this.saveConfig();
-    this.sync();
-    staggerDelays(wake.length, WAKE_GAP_MS).forEach((delay, i) => {
-      const timer = setTimeout(() => {
-        this.wakeTimers.delete(timer);
-        this.setSleeping(wake[i], false);
-      }, delay);
-      this.wakeTimers.add(timer);
-    });
-  }
-
-  cancelWakeQueue() {
-    for (const t of this.wakeTimers) clearTimeout(t);
-    this.wakeTimers.clear();
   }
 
   // Chaves das contas dormindo: a interface compara com o que ela tem e se atualiza (a bandeja também acorda e dorme).
@@ -1090,6 +1207,7 @@ class AccountManager {
     try {
       if (this.internetDown) await this.internetUp(); // quando volta, recarrega as contas
       await Promise.all([...this.rt.values()].map((rt) => this.check(rt).catch(() => {})));
+      await this.checkVotes().catch(() => {});
     } finally {
       this.ticking = false;
       this.onChange();
@@ -1334,6 +1452,7 @@ class AccountManager {
         lastEvent: rt.lastEvent,
         title: rt.title,
         ...this.tabState(rt),
+        votes: this.voteState(rt.key, this.find(rt.key).a),
         conn: rt.conn,
       };
     }
@@ -1355,7 +1474,6 @@ class AccountManager {
     clearInterval(this.timer);
     for (const t of this.optimizeTimers) clearTimeout(t);
     this.optimizeTimers.clear();
-    this.cancelWakeQueue();
     for (const rt of this.rt.values()) this.destroyView(rt);
   }
 }

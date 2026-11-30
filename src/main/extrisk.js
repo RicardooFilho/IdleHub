@@ -57,7 +57,10 @@ const PERMS = {
 };
 
 // O que o IdleHub (Electron 45) NÃO oferece às extensões: ela pode carregar, mas quebra ou não faz nada.
-const UNSUPPORTED = ['notifications', 'contextMenus', 'downloads', 'sidePanel', 'webNavigation', 'power'];
+// sidePanel não entra: o IdleHub abre o painel lateral numa janela própria (accounts.js, openExtensionPage).
+const UNSUPPORTED = ['contextMenus', 'downloads', 'webNavigation', 'power'];
+// O que falta mas costuma só tirar um pedaço: as notificações não aparecem (chrome.notifications não existe).
+const PARTIAL = ['notifications'];
 
 // Extensões que já foram testadas dentro do IdleHub (docs/extensoes.md), pelo ID da Web Store.
 const TESTED = { mhnplloljgchpfpcpbhmcokmnefodjnh: '/hunt for PokeIdle' };
@@ -154,6 +157,31 @@ function analyzeManifest(manifest, { gameHosts = [], files = null } = {}) {
 }
 
 // ---------- compatibilidade ----------
+// A tela da extensão, nesta ordem: o popup (a janelinha do ícone), o painel lateral do Chrome ou a página que o código
+// de fundo abre ao clicar no ícone (chrome.action.onClicked + chrome.windows.create, que o Electron não tem; ex.: o
+// cockpit da Rotom Sniper). Caminho relativo à pasta dela, ou null se não tem nenhuma. O IdleHub abre essa página numa
+// janela própria, pelo botão da extensão na conta expandida (accounts.js, openExtensionPage).
+// readText(caminho) devolve o texto de um arquivo da extensão ('' se não der); sem ele, só o manifest conta.
+function extensionPage(manifest, readText) {
+  const clean = (p) => (typeof p === 'string' && p.trim() ? p.trim().replace(/^\/+/, '') : '');
+  const popup = clean(manifest?.action?.default_popup) || clean(manifest?.browser_action?.default_popup);
+  if (popup) return { page: popup, kind: 'popup' };
+  const panel = clean(manifest?.side_panel?.default_path);
+  if (panel) return { page: panel, kind: 'panel' };
+  const worker = clean(manifest?.background?.service_worker);
+  if (!readText || !worker || !(manifest.action || manifest.browser_action)) return null;
+  const code = String(readText(worker) || '');
+  if (!/\b(action|browserAction)\.onClicked\b/.test(code)) return null;
+  const page = /\bgetURL\(\s*['"`]\/?([\w./-]+\.html)['"`]\s*\)/.exec(code)?.[1];
+  if (!page || page.split('/').includes('..')) return null;
+  // Tamanho que ela pede em chrome.windows.create, dentro de limites que cabem na tela.
+  const num = (re, min, max, def) => {
+    const n = Number(re.exec(code)?.[1]);
+    return Number.isFinite(n) && n > 0 ? Math.min(max, Math.max(min, n)) : def;
+  };
+  return { page, kind: 'window', width: num(/\bwidth\s*:\s*(\d{2,4})/, 400, 1600, 1100), height: num(/\bheight\s*:\s*(\d{2,4})/, 300, 1000, 760) };
+}
+
 // level: 'tested' (testada no IdleHub), 'ok' (nada de estranho), 'limited' (parte só funciona por popup/opções),
 // 'incompatible' (usa o que o IdleHub não tem).
 function compatibility(manifest, id) {
@@ -163,15 +191,15 @@ function compatibility(manifest, id) {
   const notes = [];
   if (missing.length) notes.push(`Usa recursos que o IdleHub ainda não tem (${missing.join(', ')}). Ela pode quebrar ou não fazer nada.`);
   if (m.commands && Object.keys(m.commands).length) notes.push('Usa atalhos de teclado de extensão, que não funcionam no IdleHub.');
-  const popup = !!m.action?.default_popup || !!m.browser_action?.default_popup;
+  const partial = PARTIAL.filter((p) => perms.includes(p));
+  if (partial.length) notes.push('As notificações da extensão não aparecem no IdleHub. O resto dela pode funcionar.');
   const options = !!m.options_page || !!m.options_ui?.page;
-  if (popup) notes.push('Tem uma janelinha no ícone (popup). O IdleHub não mostra ícone nem popup de extensão.');
+  const page = extensionPage(m);
+  if (page) notes.push(`Tem ${page.kind === 'popup' ? 'popup (a janelinha do ícone)' : 'painel lateral'}: expanda a conta e clique no botão da extensão no topo dela.`);
   if (options) notes.push('Tem página de opções, que não abre no IdleHub.');
-  const onlyPopup = popup && !(m.content_scripts || []).length && !m.background?.service_worker;
-  if (onlyPopup) notes.push('Só funciona pelo popup: aqui ela não vai fazer nada.');
   let level = 'ok';
   if (missing.length || (m.commands && Object.keys(m.commands).length)) level = 'incompatible';
-  else if (onlyPopup || popup || options) level = 'limited';
+  else if (options || partial.length) level = 'limited';
   else if (TESTED[id]) level = 'tested';
   return { level, notes };
 }
@@ -280,6 +308,6 @@ function diffVersions(oldSum, newSum, oldFiles, newFiles) {
 }
 
 module.exports = {
-  BLOCKED, PERMS, UNSUPPORTED, TESTED, siteOf, parsePattern, hostOfPattern, patternAllowed,
-  analyzeManifest, compatibility, scanCode, buildSummary, diffVersions,
+  BLOCKED, PERMS, UNSUPPORTED, PARTIAL, TESTED, siteOf, parsePattern, hostOfPattern, patternAllowed,
+  analyzeManifest, extensionPage, compatibility, scanCode, buildSummary, diffVersions,
 };

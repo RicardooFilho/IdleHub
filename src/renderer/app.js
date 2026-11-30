@@ -12,11 +12,11 @@ const S = {
   perf: null, // histórico de CPU e memória (IPC metrics:history), só carregado com a janela Desempenho aberta
   perfAt: 0,
   view: loadView(), // panel | all | game | focus
-  modal: null, // { kind: 'onboard' | 'game' | 'settings' | 'log' | 'away' | 'extensions' | 'ext-add' | 'us-add' | 'ext-risk' | 'vault' | 'vault-edit', draft, pickInfo? }
+  modal: null, // { kind: 'onboard' | 'game' | 'settings' | 'log' | 'away' | 'extensions' | 'ext-add' | 'us-add' | 'ext-risk', draft, pickInfo? }
   ext: [], // extensões instaladas (IPC ext:list)
   us: [], // scripts de usuário instalados (IPC us:list)
   extTab: 'ext', // aba da janela Extensões: 'ext' (do Chrome) ou 'scripts' (de usuário)
-  vault: { available: false, hasMaster: false, locked: false, lockMinutes: 10, entries: {} }, // cofre de logins: só o usuário e se há senha/notas/2FA (IPC vault:state)
+  extOpen: new Set(), // cards de extensão ou script com a lista de contas aberta (começa fechada)
   reopen: null, // janela de Configurações a reabrir depois de ver o resumo do dia por ela
   awayPending: null, // resumo de "Enquanto você estava fora" esperando a janela aberta fechar
   asking: false,
@@ -25,7 +25,6 @@ const S = {
   openAtLogin: false,
   seenLog: 0,
   rev: 0, // sobe quando a config muda por fora da interface (bandeja)
-  groupColors: [], // paleta dos grupos (vem de src/main/groups.js)
   idlelive: { status: 'stopped', logs: [] },
 };
 
@@ -103,6 +102,15 @@ function askOverLimit(name, p, count) {
   });
 }
 const icon = (name, label = '') => `<wa-icon name="${name}"${label ? ` label="${esc(label)}"` : ''}></wa-icon>`;
+// Hora futura em palavras: "hoje às 14:30", "amanhã às 03:10" ou "05/12 às 09:00".
+function fmtWhen(ms) {
+  const d = new Date(ms);
+  const hm = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const day = (x) => new Date(x).toDateString();
+  if (day(ms) === day(Date.now())) return `hoje às ${hm}`;
+  if (day(ms) === day(Date.now() + 86400000)) return `amanhã às ${hm}`;
+  return `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} às ${hm}`;
+}
 // Botão só com ícone: label (leitor de tela) + title (dica), como pede o DESIGN.md.
 const iconBtn = (action, name, title, extra = '') =>
   `<wa-button appearance="plain" size="s" data-action="${action}" title="${esc(title)}" ${extra}>${icon(name, title)}</wa-button>`;
@@ -185,30 +193,187 @@ function render() {
   renderModal();
 }
 
+// Botão da barra: o ícone (42px, com o selo) e o nome, que só aparece com a barra aberta (railX).
+const railBtn = (cls, attrs, ico, text) =>
+  `<button class="rail-btn ${cls}" ${attrs}><span class="rail-ico">${ico}</span><span class="rail-text" aria-hidden="true">${text}</span></button>`;
+
 function renderRail() {
   const v = S.view;
   let h = `
-    <button class="rail-btn ${v.kind === 'panel' ? 'active' : ''}" data-action="view-panel" title="Painel: pontos da Twitch e da Kick (IdleLive)">
-      <img src="icon.png" alt="Painel" /><wa-badge class="count" variant="danger" pill data-panel-status hidden>!</wa-badge></button>
-    <button class="rail-btn ${v.kind === 'all' ? 'active' : ''}" data-action="view-all" title="Todas as contas">${icon('table-cells-large', 'Todas as contas')}</button>
+    ${railBtn(v.kind === 'panel' ? 'active' : '', 'data-action="view-panel" title="Painel: pontos da Twitch e da Kick (IdleLive)"',
+      '<img src="icon.png" alt="Painel" /><wa-badge class="count" variant="danger" pill data-panel-status hidden>!</wa-badge>', 'Painel')}
+    ${railBtn(v.kind === 'all' ? 'active' : '', 'data-action="view-all" title="Todas as contas"', icon('table-cells-large', 'Todas as contas'), 'Todas as contas')}
     <div class="rail-sep"></div>`;
   for (const g of S.config.games) {
     const active = (v.kind === 'game' || v.kind === 'focus') && v.gameId === g.id;
-    // A cor do jogo vem da configuração dele (escolhida pelo jogador).
-    h += `<button class="rail-btn ${active ? 'active' : ''}" data-action="view-game" data-id="${g.id}" title="${esc(g.name)}" style="color:${g.color}">
-      ${esc(g.short)}<wa-badge class="count" pill data-rail-count="${g.id}"></wa-badge></button>`;
+    // A cor do jogo vem da configuração dele (escolhida pelo jogador). Clique mostra o mosaico do jogo e abre a
+    // lista das contas (rail-game); as ações de todas as contas ficam no botão direito (railCtx).
+    const open = railX.open.has(g.id);
+    h += `<div class="rail-group ${open ? 'open' : ''}" data-rail-group="${g.id}">
+      ${railBtn(active ? 'active' : '', `data-action="rail-game" data-id="${g.id}" aria-label="${esc(g.name)}" aria-expanded="${railX.expanded && open}" title="${esc(g.name)}: clique para ver as contas lado a lado, botão direito para mais opções" style="color:${g.color}"`,
+        `${esc(g.short)}<wa-badge class="count" pill data-rail-count="${g.id}"></wa-badge>`, esc(g.name))}
+      <div class="rail-sub"><div class="rail-sub-list">${railAccounts(g)}</div></div></div>`;
   }
-  h += `<button class="rail-btn add" data-action="add-game" title="Adicionar jogo">${icon('plus', 'Adicionar jogo')}</button>
+  h += `${railBtn('add', 'data-action="add-game" title="Adicionar jogo"', icon('plus', 'Adicionar jogo'), 'Adicionar jogo')}
     <div class="rail-spacer"></div>
-    <button class="rail-btn" data-action="open-groups" title="Grupos e perfis: trocar de grupo de contas ou de arrumação">${icon('layer-group', 'Grupos e perfis')}</button>
-    <button class="rail-btn" data-action="open-ext" title="Extensões e scripts, por conta">${icon('puzzle-piece', 'Extensões')}</button>
-    <button class="rail-btn" data-action="open-vault" title="Cofre de logins: usuário e senha de cada conta, criptografados neste PC">${icon('key', 'Cofre de logins')}</button>
-    <button class="rail-btn" data-action="open-perf" title="Desempenho: CPU e memória de cada conta">${icon('gauge-high', 'Desempenho')}</button>
-    <button class="rail-btn" data-action="open-log" title="Atividade: recargas, logouts e alertas">${icon('bell', 'Atividade')}<wa-badge class="count" variant="danger" pill data-log-count hidden></wa-badge></button>
-    <button class="rail-btn" data-action="open-settings" title="Configurações">${icon('gear', 'Configurações')}</button>`;
-  $('#rail').innerHTML = h;
+    <div class="rail-foot">
+    ${railBtn('', 'data-action="open-ext" title="Extensões e scripts, por conta"', icon('puzzle-piece', 'Extensões'), 'Extensões')}
+    ${railBtn('', 'data-action="open-perf" title="Desempenho: CPU e memória de cada conta"', icon('gauge-high', 'Desempenho'), 'Desempenho')}
+    ${railBtn('', 'data-action="open-log" title="Atividade: recargas, logouts e alertas"', `${icon('bell', 'Atividade')}<wa-badge class="count" variant="danger" pill data-log-count hidden></wa-badge>`, 'Atividade')}
+    ${railBtn('', 'data-action="open-settings" title="Configurações"', icon('gear', 'Configurações'), 'Configurações')}
+    <div class="rail-sep"></div>
+    ${railBtn('', `data-action="rail-toggle" aria-expanded="${railX.expanded}" title="${railX.expanded ? 'Recolher a barra' : 'Expandir a barra: nomes e contas de cada jogo'}"`,
+      icon(railX.expanded ? 'angles-left' : 'angles-right', railX.expanded ? 'Recolher' : 'Expandir'), 'Recolher')}
+    </div>`;
+  $('#rail-panel').innerHTML = h;
   updateRail();
 }
+
+// ---------------------------------------------------------------- barra aberta, com as contas
+// O botão do fim da barra (ou um clique num espaço vazio) abre e fecha a barra, com os nomes, como a
+// sidebar do Painel, e empurra o mosaico (não fica por cima das contas). Clique num jogo: abre a barra,
+// se precisar, e a árvore das contas dele (várias podem ficar abertas; clicar de novo fecha). Clique numa
+// conta: foca só nela. O app sempre abre com a barra fechada.
+const railX = { expanded: false, open: new Set() };
+
+// Uma linha por conta: bolinha de status, nome e memória (em updateRail; o aviso só quando há problema).
+function railAccounts(g) {
+  if (!g.accounts.length) return `<div class="meta rail-sub-empty">Nenhuma conta ainda.</div>`;
+  const cur = S.view.kind === 'focus' ? S.view.key : '';
+  return g.accounts
+    .map((a) => {
+      const key = keyOf(g, a);
+      return `<button class="rail-acc ${key === cur ? 'active' : ''}" data-action="rail-focus" data-key="${key}">
+        <span class="dot" data-rail-dot="${key}"></span><span class="rail-acc-name">${esc(a.name)}</span><span class="meta rail-acc-note" data-rail-note="${key}"></span><span class="meta num rail-acc-mem" data-rail-mem="${key}"></span></button>`;
+    })
+    .join('');
+}
+
+function railSetExpanded(on) {
+  railX.expanded = on;
+  if (!on) railX.open.clear();
+  $('#rail').classList.toggle('expanded', on);
+  renderRail(); // troca o ícone e o texto do botão de abrir/fechar
+  scheduleLayout(); // o mosaico muda de largura (o ResizeObserver de #content refaz as contas)
+}
+
+// Clique no jogo: abre a barra (se estava fechada) e as contas dele; clicar no jogo aberto fecha só a árvore dele.
+function railToggleGame(id) {
+  if (!railX.expanded) {
+    railX.open.add(id);
+    return railSetExpanded(true);
+  }
+  const on = !railX.open.has(id);
+  if (on) railX.open.add(id);
+  else railX.open.delete(id);
+  const el = $(`[data-rail-group="${id}"]`);
+  el?.classList.toggle('open', on);
+  el?.querySelector('.rail-btn').setAttribute('aria-expanded', String(on));
+}
+
+// Espaço vazio: tudo que não é botão nem a árvore das contas (vãos, separador, o fundo da barra).
+$('#rail-panel').addEventListener('click', (e) => {
+  if (e.target.closest('button, .rail-sub')) return;
+  railSetExpanded(!railX.expanded);
+});
+
+// ---------------------------------------------------------------- botão direito na barra
+// No jogo: mosaico dele e ações de todas as contas. Numa conta da árvore: as ações dela (Início, Recarregar,
+// Otimizar, Inspecionar, Dormir). O menu abre ao lado do item, no visual do menu dos jogos do Painel
+// recolhido. sendLayout tira da tela as contas que ele cobre. Fecha ao escolher, com Esc, clicando fora ou
+// levando o mouse para uma conta.
+const railCtx = { open: false, leaveT: 0 };
+
+const ctxItem = (action, name, text, attrs = '') =>
+  `<button class="rail-ctx-item" data-action="${action}" ${attrs}>${icon(name)}<span>${text}</span></button>`;
+
+// Mostra o menu ao lado de `anchor` (o botão do jogo ou a linha da conta).
+function railCtxShow(anchor, html) {
+  if (S.modal || S.asking || S.picking) return;
+  const menu = $('#rail-ctx');
+  menu.innerHTML = html;
+  railCtx.open = true;
+  menu.classList.add('open');
+  const b = anchor.getBoundingClientRect();
+  menu.style.left = `${b.right + 12}px`;
+  menu.style.top = `${Math.max(8, Math.min(b.top - 4, innerHeight - menu.offsetHeight - 8))}px`;
+  scheduleLayout();
+}
+
+// Botão direito no jogo: o mosaico dele e as ações de todas as contas.
+function railCtxGame(gameId, anchor) {
+  const g = gameById(gameId);
+  if (!g) return;
+  const id = `data-id="${g.id}"`;
+  railCtxShow(anchor, `<div class="rail-ctx-title">${esc(g.name)}</div>
+    ${ctxItem('view-game', 'table-cells-large', 'Ver todas no mosaico', `${id} title="Mostra só as contas deste jogo, lado a lado"`)}
+    <div class="rail-ctx-sep"></div>
+    ${ctxItem('game-wake', 'sun', 'Acordar todas', id)}
+    ${ctxItem('game-sleep', 'moon', 'Dormir todas', id)}
+    ${ctxItem('game-reload', 'rotate-right', 'Recarregar todas', id)}
+    ${ctxItem('game-optimize', 'broom', 'Otimizar todas', `${id} title="Reabre cada conta num processo novo para liberar memória, uma por vez"`)}
+    <div class="rail-ctx-sep"></div>
+    ${ctxItem('edit-game', 'pen', 'Editar jogo', id)}`);
+}
+
+// Botão direito numa conta da árvore: as ações que antes ficavam no topo da conta aberta.
+function railCtxAccount(key, anchor) {
+  const [gid, aid] = key.split(':');
+  const g = gameById(gid);
+  const a = g?.accounts.find((x) => x.id === aid);
+  if (!a) return;
+  const k = `data-key="${key}"`;
+  const live = !a.sleeping && !!g.url;
+  railCtxShow(anchor, `<div class="rail-ctx-title">${esc(a.name)}</div>
+    ${ctxItem('rail-focus', 'expand', 'Abrir só esta conta', k)}
+    <div class="rail-ctx-sep"></div>
+    ${live ? `${ctxItem('home', 'house', 'Início', `${k} title="Volta para o link inicial do jogo"`)}
+    ${ctxItem('reload', 'rotate-right', 'Recarregar', k)}
+    ${ctxItem('optimize', 'broom', 'Otimizar (liberar memória)', `${k} title="Reabre a conta num processo novo, no mesmo login e na mesma página"`)}
+    ${ctxItem('devtools', 'magnifying-glass', 'Inspecionar', `${k} title="Abre as ferramentas do Chrome para achar o seletor de um alerta"`)}
+    <div class="rail-ctx-sep"></div>
+    ${ctxItem('sleep', 'moon', 'Dormir', k)}` : ctxItem('wake', 'sun', 'Acordar', k)}`);
+}
+
+function railCtxClose() {
+  clearTimeout(railCtx.leaveT);
+  if (!railCtx.open) return;
+  railCtx.open = false;
+  $('#rail-ctx').classList.remove('open');
+  scheduleLayout();
+}
+
+$('#rail-panel').addEventListener('contextmenu', (e) => {
+  const acc = e.target.closest('.rail-acc');
+  const grp = e.target.closest('[data-rail-group]');
+  if (!acc && !grp) return;
+  e.preventDefault();
+  if (acc) railCtxAccount(acc.dataset.key, acc);
+  else railCtxGame(grp.dataset.railGroup, grp.querySelector('.rail-btn'));
+});
+// Escolheu uma ação: fecha antes (o ouvinte de data-action do documento roda depois deste).
+$('#rail-ctx').addEventListener('click', (e) => e.target.closest('[data-action]') && railCtxClose());
+$('#rail-ctx').addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('pointerdown', (e) => railCtx.open && !e.target.closest('#rail-ctx') && railCtxClose());
+window.addEventListener('keydown', (e) => e.key === 'Escape' && railCtxClose());
+window.addEventListener('blur', railCtxClose);
+// Mouse foi para uma conta (ou para fora da janela): fecha, com uma folga para quem passou do ponto.
+document.documentElement.addEventListener('mouseleave', () => (railCtx.leaveT = setTimeout(railCtxClose, 400)));
+document.documentElement.addEventListener('mouseenter', () => clearTimeout(railCtx.leaveT));
+
+// Botão discreto do cabeçalho da conta aberta (popups das extensões): cabe na altura do cabeçalho e
+// não compete com o jogo; nome longo corta com reticências (o nome inteiro fica no title).
+const headBtn = (action, name, text, attrs) =>
+  `<button class="head-btn" data-action="${action}" ${attrs}>${icon(name)}<span>${esc(text)}</span></button>`;
+
+// Como chamar a tela de cada extensão (extrisk.js, extensionPage).
+const PAGE_KIND = { popup: 'o popup', panel: 'o painel', window: 'a janela' };
+// Um botão por extensão com popup, painel lateral ou janela ligada nesta conta: abre a tela dela, como o ícone no Chrome.
+const popupButtons = (key) =>
+  (S.ext || [])
+    .filter((x) => x.page && x.accounts.includes(key))
+    .map((x) => headBtn('ext-page', 'puzzle-piece', x.name, `data-key="${key}" data-id="${esc(x.id)}" title="Abre ${PAGE_KIND[x.page]} da extensão ${esc(x.name)} nesta conta"`))
+    .join('');
 
 function renderTop() {
   const v = S.view;
@@ -221,34 +386,44 @@ function renderTop() {
   }
   let title = 'Todas as contas';
   let actions = '';
+  let nav = '';
+  // Ações da tela: discretas como as abas do topo (sem borda; ícone laranja, acendem no hover), para não
+  // competirem com as contas.
   const btn = (action, name, text, attrs = '') =>
-    `<wa-button size="s" variant="brand" appearance="outlined" data-action="${action}" ${attrs}>${icon(name).replace('<wa-icon', '<wa-icon slot="start"')}${text}</wa-button>`;
+    `<button class="head-btn top-btn" data-action="${action}" ${attrs}>${icon(name)}<span>${esc(text)}</span></button>`;
   if (v.kind === 'panel') {
-    title = 'Painel';
+    // Só a bolinha diz o status do IdleLive (o texto fica no title); updateStats() a mantém em dia.
+    title = 'IdleLive<span class="dot" data-idlelive-dot></span>';
+  } else if (v.kind === 'all') {
     actions = `
-      ${btn('panel-reload', 'rotate-right', 'Recarregar página')}
-      <wa-button size="s" appearance="plain" data-action="panel-browser">Abrir no navegador<wa-icon slot="end" name="arrow-up-right-from-square"></wa-icon></wa-button>`;
-  } else if (v.kind === 'all' || v.kind === 'game') {
-    const gid = v.kind === 'game' ? v.gameId : '';
-    if (v.kind === 'game') title = esc(gameById(gid).name);
-    actions = `
-      ${btn('game-wake', 'sun', 'Acordar todas', `data-id="${gid}"`)}
-      ${btn('game-sleep', 'moon', 'Dormir todas', `data-id="${gid}"`)}
-      ${btn('game-reload', 'rotate-right', 'Recarregar todas', `data-id="${gid}"`)}
-      ${btn('game-optimize', 'broom', 'Otimizar todas', `data-id="${gid}" title="Reabre cada conta num processo novo para liberar memória, uma por vez"`)}
-      ${v.kind === 'game' ? `<wa-button size="s" appearance="plain" data-action="edit-game" data-id="${gid}"><wa-icon slot="start" name="pen"></wa-icon>Editar jogo</wa-button>` : ''}`;
+      ${btn('game-wake', 'sun', 'Acordar todas')}
+      ${btn('game-sleep', 'moon', 'Dormir todas')}
+      ${btn('game-reload', 'rotate-right', 'Recarregar todas')}
+      ${btn('game-optimize', 'broom', 'Otimizar todas', 'title="Reabre cada conta num processo novo para liberar memória, uma por vez"')}`;
+  } else if (v.kind === 'game') {
+    // As ações do jogo ficam no botão direito do jogo na barra lateral (railCtx).
+    title = esc(gameById(v.gameId).name);
   } else {
     const it = scope()[0];
     title = `<span class="game-badge" style="background:${it.g.color}">${esc(it.g.short)}</span>${esc(it.a.name)}`;
-    actions = `
-      <wa-button size="s" appearance="plain" data-action="back"><wa-icon slot="start" name="arrow-left"></wa-icon>Voltar</wa-button>
-      ${btn('home', 'house', 'Início', `data-key="${it.key}" title="Volta para o link inicial do jogo"`)}
-      ${btn('reload', 'rotate-right', 'Recarregar', `data-key="${it.key}"`)}
-      ${btn('optimize', 'broom', 'Otimizar (liberar memória)', `data-key="${it.key}" title="Reabre a conta num processo novo, no mesmo login e na mesma página"`)}
-      ${btn('devtools', 'magnifying-glass', 'Inspecionar', `data-key="${it.key}" title="Abre as ferramentas do Chrome para achar o seletor de um alerta"`)}
-      ${btn('sleep', 'moon', 'Dormir', `data-key="${it.key}"`)}`;
+    // Mais de uma conta no jogo: o título vira abas com todas elas, para trocar de conta sem ir à barra.
+    if (it.g.accounts.length > 1) {
+      const tabs = it.g.accounts
+        .map((a) => {
+          const key = keyOf(it.g, a);
+          const on = key === v.key;
+          return `<button class="acc-tab ${on ? 'active' : ''}" data-action="rail-focus" data-key="${key}" ${on ? 'aria-current="page"' : ''} title="${on ? 'Conta aberta' : `Abrir ${esc(a.name)}`}">
+            <span class="dot" data-tab-dot="${key}"></span>${esc(a.name)}</button>`;
+        })
+        .join('');
+      title = `<span class="game-badge" style="background:${it.g.color}">${esc(it.g.short)}</span><span class="sr-only">${esc(it.a.name)}</span>`;
+      nav = `<nav class="acc-tabs" aria-label="Contas do ${esc(it.g.name)}">${tabs}</nav>`;
+    }
+    // As ações da conta (Início, Recarregar, Otimizar, Inspecionar, Dormir) ficam no botão direito dela na barra
+    // (railCtxAccount). Sem Voltar: a barra leva para qualquer lugar, e Esc volta.
   }
-  $('#top').innerHTML = `<h1>${title}</h1><div class="stats" id="stats"></div><div class="top-actions">${actions}</div>`;
+  $('#top').innerHTML = `<h1>${title}</h1>${nav}<div class="stats" id="stats"></div><div class="top-actions">${actions}</div>`;
+  if (nav) updateRail(); // bolinhas de status das abas já na primeira pintura
   renderGameNote();
   updateStats();
 }
@@ -362,10 +537,10 @@ function tileHtml({ g, a, key }) {
   // Abas: o jogo e as subpáginas da conta. O estado (qual aparece, quais estão abertas) vem do runtime em refreshTiles().
   const tabs = subs.length
     ? `<div class="sub-tabs" role="tablist" aria-label="Páginas da conta">
-      <span class="sub-tab" data-tab="game"><button class="sub-tab-btn" role="tab" data-action="sub-tab" data-id="game">${icon('gamepad')}Jogo</button></span>
+      <span class="sub-tab" data-tab="game"><button class="sub-tab-btn" role="tab" data-action="sub-tab" data-id="game">${icon('gamepad')}<span>Jogo</span></button></span>
       ${subs
         .map(
-          (sp) => `<span class="sub-tab" data-tab="${esc(sp.id)}"><button class="sub-tab-btn" role="tab" data-action="sub-tab" data-id="${esc(sp.id)}" title="${esc(sp.url)}">${esc(sp.title)}</button><button class="sub-close" data-action="sub-close" data-id="${esc(sp.id)}" title="Fechar ${esc(sp.title)} (libera memória)">${icon('xmark', 'Fechar ' + sp.title)}</button></span>`
+          (sp) => `<span class="sub-tab" data-tab="${esc(sp.id)}"><button class="sub-tab-btn" role="tab" data-action="sub-tab" data-id="${esc(sp.id)}" data-url="${esc(sp.url)}" title="${esc(sp.url)}">${icon(esc(sp.icon || 'globe'))}<span>${esc(sp.title)}</span></button><button class="sub-close" data-action="sub-close" data-id="${esc(sp.id)}" title="Fechar ${esc(sp.title)} (libera memória)">${icon('xmark', 'Fechar ' + sp.title)}</button></span>`
         )
         .join('')}
     </div>`
@@ -376,13 +551,12 @@ function tileHtml({ g, a, key }) {
       <span class="dot" data-dot></span>
       ${showBadge ? `<span class="game-badge" style="background:${g.color}">${esc(g.short)}</span>` : ''}
       <span class="tile-name">${esc(a.name)}</span>
-      <span class="tile-status" data-status></span>
       <span class="vals" data-vals></span>
       <span class="meta num tile-mem" data-mem></span>
       ${
         focus
           ? mode === 'live'
-            ? `<div class="tile-actions"><wa-button size="s" variant="brand" appearance="outlined" data-action="vault-fill" data-key="${key}" title="Preenche o usuário e a senha do cofre na página de login. Não envia nada: você confere e clica em Entrar.">${icon('right-to-bracket').replace('<wa-icon', '<wa-icon slot="start"')}Preencher login</wa-button></div>`
+            ? `<div class="tile-actions spaced">${popupButtons(key)}</div>`
             : ''
           : `<div class="tile-actions">
         ${iconBtn('focus', 'expand', 'Expandir')}
@@ -424,14 +598,17 @@ function refreshTiles() {
       break;
     }
     const shown = a.sleeping ? { st: 'sleeping', text: STATUS.sleeping } : statusOf(r);
-    $('[data-dot]', el).className = `dot ${shown.st}`;
-    const stEl = $('[data-status]', el);
-    stEl.textContent = shown.text;
-    stEl.title = r.lastEvent || '';
+    // O topo do card só tem a bolinha e a memória: o status em texto e a CPU ficam ao parar o mouse em cima
+    // (no mosaico cheio, os textos empurravam os botões da conta para fora do card).
+    const dotEl = $('[data-dot]', el);
+    dotEl.className = `dot ${shown.st}`;
+    dotEl.title = r.lastEvent ? `${shown.text}: ${r.lastEvent}` : shown.text;
     const memEl = $('[data-mem]', el);
-    const memText = r.mem ? `CPU ${fmtCpu(r.cpu || 0)} · ${fmtMem(r.mem)}` : '';
+    const memText = r.mem ? fmtMem(r.mem) : '';
     if (memEl.textContent !== memText) memEl.textContent = memText;
-    memEl.title = r.heavy ? 'Conta pesada: usa muita CPU ou memória. Veja os detalhes em Desempenho.' : 'CPU (% do PC inteiro) · memória';
+    const cpuText = r.mem ? `CPU ${fmtCpu(r.cpu || 0)} (% do PC inteiro) · memória ${fmtMem(r.mem)}` : '';
+    memEl.title = r.heavy ? `Conta pesada: usa muita CPU ou memória. Veja os detalhes em Desempenho.
+${cpuText}` : cpuText;
     memEl.classList.toggle('heavy', !!r.heavy);
     const ws = (g.watchers || []).filter((w) => w.enabled);
     const vals = ws
@@ -451,13 +628,21 @@ function refreshTiles() {
       const active = id === (r.tab || 'game');
       tab.classList.toggle('active', active);
       tab.classList.toggle('open', id === 'game' || !!r.openTabs?.includes(id));
-      $('.sub-tab-btn', tab).setAttribute('aria-selected', String(active));
+      const btn = $('.sub-tab-btn', tab);
+      btn.setAttribute('aria-selected', String(active));
+      // Página de votação: a aba acende quando o tempo que ela mostrou acabou (votetimer.js), até a pessoa votar.
+      const due = r.votes?.[id];
+      const voteNow = due != null && due <= Date.now();
+      tab.classList.toggle('due', voteNow);
+      btn.title = voteNow ? 'Já dá para votar de novo' : due != null ? `Próximo voto: ${fmtWhen(due)}` : btn.dataset.url || '';
     }
   }
   return needRender;
 }
 
-const chip = (html, attrs = '') => `<wa-badge variant="neutral" appearance="outlined" pill ${attrs}>${html}</wa-badge>`;
+// Número do cabeçalho: rótulo pequeno e o valor ao lado, só texto (sem selo nem borda).
+const metric = (label, value, title = '') =>
+  `<span class="metric"${title ? ` title="${esc(title)}"` : ''}><span class="metric-label">${label}</span><b class="num">${value}</b></span>`;
 
 function updateStats() {
   const el = $('#stats');
@@ -465,24 +650,17 @@ function updateStats() {
   let html;
   if (S.view.kind === 'panel') html = panelStats();
   else {
-    let running = 0, sleeping = 0, issues = 0, mem = 0, heavy = 0;
-    for (const { a, key } of scope()) {
-      const r = rtOf(key, a);
-      if (a.sleeping) sleeping++;
-      else if (r.live) running++;
-      if (ISSUES.has(statusOf(r).st)) issues++;
-      mem += r.mem || 0;
-      if (r.heavy) heavy++;
-    }
-    html = `${chip(`<b class="num">${running}</b>&nbsp;rodando`)}${chip(`<b class="num">${sleeping}</b>&nbsp;dormindo`)}
-      ${issues ? `<wa-badge variant="warning" pill><b class="num">${issues}</b>&nbsp;com problema</wa-badge>` : ''}
-      ${heavy ? `<wa-badge variant="warning" pill title="Contas usando muita CPU ou memória"><b class="num">${heavy}</b>&nbsp;${heavy === 1 ? 'pesada' : 'pesadas'}</wa-badge>` : ''}
-      ${chip(`RAM&nbsp;<b class="num">${fmtMem(mem)}</b>&nbsp;· app ${fmtMem(S.totalMem)}&nbsp;· CPU ${fmtCpu(S.totalCpu)}`, 'title="Memória das contas mostradas · memória do app · CPU do app inteiro (% do PC)"')}`;
+    // Só memória e CPU: rodando, dormindo e problemas já aparecem em cada conta e na barra lateral.
+    let mem = 0;
+    for (const { a, key } of scope()) mem += rtOf(key, a).mem || 0;
+    html = `${metric('RAM', fmtMem(mem), 'Memória das contas mostradas')}
+      ${metric('App', fmtMem(S.totalMem), 'Memória do app inteiro')}
+      ${metric('CPU', fmtCpu(S.totalCpu), 'CPU do app inteiro (% do PC)')}`;
   }
   if (el._html !== html) el.innerHTML = el._html = html;
 }
 
-// No Painel: status do IdleLive e quantas contas dos jogos seguem rodando por trás.
+// No Painel: a bolinha do IdleLive (no título) e quantas contas dos jogos seguem rodando por trás.
 function panelStats() {
   let running = 0, total = 0;
   for (const g of S.config.games)
@@ -491,10 +669,13 @@ function panelStats() {
       if (!a.sleeping && rtOf(keyOf(g, a), a).live) running++;
     }
   const st = S.idlelive.status;
-  const variant = st === 'running' ? 'success' : st === 'port-busy' || st === 'crashed' ? 'warning' : 'neutral';
-  return `<wa-badge variant="${variant}" pill>IdleLive: ${esc(IDLELIVE_STATUS[st] || st)}</wa-badge>
-    ${total ? chip(`${icon('gamepad')}&nbsp;<b class="num">${running}/${total}</b>&nbsp;contas rodando em segundo plano`, 'title="As contas dos jogos continuam rodando enquanto você usa o Painel"') : ''}
-    ${chip(`RAM do app&nbsp;<b class="num">${fmtMem(S.totalMem)}</b>`)}`;
+  const dotEl = $('[data-idlelive-dot]');
+  if (dotEl) {
+    dotEl.className = `dot ${st === 'running' ? 'ok' : st === 'port-busy' || st === 'crashed' ? 'attention' : 'loading'}`;
+    dotEl.title = `IdleLive: ${IDLELIVE_STATUS[st] || st}`;
+  }
+  return `${total ? metric('Contas', `${running}/${total}`, 'As contas dos jogos continuam rodando enquanto você usa o Painel') : ''}
+    ${metric('App', fmtMem(S.totalMem), 'Memória do app inteiro')}`;
 }
 
 function updateRail() {
@@ -511,6 +692,25 @@ function updateRail() {
     }
     el.textContent = issues || `${live}/${g.accounts.length}`;
     el.variant = issues ? 'danger' : 'neutral';
+  }
+  // Status das contas na árvore da barra: só troca classe e texto (refazer o HTML perderia o clique).
+  for (const g of S.config.games) {
+    for (const a of g.accounts) {
+      const key = keyOf(g, a);
+      const dot = $(`[data-rail-dot="${key}"]`);
+      if (!dot) continue;
+      const s = a.sleeping ? { st: 'sleeping', text: STATUS.sleeping } : statusOf(rtOf(key, a));
+      dot.className = `dot ${s.st}`;
+      const td = $(`[data-tab-dot="${key}"]`); // abas de contas no topo da conta aberta
+      if (td) td.className = `dot ${s.st}`;
+      const note = ISSUES.has(s.st) ? s.text : '';
+      const n = $(`[data-rail-note="${key}"]`);
+      if (n.textContent !== note) n.textContent = note;
+      const r = rtOf(key, a);
+      const mem = !a.sleeping && r.live && r.mem ? fmtMem(r.mem) : '';
+      const m = $(`[data-rail-mem="${key}"]`);
+      if (m.textContent !== mem) m.textContent = mem;
+    }
   }
   const alerts = S.runtime.log.filter((l) => l.level !== 'info' && l.t > S.seenLog).length;
   const lc = $('[data-log-count]');
@@ -547,13 +747,17 @@ function sendLayout() {
     const r = host.getBoundingClientRect();
     tiles.push({ key: '__panel', x: r.left, y: r.top, w: r.width, h: r.height });
   }
-  api.setLayout(tiles);
+  // Menu do botão direito da barra aberto: sai da tela quem ficaria por cima dele.
+  const c = railCtx.open && $('#rail-ctx').getBoundingClientRect();
+  const under = (t) => c && t.x < c.right && t.x + t.w > c.left && t.y < c.bottom && t.y + t.h > c.top;
+  api.setLayout(tiles.filter((t) => !under(t)));
 }
 
 // ---------------------------------------------------------------- janelas
 const dlg = () => $('#dialog');
 
 function openModal(kind, draft) {
+  railCtxClose();
   S.modal = { kind, draft };
   renderModal();
 }
@@ -570,14 +774,11 @@ const MODAL_TITLES = {
   settings: 'Configurações',
   log: 'Atividade',
   perf: 'Desempenho',
-  groups: 'Grupos e perfis',
   away: 'Enquanto você estava fora',
   extensions: 'Extensões e scripts',
   'ext-add': 'Instalar extensão',
   'us-add': 'Instalar script',
   'ext-risk': 'Revisar extensão',
-  vault: 'Cofre de logins',
-  'vault-edit': 'Login da conta',
 };
 
 function renderModal() {
@@ -588,7 +789,7 @@ function renderModal() {
     return;
   }
   const m = S.modal;
-  d.label = m.kind === 'group' ? (m.draft.id ? `Editar ${m.draft.name || 'grupo'}` : 'Novo grupo') : m.kind === 'game' ? (m.draft.id ? `Editar ${m.draft.name}` : 'Adicionar jogo') : m.kind === 'away' && m.draft.kind === 'daily' ? 'Resumo do dia' : m.kind === 'ext-risk' && m.draft.summary?.kind === 'script' ? 'Revisar script' : MODAL_TITLES[m.kind];
+  d.label = m.kind === 'game' ? (m.draft.id ? `Editar ${m.draft.name}` : 'Adicionar jogo') : m.kind === 'away' && m.draft.kind === 'daily' ? 'Resumo do dia' : m.kind === 'ext-risk' && m.draft.summary?.kind === 'script' ? 'Revisar script' : MODAL_TITLES[m.kind];
   // As boas-vindas só fecham pelo botão: sem jogos, o app fica vazio.
   d.toggleAttribute('light-dismiss', m.kind !== 'onboard');
   d.toggleAttribute('without-header', false);
@@ -605,22 +806,56 @@ function renderModalBody() {
     m.kind === 'settings' ? settingsHtml(m.draft) :
     m.kind === 'log' ? logHtml() :
     m.kind === 'perf' ? perfHtml(m.draft) :
-    m.kind === 'groups' ? groupsHtml() :
-    m.kind === 'group' ? groupEditHtml(m.draft) :
     m.kind === 'away' ? awayHtml(m.draft) :
     m.kind === 'extensions' ? extensionsHtml() :
     m.kind === 'ext-add' ? extAddHtml() :
     m.kind === 'us-add' ? usAddHtml(m.draft) :
-    m.kind === 'ext-risk' ? extRiskHtml(m.draft) :
-    m.kind === 'vault' ? vaultListHtml(m.draft) :
-    m.kind === 'vault-edit' ? vaultEditHtml(m.draft) : '';
+    m.kind === 'ext-risk' ? extRiskHtml(m.draft) : '';
   const d = dlg();
   if (d._html === html) return;
   // Trocar o conteúdo zera a rolagem da janela: guarda e devolve (a lista de Desempenho se atualiza sozinha).
   const body = d.shadowRoot?.querySelector('[part~="body"]');
   const top = body?.scrollTop || 0;
   d.innerHTML = d._html = html;
+  hintsToTips(d);
   if (body && top) body.scrollTop = top;
+}
+
+// Descrições dos campos (hint) viram um ícone de informação ao lado do nome, com o texto no hover (como os ícones
+// de ajuda do Painel): a janela fica mais curta e os campos lado a lado ficam alinhados. Status (data-hint-keep,
+// ex.: "Configurado.") continua visível embaixo do campo.
+let tipSeq = 0;
+function hintsToTips(root) {
+  for (const el of root.querySelectorAll('[hint]:not([data-hint-keep])')) {
+    const text = el.getAttribute('hint');
+    el.removeAttribute('hint');
+    if (!text) continue;
+    const id = `tip-${++tipSeq}`;
+    const ic = document.createElement('wa-icon');
+    ic.className = 'info-tip';
+    ic.id = id;
+    ic.name = 'circle-info';
+    ic.label = 'Mais informações';
+    ic.tabIndex = 0;
+    // Dentro do wa-switch, clicar no ícone não pode ligar ou desligar o switch.
+    ic.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    const tip = document.createElement('wa-tooltip');
+    tip.setAttribute('for', id);
+    tip.textContent = text;
+    if (el.localName === 'wa-switch') el.append(ic);
+    else {
+      const label = document.createElement('span');
+      label.slot = 'label';
+      label.className = 'tip-label';
+      label.append(el.getAttribute('label') || '', ic);
+      el.removeAttribute('label');
+      el.prepend(label);
+    }
+    root.append(tip);
+  }
 }
 
 dlg().addEventListener('wa-hide', (e) => {
@@ -694,6 +929,18 @@ function blankGame() {
 }
 
 const MAX_SUBPAGES = 6; // igual ao de src/main/subpages.js (quem valida de verdade é o processo principal)
+// Ícones para a aba da subpágina: os mesmos nomes de SUBPAGE_ICONS em src/main/subpages.js, com o nome em português.
+const SUB_ICONS = [
+  ['globe', 'Site'], ['check-to-slot', 'Votação'], ['trophy', 'Troféu'], ['ranking-star', 'Ranking'], ['book-open', 'Wiki'],
+  ['circle-question', 'Ajuda'], ['cart-shopping', 'Loja'], ['store', 'Mercado'], ['gift', 'Presentes'], ['coins', 'Moedas'],
+  ['calendar-days', 'Eventos'], ['newspaper', 'Notícias'], ['comments', 'Chat ou fórum'], ['users', 'Clã ou guilda'],
+  ['chart-line', 'Estatísticas'], ['calculator', 'Calculadora'], ['map', 'Mapa'], ['star', 'Favorito'], ['house', 'Início'],
+];
+const subIconSelect = (value, i, j) =>
+  `<wa-select size="s" class="sub-icon" data-f="sub-icon" value="${esc(value || 'globe')}" aria-label="Ícone da aba" data-i="${i}" data-s="${j}">
+    <wa-icon slot="start" name="${esc(value || 'globe')}"></wa-icon>
+    ${SUB_ICONS.map(([n, l]) => `<wa-option value="${n}" label="${esc(l)}"><wa-icon slot="start" name="${n}"></wa-icon>${esc(l)}</wa-option>`).join('')}
+  </wa-select>`;
 
 // Confere o link de uma subpágina antes de salvar: só https. Devolve o endereço completo ou null.
 function subpageUrl(raw) {
@@ -728,6 +975,7 @@ function accountRowHtml(a, i, total) {
   const rows = subs
     .map(
       (sp, j) => `<div class="sub-row" data-i="${i}" data-s="${j}">
+        ${subIconSelect(sp.icon, i, j)}
         <wa-input size="s" data-f="sub-title" value="${esc(sp.title)}" maxlength="20" placeholder="Votar" aria-label="Nome da aba"></wa-input>
         <wa-input size="s" data-f="sub-url" value="${esc(sp.url)}" placeholder="https://…" aria-label="Link da subpágina"></wa-input>
         ${iconBtn('sub-del', 'trash', 'Remover subpágina', `data-i="${i}" data-s="${j}"`)}</div>`
@@ -735,7 +983,7 @@ function accountRowHtml(a, i, total) {
     .join('');
   const edit = a.subOpen
     ? `<div class="sub-edit">
-        <p class="meta">Outros sites do jogo (votação, wiki, loja) que abrem como abas dessa conta, no mesmo login. Só links https. Cada um só carrega quando você clica nele.</p>
+        <p class="meta">Outros sites do jogo (votação, wiki, loja) que abrem como abas dessa conta, no mesmo login. Escolha um ícone para reconhecer a aba de longe. Só links https. Cada um só carrega quando você clica nele.</p>
         ${rows}
         <div class="sub-edit-actions">
           ${subs.length < MAX_SUBPAGES ? `<wa-button size="s" variant="brand" appearance="outlined" data-action="sub-add" data-i="${i}"><wa-icon slot="start" name="plus"></wa-icon>Adicionar subpágina</wa-button>` : `<span class="meta">Máximo de ${MAX_SUBPAGES} subpáginas.</span>`}
@@ -901,6 +1149,7 @@ function collectGame() {
     const sp = d.accounts[Number(row.dataset.i)].subpages[Number(row.dataset.s)];
     sp.title = $('[data-f="sub-title"]', row).value;
     sp.url = $('[data-f="sub-url"]', row).value;
+    sp.icon = $('[data-f="sub-icon"]', row).value || 'globe';
   }
   for (const row of $$('#dialog .watch-row[data-i]')) {
     const w = d.watchers[Number(row.dataset.i)];
@@ -916,30 +1165,11 @@ function collectGame() {
 }
 
 // ----- configurações
-// Atalhos de teclado (só leitura). Quem os trata é src/main/shortcuts.js; a interface só reage (onShortcut).
-const SHORTCUTS = [
-  [['Ctrl', '1…9'], 'Ir para a conta 1 a 9 da tela (a ordem do mosaico)'],
-  [['Ctrl', 'Tab'], 'Ir para a próxima conta'],
-  [['Ctrl', 'Shift', 'Tab'], 'Ir para a conta anterior'],
-  [['F5'], 'Recarregar a conta aberta (a que está expandida ou onde você está jogando)'],
-  [['Ctrl', 'M'], 'Deixar todas as contas sem som (ou liberar o som)'],
-  [['Esc'], 'Voltar da conta expandida'],
-];
-
-function shortcutsHtml() {
-  const keys = (list) => list.map((k) => `<kbd>${esc(k)}</kbd>`).join('<span class="plus">+</span>');
-  return `<div class="form-block">
-        <span class="form-label">Atalhos de teclado</span>
-        <div class="shortcuts">${SHORTCUTS.map(([k, text]) => `<span class="keys">${keys(k)}</span><span>${esc(text)}</span>`).join('')}</div>
-        <p class="meta">Funcionam com a janela do IdleHub em foco, até dentro dos jogos e do Painel. Não funcionam com uma janela aberta.</p>
-      </div>`;
-}
-
 function settingsHtml(d) {
   const num = (f, label, hint, min, max) =>
     `<wa-input size="s" type="number" min="${min}" max="${max}" label="${esc(label)}" ${hint ? `hint="${esc(hint)}"` : ''} data-f="${f}" value="${esc(d[f])}"></wa-input>`;
   const sw = (f, label, hint = '') => `<wa-switch data-f="${f}" ${d[f] ? 'checked' : ''} ${hint ? `hint="${esc(hint)}"` : ''}>${esc(label)}</wa-switch>`;
-  return `<div class="form">
+  return `<div class="form sections">
       <div class="form-block">
         <span class="form-label">Watchdog</span>
         <div class="form-row">
@@ -981,7 +1211,6 @@ function settingsHtml(d) {
         </div>
         <p class="meta">Se o PC estiver desligado ou dormindo no horário, o resumo sai quando ele voltar (até 6 horas depois).</p>
       </div>
-      ${shortcutsHtml()}
       ${remoteHtml(d)}
       <div class="form-block">
         <span class="form-label">Painel (IdleLive)</span>
@@ -1020,7 +1249,7 @@ function discordHtml(d) {
         ${noCrypto ? `<wa-callout variant="warning" size="small"><wa-icon slot="icon" name="triangle-exclamation"></wa-icon>Este Windows não deixa o IdleHub guardar o link com segurança, então esse recurso não funciona aqui.</wa-callout>` : ''}
         <wa-input size="s" type="password" label="Link do webhook do Discord" data-remote-input="discord" autocomplete="off"
           placeholder="${dc.configured ? 'Link salvo (escondido). Cole outro para trocar.' : 'https://discord.com/api/webhooks/…'}"
-          hint="${dc.configured ? 'Configurado.' : 'Ainda não configurado.'}"></wa-input>
+          data-hint-keep hint="${dc.configured ? 'Configurado.' : 'Ainda não configurado.'}"></wa-input>
         <div class="form-row">
           <wa-button size="s" variant="brand" data-action="remote-save" data-channel="discord" ${noCrypto ? 'disabled' : ''}><wa-icon slot="start" name="floppy-disk"></wa-icon>Salvar link</wa-button>
           <wa-button size="s" variant="brand" appearance="outlined" data-action="remote-test" data-channel="discord" ${dc.configured ? '' : 'disabled'}><wa-icon slot="start" name="paper-plane"></wa-icon>Enviar teste</wa-button>
@@ -1052,7 +1281,7 @@ function telegramHtml(d) {
         ${noCrypto ? `<wa-callout variant="warning" size="small"><wa-icon slot="icon" name="triangle-exclamation"></wa-icon>Este Windows não deixa o IdleHub guardar o token com segurança, então esse recurso não funciona aqui.</wa-callout>` : ''}
         <wa-input size="s" type="password" label="Token do bot do Telegram" data-remote-input="telegram" autocomplete="off"
           placeholder="${tg.configured ? 'Token salvo (escondido). Cole outro para trocar.' : '123456789:AAH…'}"
-          hint="${hint}"></wa-input>
+          data-hint-keep hint="${hint}"></wa-input>
         <div class="form-row">
           <wa-button size="s" variant="brand" data-action="remote-save" data-channel="telegram" ${noCrypto ? 'disabled' : ''}><wa-icon slot="start" name="floppy-disk"></wa-icon>Salvar token</wa-button>
           <wa-button size="s" variant="brand" appearance="outlined" data-action="remote-find" ${tg.configured ? '' : 'disabled'}><wa-icon slot="start" name="magnifying-glass"></wa-icon>Procurar conversa</wa-button>
@@ -1141,103 +1370,6 @@ function awayHtml(s) {
     <wa-button slot="footer" variant="brand" data-dialog="close">Fechar</wa-button>`;
 }
 
-// ----- grupos e perfis
-// Quem decide o que acordar e dormir é o processo principal (src/main/groups.js); aqui só se desenha e se pede.
-function groupsHtml() {
-  const total = S.config.games.reduce((n, g) => n + g.accounts.length, 0);
-  const groups = S.config.groups;
-  const profiles = S.config.profiles;
-  const row = (lead, name, meta, buttons) =>
-    `<div class="arr-row">${lead}<span class="arr-name">${esc(name)}<span class="meta">${meta}</span></span>${buttons}</div>`;
-  return `<div class="form">
-      <div class="form-block">
-        <span class="form-label">Grupos</span>
-        <p class="meta">Junte contas de qualquer jogo. <b>Trocar para este grupo</b> acorda as contas dele e põe todas as outras para dormir.</p>
-        ${groups.length
-          ? groups
-              .map((g) =>
-                row(
-                  `<span class="swatch-dot" style="background:${esc(g.color)}"></span>`,
-                  g.name,
-                  plural(g.accountIds.length, 'conta', 'contas'),
-                  `<wa-button size="s" variant="brand" appearance="outlined" data-action="group-switch" data-id="${g.id}"><wa-icon slot="start" name="repeat"></wa-icon>Trocar para este grupo</wa-button>
-                   ${iconBtn('group-edit', 'pen', 'Editar grupo', `data-id="${g.id}"`)}${iconBtn('group-delete', 'trash', 'Apagar grupo', `data-id="${g.id}"`)}`
-                )
-              )
-              .join('')
-          : '<p class="meta">Nenhum grupo ainda.</p>'}
-        <div><wa-button size="s" variant="brand" appearance="outlined" data-action="group-new"><wa-icon slot="start" name="plus"></wa-icon>Novo grupo</wa-button></div>
-      </div>
-
-      <div class="form-block">
-        <span class="form-label">Perfis</span>
-        <p class="meta">Um perfil guarda a arrumação de agora: quais contas estão acordadas, o tamanho do jogo no mosaico e o som. Também dá para aplicar pelo ícone do IdleHub perto do relógio.</p>
-        ${profiles.length
-          ? profiles
-              .map((p) =>
-                row(
-                  icon('bookmark'),
-                  p.name,
-                  `${fmt(p.awake.length)} de ${fmt(total)} contas acordadas · ${p.muted ? 'tudo sem som' : 'som da conta aberta'}`,
-                  `<wa-button size="s" variant="brand" appearance="outlined" data-action="profile-apply" data-id="${p.id}"><wa-icon slot="start" name="check"></wa-icon>Aplicar</wa-button>
-                   ${iconBtn('profile-update', 'floppy-disk', 'Atualizar com a arrumação de agora', `data-id="${p.id}"`)}${iconBtn('profile-delete', 'trash', 'Apagar perfil', `data-id="${p.id}"`)}`
-                )
-              )
-              .join('')
-          : '<p class="meta">Nenhum perfil ainda. Arrume as contas do jeito que quiser e salve aqui embaixo.</p>'}
-        <div class="form-row">
-          <wa-input size="s" label="Nome do perfil" data-f="profile-name" maxlength="40" placeholder="Ex.: Só PokeIdle"></wa-input>
-          <wa-button size="s" variant="brand" appearance="outlined" data-action="profile-save" style="flex:0 0 auto"><wa-icon slot="start" name="floppy-disk"></wa-icon>Salvar arrumação de agora</wa-button>
-        </div>
-      </div>
-    </div>
-    <wa-button slot="footer" variant="brand" data-dialog="close">Fechar</wa-button>`;
-}
-
-function groupEditHtml(d) {
-  return `<div class="form">
-      <div class="form-block">
-        <wa-input label="Nome do grupo" data-f="group-name" maxlength="40" value="${esc(d.name)}" placeholder="Ex.: Contas principais"></wa-input>
-        <span class="form-label">Cor</span>
-        <div class="swatches">${S.groupColors
-          .map((c) => `<button class="swatch ${c === d.color ? 'on' : ''}" data-action="group-color" data-color="${c}" style="background:${c}" title="${c}" aria-label="Cor ${c}"></button>`)
-          .join('')}</div>
-      </div>
-      <div class="form-block">
-        <span class="form-label">Contas do grupo</span>
-        ${S.config.games
-          .map(
-            (g) => `<div class="member-game"><span class="pick-name"><span class="game-badge" style="background:${g.color}">${esc(g.short)}</span>${esc(g.name)}</span>
-              <div class="members">${g.accounts
-                .map((a) => `<wa-checkbox data-f="member" data-key="${keyOf(g, a)}" ${d.accountIds.includes(keyOf(g, a)) ? 'checked' : ''}>${esc(a.name)}</wa-checkbox>`)
-                .join('')}</div></div>`
-          )
-          .join('')}
-      </div>
-    </div>
-    <wa-button slot="footer" appearance="plain" data-action="open-groups">Cancelar</wa-button>
-    <wa-button slot="footer" variant="brand" data-action="group-save">Salvar grupo</wa-button>`;
-}
-
-function collectGroup() {
-  const d = S.modal.draft;
-  d.name = String($('#dialog [data-f="group-name"]')?.value ?? '').trim();
-  d.accountIds = $$('#dialog [data-f="member"]').filter((c) => c.checked).map((c) => c.dataset.key);
-}
-
-// Trocar de grupo ou aplicar perfil: fecha a janela, atualiza a tela e avisa o que vai acontecer.
-async function applyArrangement(kind, id, el) {
-  el.loading = true;
-  const r = await api.applyArrangement(kind, id);
-  el.loading = false;
-  if (!r.ok) return toast(r.error);
-  S.config = r.config;
-  closeModal();
-  await refreshConfig();
-  render();
-  toast(`${r.name}: ${plural(r.wake, 'conta acordando', 'contas acordando')} e ${r.sleep} dormindo.`, 'info');
-}
-
 // ----- extensões do Chrome (TAG-34 e TAG-36)
 // Quem baixa, confere e analisa é o processo principal (src/main/extensions.js e extrisk.js); aqui só se desenha.
 const COMPAT = {
@@ -1250,11 +1382,6 @@ const RISK = { low: ['success', 'Risco baixo'], medium: ['warning', 'Risco médi
 const LEVEL = { low: ['neutral', 'baixo'], medium: ['warning', 'médio'], high: ['warning', 'alto'] };
 const badge = ([variant, text]) => `<wa-badge pill variant="${variant}" appearance="outlined">${esc(text)}</wa-badge>`;
 
-const banCallout = `<wa-callout variant="warning" size="s"><wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
-  <b>Risco de banimento.</b> Extensões que jogam por você (clicar, comprar, vender sozinhas) podem ir contra as regras do jogo, e a conta pode ser banida.
-  O IdleHub não consegue conferir o que uma extensão faz. Os jogos costumam limitar as contas por pessoa, proibir VPN, VPS e proxy, e não aceitam explorar falhas nem sobrecarregar o servidor: leia os Termos do jogo.
-  Ela fica <b>desligada</b> até você escolher as contas.</wa-callout>`;
-
 // Contas de cada jogo, com um controle por conta (interruptor na lista, caixa de marcar na instalação).
 const accountPicker = (control) =>
   S.config.games
@@ -1263,6 +1390,48 @@ const accountPicker = (control) =>
         <div class="ext-accounts">${g.accounts.map((a) => control(g, a)).join('')}</div></div>`
     )
     .join('');
+
+// Bloco "Contas onde ela roda" do card de extensão ou script: o resumo (em quantas contas está ligada) e um botão
+// que abre e fecha a lista. Abrir e fechar mexe só no card (toggleAccounts), sem refazer a janela.
+// attr: data-ext-account ou data-us-account (o change de cada caixa liga ou desliga na hora).
+const accountsBlock = (x, label, attr) => {
+  const total = S.config.games.reduce((n, g) => n + g.accounts.length, 0);
+  const open = S.extOpen.has(x.id);
+  return `<div class="form-block">
+      <div class="acc-head">
+        <span class="form-label">${label}</span>
+        <span class="meta" data-acc-count>${accCount(x.accounts.length, total, attr === 'data-us-account')}</span>
+        <wa-button size="s" appearance="plain" data-action="acc-toggle" data-id="${esc(x.id)}" aria-expanded="${open}">${accToggleLabel(open)}</wa-button>
+      </div>
+      <div class="acc-list" ${open ? '' : 'hidden'}>
+        ${accountPicker((g, a) => `<wa-checkbox size="s" ${attr}="${esc(x.id)}" data-key="${esc(keyOf(g, a))}" ${x.accounts.includes(keyOf(g, a)) ? 'checked' : ''}>${esc(a.name)}</wa-checkbox>`)}
+      </div>
+    </div>`;
+};
+// script: true para o script de usuário ("ligado"), false para a extensão ("ligada").
+const accCount = (on, total, script) => {
+  const o = script ? 'o' : 'a';
+  return on ? `ligad${o} em ${fmt(on)} de ${fmt(total)} ${total === 1 ? 'conta' : 'contas'}` : `desligad${o} em todas as contas`;
+};
+const accToggleLabel = (open) => `<wa-icon slot="start" name="chevron-${open ? 'up' : 'down'}"></wa-icon>${open ? 'Esconder contas' : 'Mostrar contas'}`;
+
+function toggleAccounts(btn) {
+  const id = btn.dataset.id;
+  const open = !S.extOpen.has(id);
+  if (open) S.extOpen.add(id);
+  else S.extOpen.delete(id);
+  btn.closest('.form-block').querySelector('.acc-list').hidden = !open;
+  btn.setAttribute('aria-expanded', String(open));
+  btn.innerHTML = accToggleLabel(open);
+}
+
+// Depois de ligar ou desligar uma conta, o resumo do card acompanha.
+function updateAccCount(el, list) {
+  const x = list.find((i) => i.id === (el.dataset.extAccount || el.dataset.usAccount));
+  const total = S.config.games.reduce((n, g) => n + g.accounts.length, 0);
+  const out = el.closest('.form-block')?.querySelector('[data-acc-count]');
+  if (x && out) out.textContent = accCount(x.accounts.length, total, !!el.dataset.usAccount);
+}
 
 // Abas da janela Extensões: o que se instala (extensão do Chrome ou script de usuário).
 const extTabs = () => `<wa-button-group label="O que instalar">
@@ -1281,10 +1450,8 @@ function extensionsHtml() {
         <span class="meta">${x.source === 'store' ? 'Chrome Web Store' : 'Pasta do PC'}</span>
       </div>
       <p class="meta" style="margin:0">Versão travada (código ${esc(x.hash.slice(0, 8))}): só muda quando você pedir. ${x.previousVersion ? `Guardei também a versão ${esc(x.previousVersion)}.` : ''}</p>
-      <div class="form-block">
-        <span class="form-label">Contas onde ela roda</span>
-        ${accountPicker((g, a) => `<wa-switch size="s" data-ext-account="${esc(x.id)}" data-key="${esc(keyOf(g, a))}" ${x.accounts.includes(keyOf(g, a)) ? 'checked' : ''}>${esc(a.name)}</wa-switch>`)}
-      </div>
+      ${x.page ? `<p class="meta" style="margin:0">Tem ${PAGE_KIND[x.page].slice(2)}: expanda a conta e clique em <b>${esc(x.name)}</b> no topo dela.</p>` : ''}
+      ${accountsBlock(x, 'Contas onde ela roda', 'data-ext-account')}
       <div class="ext-actions">
         <wa-button size="s" variant="brand" appearance="outlined" data-action="ext-update" data-id="${esc(x.id)}" data-source="${x.source}"><wa-icon slot="start" name="rotate-right"></wa-icon>${x.source === 'store' ? 'Procurar atualização' : 'Atualizar da pasta'}</wa-button>
         ${x.previousVersion ? `<wa-button size="s" appearance="plain" data-action="ext-rollback" data-id="${esc(x.id)}" data-version="${esc(x.previousVersion)}"><wa-icon slot="start" name="clock-rotate-left"></wa-icon>Voltar para a versão ${esc(x.previousVersion)}</wa-button>` : ''}
@@ -1293,13 +1460,12 @@ function extensionsHtml() {
     </div>`;
   return `<div class="form">
       ${extTabs()}
-      ${banCallout}
       <wa-callout variant="neutral" size="s"><wa-icon slot="icon" name="circle-info"></wa-icon>
-        Cada extensão roda só nas contas que você ligar, e a conta recarrega ao ligar ou desligar. O IdleHub não mostra ícone nem popup de extensão:
-        quem só funciona por popup, notificações ou janelas extras não funciona aqui.</wa-callout>
+        Cada extensão roda só nas contas que você ligar, e a conta recarrega ao ligar ou desligar. Extensão com popup, painel lateral ou janela própria ganha um botão no topo
+        da conta expandida, que abre a tela dela. Notificações e outras janelas da extensão não funcionam aqui.</wa-callout>
       ${list.length ? list.map(card).join('') : `<div class="empty">${icon('puzzle-piece')}<h2>Nenhuma extensão instalada</h2><p>Instale uma pela Chrome Web Store ou de uma pasta. Antes, você vê o que ela faz.</p></div>`}
     </div>
-    <wa-button slot="footer" appearance="plain" data-dialog="close">Fechar</wa-button>
+    <wa-button slot="footer" variant="neutral" appearance="outlined" data-dialog="close">Fechar</wa-button>
     <wa-button slot="footer" variant="brand" data-action="ext-add"><wa-icon slot="start" name="plus"></wa-icon>Instalar extensão</wa-button>`;
 }
 
@@ -1334,10 +1500,7 @@ function scriptsHtml() {
         <span class="meta">${x.source === 'url' ? 'Instalado por link' : 'Código colado'}</span>
       </div>
       <p class="meta" style="margin:0">Versão travada (código ${esc(x.hash.slice(0, 8))}): só muda quando você pedir. Roda ${RUN_AT[x.runAt] || RUN_AT['document-idle']}. ${x.previousVersion ? `Guardei também a versão ${esc(x.previousVersion)}.` : ''}</p>
-      <div class="form-block">
-        <span class="form-label">Contas onde ele roda</span>
-        ${accountPicker((g, a) => `<wa-switch size="s" data-us-account="${esc(x.id)}" data-key="${esc(keyOf(g, a))}" ${x.accounts.includes(keyOf(g, a)) ? 'checked' : ''}>${esc(a.name)}</wa-switch>`)}
-      </div>
+      ${accountsBlock(x, 'Contas onde ele roda', 'data-us-account')}
       <div class="ext-actions">
         ${x.canUpdateByUrl ? `<wa-button size="s" variant="brand" appearance="outlined" data-action="us-update" data-id="${esc(x.id)}"><wa-icon slot="start" name="rotate-right"></wa-icon>Procurar atualização</wa-button>` : ''}
         <wa-button size="s" variant="${x.canUpdateByUrl ? 'neutral' : 'brand'}" appearance="outlined" data-action="us-update-paste" data-id="${esc(x.id)}" data-name="${esc(x.name)}"><wa-icon slot="start" name="paste"></wa-icon>Atualizar colando o código</wa-button>
@@ -1347,13 +1510,12 @@ function scriptsHtml() {
     </div>`;
   return `<div class="form">
       ${extTabs()}
-      ${banCallout}
       <wa-callout variant="neutral" size="s"><wa-icon slot="icon" name="circle-info"></wa-icon>
         Scripts de usuário (<b>.user.js</b>, como os do Tampermonkey) rodam só nos sites dos seus jogos e só nas contas que você ligar; a conta recarrega ao ligar ou desligar.
         Nunca rodam no login do Google. Não dá para instalar scripts que baixam código de outros sites (<b>@require</b>).</wa-callout>
       ${list.length ? list.map(card).join('') : `<div class="empty">${icon('code')}<h2>Nenhum script instalado</h2><p>Instale um pelo link do Greasy Fork ou do OpenUserJS, ou colando o código. Antes, você vê o que ele faz.</p></div>`}
     </div>
-    <wa-button slot="footer" appearance="plain" data-dialog="close">Fechar</wa-button>
+    <wa-button slot="footer" variant="neutral" appearance="outlined" data-dialog="close">Fechar</wa-button>
     <wa-button slot="footer" variant="brand" data-action="us-add"><wa-icon slot="start" name="plus"></wa-icon>Instalar script</wa-button>`;
 }
 
@@ -1437,9 +1599,7 @@ function extRiskHtml(d) {
       ${section(sc ? 'O que ele pode fazer' : 'O que ela pode fazer', perms, 'Não pede nenhuma permissão especial.')}
       ${section('Sites e rede', sites, sc ? 'Não encontrei nenhum site no cabeçalho nem no código.' : 'Não encontrei nenhum site no manifesto nem no código.')}
       ${section('Sinais de automação no código', auto, `Nenhum encontrado. Isso não garante que ${sc ? 'ele' : 'ela'} não jogue por você: o código pode estar escondido.`)}
-      ${banCallout}
       ${accounts}
-      <wa-checkbox data-f="ext-ack">Entendi o risco de banimento e quero ${update ? 'atualizar' : 'instalar'} mesmo assim</wa-checkbox>
     </div>
     <wa-button slot="footer" appearance="plain" data-action="ext-cancel">Cancelar</wa-button>
     <wa-button slot="footer" variant="brand" data-action="ext-confirm">${update ? 'Atualizar' : 'Instalar'}</wa-button>`;
@@ -1458,321 +1618,6 @@ async function backToExtensions() {
   openModal('extensions');
 }
 
-
-// ----- cofre de logins (TAG-19)
-// Quem guarda, criptografa e preenche é o processo principal (src/main/vault.js e loginfill.js). Aqui só se desenha:
-// a tela recebe o usuário e se há senha, notas e 2FA; a senha só aparece por alguns segundos, quando a pessoa pede.
-const REVEAL_MS = 8000;
-
-const FILL_MSG = {
-  closed: 'A conta não está aberta. Acorde a conta e tente de novo.',
-  'not-https': 'O IdleHub só preenche páginas https.',
-  google: 'O login do Google o IdleHub não preenche: entre nele à mão.',
-  'other-site': 'Esta página não é do site do jogo nem do endereço de login que você salvou. Por segurança, não preenchi nada.',
-  origin: 'A página mudou enquanto eu preenchia. Clique em Preencher login de novo.',
-  none: 'Não achei os campos de usuário e senha nesta página. Vá até a tela de login e tente de novo.',
-  failed: 'Não consegui preencher esta página.',
-};
-
-const accountTitle = (key) => {
-  const [gid, aid] = key.split(':');
-  const g = gameById(gid);
-  const a = g?.accounts.find((x) => x.id === aid);
-  return g && a ? `${g.name} · ${a.name}` : key;
-};
-
-// Falha de uma ação do cofre: se trancou no meio do caminho, volta para a lista, onde se destranca.
-function vaultFail(r) {
-  if (r.state) S.vault = r.state;
-  if (r.locked || r.reason === 'locked') {
-    if (S.modal?.kind === 'vault-edit') S.modal = { kind: 'vault', draft: { op: null } };
-    S.modal ? renderModal() : openModal('vault', { op: null });
-    return toast(r.error || 'O cofre está trancado. Digite a senha mestra para continuar.');
-  }
-  toast(r.error || FILL_MSG[r.reason] || 'Não consegui fazer isso. Tente de novo.');
-}
-
-function vaultListHtml(d) {
-  const v = S.vault;
-  const locked = v.locked;
-  const op = d.op;
-  const pw = (f, label, hint = '') => `<wa-input size="s" type="password" label="${esc(label)}" ${hint ? `hint="${esc(hint)}"` : ''} data-f="${f}" autocomplete="off" password-toggle></wa-input>`;
-  let master;
-  if (!v.hasMaster) {
-    master = `<p class="meta">Sem senha mestra, o Windows protege os logins só para a sua conta de usuário. Com ela, o cofre tranca (sozinho depois de um tempo parado e quando o PC bloqueia) e só abre com a senha. <b>Não dá para recuperar uma senha mestra esquecida.</b></p>
-      ${op === 'set'
-        ? `<div class="form-row">${pw('vm-new', 'Senha mestra (pelo menos 8 caracteres)')}${pw('vm-new2', 'Repita a senha mestra')}</div>
-           <div class="form-row"><wa-button size="s" variant="brand" data-action="vault-master-set"><wa-icon slot="start" name="lock"></wa-icon>Criar senha mestra</wa-button><wa-button size="s" appearance="plain" data-action="vault-op" data-op="">Cancelar</wa-button></div>`
-        : `<div><wa-button size="s" variant="brand" appearance="outlined" data-action="vault-op" data-op="set" ${v.available ? '' : 'disabled'}><wa-icon slot="start" name="lock"></wa-icon>Criar senha mestra</wa-button></div>`}`;
-  } else if (locked) {
-    master = `<wa-callout variant="neutral" size="s"><wa-icon slot="icon" name="lock"></wa-icon>O cofre está <b>trancado</b>. Digite a senha mestra para ver, copiar, editar ou preencher.</wa-callout>
-      <div class="form-row">${pw('vm-unlock', 'Senha mestra')}<wa-button size="s" variant="brand" data-action="vault-unlock" style="flex:0 0 auto"><wa-icon slot="start" name="lock-open"></wa-icon>Destrancar</wa-button></div>`;
-  } else {
-    master = `<div class="form-row">
-        <wa-button size="s" variant="brand" appearance="outlined" data-action="vault-lock"><wa-icon slot="start" name="lock"></wa-icon>Trancar agora</wa-button>
-        <wa-button size="s" appearance="plain" data-action="vault-op" data-op="change">Trocar a senha mestra</wa-button>
-        <wa-button size="s" appearance="plain" data-action="vault-op" data-op="remove">Tirar a senha mestra</wa-button>
-      </div>
-      <wa-input size="s" type="number" min="0" max="480" label="Trancar sozinho depois de (minutos parado)" hint="0 = só tranca quando o PC bloqueia ou dorme." data-f="vm-minutes" value="${esc(v.lockMinutes)}"></wa-input>
-      ${op === 'change' ? `<div class="form-row">${pw('vm-current', 'Senha mestra de agora')}${pw('vm-new', 'Senha mestra nova (pelo menos 8)')}</div>
-        <div class="form-row"><wa-button size="s" variant="brand" data-action="vault-master-change">Trocar</wa-button><wa-button size="s" appearance="plain" data-action="vault-op" data-op="">Cancelar</wa-button></div>` : ''}
-      ${op === 'remove' ? `<div class="form-row">${pw('vm-current', 'Senha mestra de agora')}</div>
-        <p class="meta">Sem a senha mestra, o cofre abre sempre que o Windows deixa, e não tranca mais.</p>
-        <div class="form-row"><wa-button size="s" variant="brand" data-action="vault-master-remove">Tirar a senha mestra</wa-button><wa-button size="s" appearance="plain" data-action="vault-op" data-op="">Cancelar</wa-button></div>` : ''}`;
-  }
-
-  const rows = S.config.games
-    .map((g) => {
-      const accs = g.accounts
-        .map((a) => {
-          const key = keyOf(g, a);
-          const e = v.entries[key];
-          const bits = [];
-          if (e?.username) bits.push(esc(e.username));
-          if (e?.pw) bits.push('senha salva');
-          if (e?.totp) bits.push('2FA');
-          if (e?.host) bits.push(`login em ${esc(e.host)}`);
-          const meta = e ? (locked ? 'Login salvo (trancado)' : e.unreadable ? 'Não abre neste Windows: salve de novo' : bits.join(' · ')) : 'Nenhum login salvo';
-          return `<div class="arr-row"><span class="arr-name">${esc(a.name)}<span class="meta">${meta}</span></span>
-            <wa-button size="s" variant="brand" appearance="outlined" data-action="vault-edit" data-key="${esc(key)}" ${locked || !v.available ? 'disabled' : ''}><wa-icon slot="start" name="${e ? 'pen' : 'plus'}"></wa-icon>${e ? 'Editar' : 'Adicionar login'}</wa-button></div>`;
-        })
-        .join('');
-      return `<div class="member-game"><span class="pick-name"><span class="game-badge" style="background:${g.color}">${esc(g.short)}</span>${esc(g.name)}</span>${accs}</div>`;
-    })
-    .join('');
-
-  return `<div class="form">
-      ${v.available ? '' : `<wa-callout variant="warning" size="s"><wa-icon slot="icon" name="triangle-exclamation"></wa-icon>Este Windows não deixa o IdleHub guardar logins com segurança, então o cofre não funciona aqui.</wa-callout>`}
-      <wa-callout variant="neutral" size="s"><wa-icon slot="icon" name="circle-info"></wa-icon>
-        O cofre guarda o usuário e a senha de cada conta <b>criptografados neste PC</b> (o Windows protege o arquivo) e nunca manda nada para fora.
-        Para entrar: abra a conta e clique em <b>Preencher login</b>. O IdleHub só preenche, nunca envia o formulário, e não preenche o login do Google (entre nele à mão).</wa-callout>
-      <div class="form-block"><span class="form-label">Senha mestra (opcional)</span>${master}</div>
-      <div class="form-block"><span class="form-label">Logins das contas</span>${rows || '<p class="meta">Nenhuma conta ainda.</p>'}</div>
-    </div>
-    ${v.hasMaster ? `<wa-button slot="footer" appearance="plain" data-action="vault-reset" style="margin-right:auto"><wa-icon slot="start" name="trash"></wa-icon>Apagar o cofre (esqueci a senha)</wa-button>` : ''}
-    <wa-button slot="footer" variant="brand" data-dialog="close">Fechar</wa-button>`;
-}
-
-const TOTP_WARNING = `<wa-callout variant="warning" size="s"><wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
-  <b>Atenção:</b> guardar a chave do 2FA no mesmo lugar da senha <b>enfraquece o 2FA</b>. Quem abrir este cofre passa a ter as duas coisas.
-  Só use em <b>contas de jogo</b>; nunca no e-mail, no Google ou em contas com dinheiro.</wa-callout>`;
-
-function vaultEditHtml(d) {
-  const secretHint = d.hasPw ? 'Senha salva (escondida). Digite outra para trocar.' : '';
-  const notes = d.hasNotes && !d.notesLoaded
-    ? `<div class="form-row"><wa-input size="s" label="Notas" placeholder="Notas salvas (escondidas)" disabled></wa-input><wa-button size="s" appearance="outlined" variant="brand" data-action="vault-reveal" data-field="notes" style="flex:0 0 auto"><wa-icon slot="start" name="eye"></wa-icon>Mostrar notas</wa-button></div>`
-    : `<wa-textarea size="s" label="Notas (opcional)" data-f="v-notes" rows="3" maxlength="2000" resize="auto" value="${esc(d.notes || '')}" hint="Também ficam criptografadas."></wa-textarea>`;
-  const totpBox = d.hasTotp
-    ? `<div class="totp-box"><span class="meta">Código agora</span><b class="totp-code num" id="totp-code">······</b><span class="meta num" id="totp-left"></span>
-        <wa-button size="s" variant="brand" appearance="outlined" data-action="vault-copy" data-field="totp"><wa-icon slot="start" name="copy"></wa-icon>Copiar</wa-button>
-        <wa-button size="s" appearance="plain" data-action="vault-totp-off"><wa-icon slot="start" name="trash"></wa-icon>Remover o 2FA</wa-button></div>`
-    : '';
-  const totpForm = d.totpMode
-    ? `${TOTP_WARNING}
-       <wa-input size="s" type="password" label="Segredo do 2FA ou link otpauth://" data-f="v-totp" autocomplete="off" password-toggle value="${esc(d.totpInput)}" hint="Está no QR code ao ligar o 2FA no site (“não consigo escanear”, “chave de configuração”)."></wa-input>
-       <wa-checkbox data-f="v-totp-ack" ${d.totpAck ? 'checked' : ''}>Entendi o risco e quero guardar o 2FA desta conta aqui</wa-checkbox>`
-    : `<wa-switch data-f="v-totp-on">${d.hasTotp ? 'Trocar o segredo do 2FA' : 'Guardar o código 2FA (TOTP) desta conta'}</wa-switch>`;
-
-  return `<div class="form">
-      <p class="meta" style="margin:0">${esc(d.title)}</p>
-      <div class="form-block">
-        <div class="form-row"><wa-input size="s" label="Usuário ou e-mail" data-f="v-username" autocomplete="off" value="${esc(d.username)}"></wa-input>
-          ${d.exists && d.username ? `<wa-button size="s" appearance="outlined" variant="brand" data-action="vault-copy" data-field="username" style="flex:0 0 auto"><wa-icon slot="start" name="copy"></wa-icon>Copiar</wa-button>` : ''}</div>
-        <div class="form-row"><wa-input size="s" type="password" label="Senha" data-f="v-password" autocomplete="off" password-toggle value="${esc(d.password)}" ${secretHint ? `placeholder="${esc(secretHint)}"` : ''}></wa-input>
-          ${d.hasPw ? `<wa-button size="s" appearance="outlined" variant="brand" data-action="vault-reveal" data-field="password" style="flex:0 0 auto"><wa-icon slot="start" name="eye"></wa-icon>Mostrar</wa-button>
-          <wa-button size="s" appearance="outlined" variant="brand" data-action="vault-copy" data-field="password" style="flex:0 0 auto"><wa-icon slot="start" name="copy"></wa-icon>Copiar</wa-button>` : ''}</div>
-        <code class="vault-reveal" id="vault-reveal" hidden></code>
-        ${notes}
-        <wa-input size="s" label="Endereço da tela de login (só se for de outro site)" data-f="v-host" placeholder="login.outrosite.com" value="${esc(d.host)}" hint="O IdleHub só preenche páginas https do site do jogo. Se o login do jogo fica em outro site, escreva aqui o endereço dele."></wa-input>
-      </div>
-      <div class="form-block"><span class="form-label">Código 2FA (opcional)</span>${totpBox}${totpForm}</div>
-    </div>
-    ${d.exists ? `<wa-button slot="footer" appearance="plain" data-action="vault-delete" style="margin-right:auto"><wa-icon slot="start" name="trash"></wa-icon>Remover login</wa-button>` : ''}
-    <wa-button slot="footer" appearance="plain" data-action="open-vault">Voltar</wa-button>
-    <wa-button slot="footer" variant="brand" data-action="vault-save">Salvar</wa-button>`;
-}
-
-// Guarda o que a pessoa digitou (a tela se refaz ao mostrar notas, trocar de passo etc.).
-function collectVault() {
-  const d = S.modal?.draft;
-  if (!d || S.modal.kind !== 'vault-edit') return;
-  const v = (f) => $(`#dialog [data-f="${f}"]`);
-  if (v('v-username')) d.username = v('v-username').value;
-  if (v('v-password')) d.password = v('v-password').value;
-  if (v('v-notes')) d.notes = v('v-notes').value;
-  if (v('v-host')) d.host = v('v-host').value;
-  if (v('v-totp')) d.totpInput = v('v-totp').value;
-  if (v('v-totp-ack')) d.totpAck = v('v-totp-ack').checked;
-}
-
-function openVaultEdit(key) {
-  const e = S.vault.entries[key];
-  openModal('vault-edit', {
-    key, title: accountTitle(key), exists: !!e, username: e?.username || '', password: '', hasPw: !!e?.pw, hasNotes: !!e?.notes, hasTotp: !!e?.totp,
-    host: e?.host || '', notes: '', notesLoaded: false, totpMode: false, totpInput: '', totpAck: false,
-  });
-  if (e?.totp) startTotpTicker(key);
-}
-
-// Mostra o código 2FA e a contagem; pede outro ao acabar o tempo. Só mexe nos textos (não refaz a janela).
-let totpTimer = null;
-function startTotpTicker(key) {
-  clearInterval(totpTimer);
-  let code = null;
-  const tick = async () => {
-    if (S.modal?.kind !== 'vault-edit' || S.modal.draft.key !== key || !$('#totp-code')) return clearInterval(totpTimer);
-    if (!code || Date.now() >= code.until) {
-      const r = await api.vaultTotp(key);
-      if (!r.ok) {
-        clearInterval(totpTimer);
-        return r.locked ? vaultFail(r) : null;
-      }
-      code = { text: r.code, until: Date.now() + r.remaining * 1000 };
-    }
-    const left = Math.max(0, Math.ceil((code.until - Date.now()) / 1000));
-    const el = $('#totp-code');
-    if (el) {
-      el.textContent = code.text.length === 6 ? `${code.text.slice(0, 3)} ${code.text.slice(3)}` : code.text;
-      $('#totp-left').textContent = `${left} s`;
-    }
-  };
-  tick();
-  totpTimer = setInterval(tick, 1000);
-}
-
-// Texto na tela por alguns segundos e depois some (ele só existe aqui, nunca fica guardado em S).
-let revealTimer = null;
-function showSecret(text) {
-  const box = $('#vault-reveal');
-  if (!box) return;
-  box.textContent = text;
-  box.hidden = false;
-  clearTimeout(revealTimer);
-  revealTimer = setTimeout(() => {
-    const b = $('#vault-reveal');
-    if (b) {
-      b.textContent = '';
-      b.hidden = true;
-    }
-  }, REVEAL_MS);
-}
-
-async function vaultAction(act, el) {
-  const val = (f) => String($(`#dialog [data-f="${f}"]`)?.value ?? '');
-  switch (act) {
-    case 'open-vault':
-      S.vault = await api.vaultState();
-      return openModal('vault', { op: null });
-    case 'vault-op':
-      S.modal.draft.op = el.dataset.op || null;
-      return renderModalBody();
-    case 'vault-unlock': {
-      el.loading = true;
-      const r = await api.vaultUnlock(val('vm-unlock'));
-      el.loading = false;
-      S.vault = r.state;
-      if (!r.ok) return toast(r.error);
-      return renderModalBody();
-    }
-    case 'vault-lock':
-      S.vault = await api.vaultLock();
-      return renderModalBody();
-    case 'vault-master-set':
-    case 'vault-master-change':
-    case 'vault-master-remove': {
-      const op = act.slice('vault-master-'.length);
-      if (op === 'set' && val('vm-new') !== val('vm-new2')) return toast('As duas senhas mestras não são iguais.');
-      el.loading = true;
-      const r = await api.vaultMaster(op, op === 'set' ? val('vm-new') : val('vm-current'), op === 'change' ? val('vm-new') : '');
-      el.loading = false;
-      S.vault = r.state;
-      if (!r.ok) return toast(r.error);
-      S.modal.draft.op = null;
-      renderModalBody();
-      return toast(op === 'set' ? 'Senha mestra criada. O cofre está aberto e tranca sozinho quando ficar parado.' : op === 'change' ? 'Senha mestra trocada.' : 'Senha mestra removida.', 'info');
-    }
-    case 'vault-reset': {
-      if (!(await ask({ title: 'Apagar o cofre inteiro?', text: 'Todos os logins guardados são apagados, e não dá para desfazer. Use só se esqueceu a senha mestra: depois é só guardar os logins de novo.', ok: 'Apagar o cofre', danger: true }))) return;
-      const r = await api.vaultReset();
-      S.vault = r.state;
-      if (!r.ok) return toast(r.error);
-      S.modal = { kind: 'vault', draft: { op: null } };
-      renderModalBody();
-      return toast('Cofre apagado.', 'info');
-    }
-    case 'vault-edit':
-      return openVaultEdit(el.dataset.key);
-    case 'vault-reveal': {
-      collectVault();
-      const field = el.dataset.field;
-      const r = await api.vaultReveal(S.modal.draft.key, field);
-      if (!r.ok) return vaultFail(r);
-      if (field === 'notes') {
-        Object.assign(S.modal.draft, { notes: r.value, notesLoaded: true });
-        return renderModalBody();
-      }
-      return showSecret(r.value);
-    }
-    case 'vault-copy': {
-      const r = await api.vaultCopy(S.modal.draft.key, el.dataset.field);
-      if (!r.ok) return vaultFail(r);
-      const what = { username: 'Usuário', password: 'Senha', totp: 'Código' }[el.dataset.field];
-      return toast(`${what} copiado. Some da área de transferência em ${r.clearSec} segundos.`, 'info');
-    }
-    case 'vault-save': {
-      collectVault();
-      const d = S.modal.draft;
-      const data = { username: d.username.trim(), host: d.host.trim() };
-      if (d.password) data.password = d.password;
-      if (!d.hasNotes || d.notesLoaded) data.notes = d.notes;
-      const withTotp = d.totpMode && d.totpInput.trim();
-      if (withTotp) data.totp = d.totpInput;
-      if (withTotp && !d.totpAck) return toast('Marque que você entendeu o risco do 2FA para guardar o código.');
-      el.loading = true;
-      const r = await api.vaultSave(d.key, data, !!d.totpAck);
-      el.loading = false;
-      if (r.state) S.vault = r.state;
-      if (!r.ok) return vaultFail(r);
-      S.modal = { kind: 'vault', draft: { op: null } };
-      renderModal();
-      return toast('Login salvo, criptografado neste PC.', 'info');
-    }
-    case 'vault-totp-off': {
-      if (!(await ask({ title: 'Remover o 2FA guardado?', text: 'Só o segredo do 2FA é apagado daqui. O 2FA continua ligado no site: você passa a usar o app de códigos de sempre.', ok: 'Remover', danger: true }))) return;
-      const r = await api.vaultSave(S.modal.draft.key, { totp: null }, false);
-      if (r.state) S.vault = r.state;
-      if (!r.ok) return vaultFail(r);
-      clearInterval(totpTimer);
-      openVaultEdit(S.modal.draft.key);
-      return toast('2FA removido do cofre.', 'info');
-    }
-    case 'vault-delete': {
-      const d = S.modal.draft;
-      if (!(await ask({ title: `Remover o login de ${d.title}?`, text: 'Só o login guardado no cofre é apagado. A conta e o login dela no jogo continuam como estão.', ok: 'Remover', danger: true }))) return;
-      const r = await api.vaultDelete(d.key);
-      if (r.state) S.vault = r.state;
-      if (!r.ok) return vaultFail(r);
-      S.modal = { kind: 'vault', draft: { op: null } };
-      renderModal();
-      return toast('Login removido do cofre.', 'info');
-    }
-    case 'vault-fill': {
-      const key = el.dataset.key;
-      el.loading = true;
-      const r = await api.vaultFill(key);
-      el.loading = false;
-      if (r.ok) {
-        return toast(r.user && r.pass ? 'Login preenchido. Confira e clique em Entrar.' : r.user ? 'Usuário preenchido. Quando a senha aparecer, clique em Preencher login de novo.' : 'Senha preenchida. Confira e clique em Entrar.', 'info');
-      }
-      if (r.reason === 'empty') {
-        S.vault = await api.vaultState();
-        openVaultEdit(key);
-        return toast('Esta conta ainda não tem login no cofre. Guarde o usuário e a senha aqui.', 'info');
-      }
-      return vaultFail(r);
-    }
-  }
-}
 
 // ----- atividade
 function logHtml() {
@@ -1888,10 +1733,6 @@ async function onAction(act, el) {
     case 'view-panel':
       S.view = { kind: 'panel' };
       return render();
-    case 'panel-reload':
-      return api.idleliveAction('reload-page');
-    case 'panel-browser':
-      return api.idleliveAction('open-browser');
     case 'panel-restart':
       S.idlelive = await api.idleliveAction('restart');
       return render();
@@ -1915,9 +1756,26 @@ async function onAction(act, el) {
       return render();
     case 'focus':
       return focusAccount(key);
+    case 'rail-focus':
+      return focusAccount(key);
+    case 'rail-game':
+      // Clicar no jogo mostra as contas dele lado a lado e abre (ou fecha) a lista dele na barra.
+      if (S.view.kind !== 'game' || S.view.gameId !== id) {
+        S.view = { kind: 'game', gameId: id };
+        render();
+      }
+      return railToggleGame(id);
+    case 'rail-toggle':
+      return railSetExpanded(!railX.expanded);
     case 'back':
       S.view = S.view.back || { kind: 'all' };
       return render();
+    case 'acc-toggle':
+      return toggleAccounts(el);
+    case 'ext-page': {
+      const r = await api.extPage(key, id);
+      return r.ok ? undefined : toast(r.error);
+    }
     case 'reload':
     case 'optimize':
     case 'home':
@@ -2023,60 +1881,6 @@ async function onAction(act, el) {
       el.loading = false;
       return r.ok ? toast('Resumo enviado! Veja o Discord ou o Telegram.', 'info') : toast(r.error);
     }
-    case 'open-groups':
-      return openModal('groups', null);
-    case 'group-new':
-      return openModal('group', { id: '', name: '', color: S.groupColors[0], accountIds: [] });
-    case 'group-edit':
-      return openModal('group', clone(S.config.groups.find((g) => g.id === id)));
-    case 'group-color':
-      collectGroup();
-      S.modal.draft.color = el.dataset.color;
-      return renderModalBody();
-    case 'group-save': {
-      collectGroup();
-      const d = S.modal.draft;
-      if (!d.name) {
-        $('#dialog [data-f="group-name"]')?.focus();
-        return toast('Dê um nome para o grupo.');
-      }
-      if (!d.accountIds.length) return toast('Escolha pelo menos uma conta para o grupo.');
-      el.loading = true;
-      const r = await api.saveArrangement('group', d);
-      el.loading = false;
-      if (!r.ok) return toast(r.error);
-      S.config = r.config;
-      return openModal('groups', null);
-    }
-    case 'group-delete':
-    case 'profile-delete': {
-      const kind = act === 'group-delete' ? 'group' : 'profile';
-      const item = (kind === 'group' ? S.config.groups : S.config.profiles).find((x) => x.id === id);
-      if (!(await ask({ title: `Apagar ${kind === 'group' ? 'o grupo' : 'o perfil'} ${item?.name}?`, text: `Só ${kind === 'group' ? 'o grupo' : 'o perfil'} some: as contas continuam como estão.`, ok: 'Apagar', danger: true }))) return;
-      S.config = (await api.deleteArrangement(kind, id)).config;
-      return renderModalBody();
-    }
-    case 'group-switch':
-      return applyArrangement('group', id, el);
-    case 'profile-apply':
-      return applyArrangement('profile', id, el);
-    case 'profile-save':
-    case 'profile-update': {
-      const input = $('#dialog [data-f="profile-name"]');
-      const old = act === 'profile-update' ? S.config.profiles.find((p) => p.id === id) : null;
-      const name = old ? old.name : String(input?.value ?? '').trim();
-      if (!name) {
-        input?.focus();
-        return toast('Dê um nome para o perfil.');
-      }
-      el.loading = true;
-      const r = await api.saveArrangement('profile', { id: old?.id, name });
-      el.loading = false;
-      if (!r.ok) return toast(r.error);
-      S.config = r.config;
-      renderModalBody();
-      return toast(old ? `Perfil ${name} atualizado.` : `Perfil ${name} salvo.`, 'info');
-    }
     case 'open-log':
       S.seenLog = Date.now();
       updateRail();
@@ -2091,22 +1895,6 @@ async function onAction(act, el) {
     case 'open-data':
       return api.openData();
 
-    case 'open-vault':
-    case 'vault-op':
-    case 'vault-unlock':
-    case 'vault-lock':
-    case 'vault-master-set':
-    case 'vault-master-change':
-    case 'vault-master-remove':
-    case 'vault-reset':
-    case 'vault-edit':
-    case 'vault-reveal':
-    case 'vault-copy':
-    case 'vault-save':
-    case 'vault-totp-off':
-    case 'vault-delete':
-    case 'vault-fill':
-      return vaultAction(act, el);
 
     case 'open-ext':
     case 'ext-cancel': {
@@ -2186,7 +1974,6 @@ async function onAction(act, el) {
     }
     case 'ext-confirm': {
       const d = S.modal.draft;
-      if (!$('#dialog [data-f="ext-ack"]')?.checked) return toast('Marque que você entendeu o risco para continuar.');
       el.loading = true;
       const keys = $$('#dialog [data-ext-pick]').filter((c) => c.checked).map((c) => c.dataset.key);
       const sc = d.summary.kind === 'script';
@@ -2251,7 +2038,7 @@ async function onAction(act, el) {
       collectGame();
       const a = S.modal.draft.accounts[Number(el.dataset.i)];
       a.subpages ||= [];
-      if (a.subpages.length < MAX_SUBPAGES) a.subpages.push({ id: '', title: '', url: '' });
+      if (a.subpages.length < MAX_SUBPAGES) a.subpages.push({ id: '', title: '', url: '', icon: 'globe' });
       return renderModalBody();
     }
     case 'sub-del':
@@ -2263,7 +2050,7 @@ async function onAction(act, el) {
       const d = S.modal.draft;
       if (!(await ask({ title: 'Copiar para as outras contas?', text: 'As subpáginas das outras contas deste jogo são trocadas por estas. Vale quando você salvar o jogo.', ok: 'Copiar' }))) return;
       const from = d.accounts[Number(el.dataset.i)];
-      for (const a of d.accounts) if (a !== from) a.subpages = from.subpages.map((sp) => ({ id: '', title: sp.title, url: sp.url }));
+      for (const a of d.accounts) if (a !== from) a.subpages = from.subpages.map((sp) => ({ id: '', title: sp.title, url: sp.url, icon: sp.icon }));
       return renderModalBody();
     }
     // Abas da conta: o jogo ou uma subpágina. O processo principal cria a subpágina na primeira vez.
@@ -2400,7 +2187,7 @@ async function onShortcut(s) {
   }
 }
 
-// Conta acordada ou dormindo por fora da interface (bandeja, fila de um grupo) ou perfil aplicado pela bandeja:
+// Conta acordada ou dormindo por fora da interface (bandeja, "Acordar todas"):
 // busca a config de novo. Com janela aberta, só o fundo se refaz (refazer a janela apagaria o que a pessoa digitou).
 let syncing = false;
 async function syncConfig(d) {
@@ -2430,10 +2217,9 @@ async function refreshConfig() {
 // ---------------------------------------------------------------- início
 async function init() {
   const st = await api.getState();
-  Object.assign(S, { config: st.config, presets: st.presets, runtime: st.runtime, version: st.version, openAtLogin: st.openAtLogin, rev: st.rev, groupColors: st.groupColors });
+  Object.assign(S, { config: st.config, presets: st.presets, runtime: st.runtime, version: st.version, openAtLogin: st.openAtLogin, rev: st.rev });
   if (st.idlelive) S.idlelive = st.idlelive;
   [S.ext, S.us] = await Promise.all([api.extensionsList(), api.userscriptsList()]);
-  S.vault = await api.vaultState();
   // Espera a janela (já na página) ficar pronta, para as boas-vindas abrirem. O carregador do Web Awesome
   // só busca um componente quando ele aparece na página, então não dá para esperar os que ainda não foram desenhados.
   await Promise.race([customElements.whenDefined('wa-dialog'), new Promise((r) => setTimeout(r, 2000))]);
@@ -2454,16 +2240,6 @@ async function init() {
     S.config = d.config;
     if (!S.modal && !S.asking) render();
   });
-  // O cofre trancou (tempo parado, PC bloqueado ou dormindo): a janela aberta volta para a lista, onde se destranca.
-  api.onVault((d) => {
-    S.vault = d;
-    const kind = S.modal?.kind;
-    if (kind === 'vault-edit' && d.locked) {
-      S.modal = { kind: 'vault', draft: { op: null } };
-      renderModal();
-      toast('O cofre trancou. Digite a senha mestra para continuar.', 'info');
-    } else if (kind === 'vault') renderModalBody();
-  });
   api.onFocusAccount(focusAccount);
   api.onShortcut(onShortcut);
   api.onAwaySummary(showAway);
@@ -2479,6 +2255,9 @@ async function init() {
     if (head && !e.target.closest('wa-button') && S.view.kind !== 'focus') focusAccount(head.closest('[data-key]').dataset.key);
   });
   document.addEventListener('change', async (e) => {
+    // Ícone da subpágina: o escolhido aparece no próprio seletor.
+    const si = e.target.closest?.('[data-f="sub-icon"]');
+    if (si) return si.querySelector('wa-icon[slot="start"]')?.setAttribute('name', si.value || 'globe');
     const sw = e.target.closest?.('[data-ext-account]');
     if (sw) {
       const r = await api.extSetAccount(sw.dataset.extAccount, sw.dataset.key, sw.checked);
@@ -2487,6 +2266,7 @@ async function init() {
         return toast(r.error);
       }
       S.ext = await api.extensionsList();
+      updateAccCount(sw, S.ext);
       const [gid, aid] = sw.dataset.key.split(':');
       const asleep = gameById(gid)?.accounts.find((x) => x.id === aid)?.sleeping;
       return toast(asleep ? 'Pronto. Vale quando você acordar a conta.' : `${sw.checked ? 'Ligada' : 'Desligada'}. A conta está recarregando.`, 'info');
@@ -2499,22 +2279,12 @@ async function init() {
         return toast(r.error);
       }
       S.us = await api.userscriptsList();
+      updateAccCount(usw, S.us);
       const [gid, aid] = usw.dataset.key.split(':');
       const asleep = gameById(gid)?.accounts.find((x) => x.id === aid)?.sleeping;
       return toast(asleep ? 'Pronto. Vale quando você acordar a conta.' : `${usw.checked ? 'Ligado' : 'Desligado'}. A conta está recarregando.`, 'info');
     }
     const f = e.target.dataset?.f || '';
-    // Cofre: ligar o 2FA mostra o aviso e o campo do segredo; o tempo de trancar vale na hora.
-    if (S.modal?.kind === 'vault-edit' && f === 'v-totp-on' && e.target.checked) {
-      collectVault();
-      S.modal.draft.totpMode = true;
-      return renderModalBody();
-    }
-    if (S.modal?.kind === 'vault' && f === 'vm-minutes') {
-      const r = await api.vaultLockMinutes(Number(e.target.value));
-      if (r.state) S.vault = r.state;
-      return r.ok ? toast(r.lockMinutes ? `O cofre tranca sozinho depois de ${r.lockMinutes} min parado.` : 'O cofre só tranca quando o PC bloquear ou dormir.', 'info') : toast(r.error);
-    }
     // Tipo/condição do alerta liga e desliga os campos ao lado.
     if (S.modal?.kind === 'game' && /^w-(kind|op)$/.test(f)) {
       collectGame();
@@ -2523,7 +2293,6 @@ async function init() {
     if (S.modal?.kind === 'onboard' && f === 'on') e.target.closest('.pick').classList.toggle('off', !e.target.checked);
   });
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && e.target?.dataset?.f === 'vm-unlock') return $('#dialog [data-action="vault-unlock"]')?.click();
     if (e.key === 'Escape' && S.picking) return api.pickCancel(); // com o foco na interface; dentro do jogo quem trata é a página
     if (e.key === 'Escape' && !S.modal && !S.asking && S.view.kind === 'focus') onAction('back', document.body);
   });

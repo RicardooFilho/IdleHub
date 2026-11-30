@@ -72,16 +72,41 @@ test('permissão desconhecida aparece com nível baixo', () => {
   assert.equal(a.permissions.find((p) => p.name === 'history').level, 'high');
 });
 
-test('compatibilidade: testada, comum, só popup e sem os recursos do Electron', () => {
+test('compatibilidade: testada, comum, com popup e sem os recursos do Electron', () => {
   const id = 'mhnplloljgchpfpcpbhmcokmnefodjnh';
   assert.equal(risk.compatibility(manifest(), id).level, 'tested');
   assert.equal(risk.compatibility(manifest(), 'a'.repeat(32)).level, 'ok');
   const popup = risk.compatibility({ manifest_version: 3, action: { default_popup: 'p.html' } }, 'x');
-  assert.equal(popup.level, 'limited');
-  assert.ok(popup.notes.some((n) => n.includes('Só funciona pelo popup')));
+  // O popup abre numa janela própria (botão na conta aberta): não limita mais a extensão.
+  assert.equal(popup.level, 'ok');
+  assert.ok(popup.notes.some((n) => n.includes('botão da extensão')));
+  assert.equal(risk.compatibility({ manifest_version: 3, options_page: 'o.html' }, 'x').level, 'limited');
+  // Sem notificações a extensão costuma funcionar em parte; o painel lateral abre numa janela.
   const notif = risk.compatibility(manifest({ permissions: ['notifications', 'storage'], background: { service_worker: 'sw.js' } }), id);
-  assert.equal(notif.level, 'incompatible');
+  assert.equal(notif.level, 'limited');
+  const panel = risk.compatibility({ manifest_version: 3, permissions: ['sidePanel', 'storage'], side_panel: { default_path: 'p.html' } }, 'x');
+  assert.equal(panel.level, 'ok');
+  assert.ok(panel.notes.some((n) => n.includes('painel lateral')));
+  assert.equal(risk.compatibility({ manifest_version: 3, permissions: ['contextMenus'] }, 'x').level, 'incompatible');
   assert.equal(risk.compatibility(manifest({ commands: { a: {} } }), 'x').level, 'incompatible');
+});
+
+test('extensionPage acha o popup (MV3 e MV2) ou, sem ele, o painel lateral', () => {
+  assert.deepEqual(risk.extensionPage({ action: { default_popup: 'popup/index.html' } }), { page: 'popup/index.html', kind: 'popup' });
+  assert.deepEqual(risk.extensionPage({ browser_action: { default_popup: '/p.html' } }), { page: 'p.html', kind: 'popup' });
+  assert.deepEqual(risk.extensionPage({ action: {}, side_panel: { default_path: 'painel.html' } }), { page: 'painel.html', kind: 'panel' });
+  assert.deepEqual(risk.extensionPage({ action: { default_popup: 'p.html' }, side_panel: { default_path: 's.html' } }).kind, 'popup');
+  assert.equal(risk.extensionPage({ action: {} }), null);
+  assert.equal(risk.extensionPage(null), null);
+  // Sem popup nem painel: a página que o código de fundo abre ao clicar no ícone (como o cockpit da Rotom Sniper).
+  const bg = `chrome.action.onClicked.addListener(open);
+    async function open() { await chrome.windows.create({ url: chrome.runtime.getURL('cockpit.html'), type: 'popup', width: 1160, height: 760 }); }`;
+  const m = { action: {}, background: { service_worker: 'background.js' } };
+  assert.deepEqual(risk.extensionPage(m, (f) => (f === 'background.js' ? bg : '')), { page: 'cockpit.html', kind: 'window', width: 1160, height: 760 });
+  assert.equal(risk.extensionPage(m), null); // sem ler o código, só o manifest conta
+  assert.equal(risk.extensionPage(m, () => bg.replace('action.onClicked', 'runtime.onMessage')), null); // não é o clique no ícone
+  assert.equal(risk.extensionPage(m, () => bg.replace('cockpit.html', '../fora.html')), null);
+  assert.deepEqual(risk.extensionPage(m, () => bg.replace(', width: 1160, height: 760', '')).width, 1100);
 });
 
 test('scanCode acha rede, endereços e sinais de automação', () => {

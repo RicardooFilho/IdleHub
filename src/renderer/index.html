@@ -20,7 +20,10 @@
   </head>
   <body>
     <div id="app">
-      <nav id="rail" aria-label="Jogos"></nav>
+      <!-- #rail guarda o lugar da barra no layout; #rail-panel é a barra, que se alarga por cima do mosaico. -->
+      <nav id="rail" aria-label="Jogos"><div id="rail-panel"></div></nav>
+      <!-- Menu do botão direito num jogo da barra (montado pelo app.js). -->
+      <div id="rail-ctx" role="menu"></div>
       <main id="main">
         <header id="top"></header>
         <div id="game-note" hidden></div>

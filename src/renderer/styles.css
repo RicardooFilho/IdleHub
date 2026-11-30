@@ -45,27 +45,112 @@ body { font-family: 'Montserrat', system-ui, sans-serif; color: var(--wa-color-t
 #app { display: flex; height: 100vh; }
 
 /* ---------- barra lateral (jogos) ---------- */
+/* Barra fechada: 76px, só ícones. Aberta (#rail.expanded, clique num espaço vazio ou num jogo): 248px,
+   com os nomes, como a sidebar aberta do Painel. Ela ocupa o lugar no layout e o mosaico fica mais
+   estreito (sem animar a largura: as contas são redesenhadas pelo app e ficariam pulando). */
 #rail {
-  width: var(--rail-w); flex: none; display: flex; flex-direction: column; align-items: center; gap: var(--wa-space-2xs);
-  margin: var(--wa-space-xs) 0 var(--wa-space-xs) var(--wa-space-xs); padding: var(--wa-space-m) var(--wa-space-s);
+  --rail-open-w: 248px;
+  width: var(--rail-w); flex: none;
+  margin: var(--wa-space-xs) 0 var(--wa-space-xs) var(--wa-space-xs);
+}
+#rail.expanded { width: var(--rail-open-w); }
+#rail-panel {
+  height: 100%;
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--wa-space-2xs);
+  /* 16px dos lados = (76 - 2 de borda - 42 do botão) / 2: o botão fica no centro com a barra fechada. */
+  padding: var(--wa-space-m) 16px; overflow: hidden auto; scrollbar-width: none; cursor: pointer;
   background: var(--wa-color-surface-default); border: 1px solid var(--wa-color-surface-border); border-radius: 16px;
 }
+#rail-panel .rail-sub { cursor: default; }
 .rail-btn {
   position: relative; width: 42px; height: 42px; flex: none; border: 0; border-radius: 8px; padding: 0; cursor: pointer;
-  display: grid; place-items: center; background: transparent; color: var(--wa-color-text-quiet);
+  /* justify-content: o estilo de botão do Web Awesome centraliza; aberta, o ícone fica no mesmo lugar e o nome ao lado. */
+  display: flex; align-items: center; justify-content: flex-start; background: transparent; color: var(--wa-color-text-quiet); text-align: left;
   font: 700 13px/1 'Montserrat', system-ui, sans-serif;
   transition: background 160ms var(--ease), color 160ms var(--ease);
 }
+.rail-ico { position: relative; width: 42px; height: 42px; flex: none; display: grid; place-items: center; }
 .rail-btn:hover { background: var(--wa-color-neutral-fill-quiet); color: var(--wa-color-text-normal); }
 .rail-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .rail-btn.active { background: var(--brand-soft); color: var(--wa-color-text-normal); box-shadow: inset 3px 0 0 var(--brand); }
-.rail-btn wa-icon { font-size: 18px; }
+/* margin: 0 tira o espaço que o Web Awesome põe entre ícone e vizinho (o selo da Atividade), que tirava o sino do centro. */
+.rail-btn wa-icon { font-size: 18px; margin: 0; }
 /* Ícone em pixel art: "pixelated" mantém os pixels nítidos ao aumentar. */
 .rail-btn img { width: 30px; height: 30px; image-rendering: pixelated; }
-.rail-btn .count { position: absolute; right: -6px; bottom: -6px; font-size: 10px; }
+.rail-ico .count { position: absolute; right: -6px; bottom: -6px; font-size: 10px; }
 .rail-btn.add { border: 1px dashed var(--wa-color-surface-border); }
-.rail-sep { width: 32px; height: 1px; margin: var(--wa-space-xs) 0; background: var(--wa-color-surface-border); }
+/* Nome do item: só com a barra aberta. Mesmo texto da sidebar do Painel (14px, apagado; normal no aberto). */
+.rail-text {
+  display: none; min-width: 0; padding: 0 var(--wa-space-s) 0 var(--wa-space-2xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 14px; font-weight: 500; color: var(--wa-color-text-quiet);
+}
+.rail-btn:hover .rail-text { color: var(--wa-color-text-normal); }
+.rail-btn.active .rail-text { color: var(--wa-color-text-normal); font-weight: 600; }
+#rail.expanded .rail-btn { width: 100%; }
+#rail.expanded .rail-text { display: block; animation: rail-text-in 160ms ease-out 60ms both; }
+@keyframes rail-text-in { from { opacity: 0; } }
+.rail-sep { width: 42px; height: 1px; flex: none; margin: var(--wa-space-xs) 0; background: var(--wa-color-surface-border); }
+#rail.expanded .rail-sep { width: 100%; }
 .rail-spacer { flex: 1; }
+/* Ferramentas e o botão de abrir/fechar ficam presos no fundo: com várias listas de contas abertas a barra
+   rola, e o botão de recolher não pode sumir lá embaixo. bottom negativo = o padding da barra (cola na borda). */
+.rail-foot {
+  position: sticky; bottom: calc(-1 * var(--wa-space-m)); z-index: 1; width: 100%;
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--wa-space-2xs);
+  margin-bottom: calc(-1 * var(--wa-space-m)); padding: var(--wa-space-2xs) 0 var(--wa-space-m);
+  background: var(--wa-color-surface-default);
+}
+
+/* Árvore das contas embaixo do jogo, como Twitch | Kick embaixo do jogo no Painel (.nav-sub do IdleLive). */
+/* margin-bottom: o selo (rodando/total) passa 6px do botão; o espaço a mais não deixa ele encostar no próximo jogo. */
+.rail-group { width: 100%; display: flex; flex-direction: column; margin-bottom: var(--wa-space-xs); }
+/* visibility: fechada, a árvore não recebe Tab nem clique. */
+.rail-sub { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 220ms var(--ease), visibility 0s linear 220ms; }
+#rail.expanded .rail-group.open .rail-sub { grid-template-rows: 1fr; visibility: visible; transition-delay: 0s; }
+.rail-sub-list {
+  min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: var(--wa-space-3xs);
+  /* A linha da árvore passa embaixo do centro do ícone do jogo (metade dos 42px). */
+  margin-left: 21px; padding-left: var(--wa-space-s); border-left: 1px solid var(--wa-color-surface-border);
+}
+.rail-sub-list > :first-child { margin-top: var(--wa-space-2xs); }
+.rail-sub-list > :last-child { margin-bottom: var(--wa-space-2xs); }
+.rail-acc {
+  display: flex; align-items: center; justify-content: flex-start; gap: var(--wa-space-xs); width: 100%; padding: var(--wa-space-xs) var(--wa-space-s); border: 0; border-radius: 8px;
+  background: transparent; color: var(--wa-color-text-quiet); font: 500 13px/1.2 'Montserrat', system-ui, sans-serif; text-align: left; white-space: nowrap; cursor: pointer;
+}
+.rail-acc:hover { background: var(--wa-color-neutral-fill-quiet); color: var(--wa-color-text-normal); }
+.rail-acc:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.rail-acc.active { background: var(--brand-soft); color: var(--brand-text); }
+.rail-acc-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rail-acc-note { color: var(--wa-color-warning-on-quiet); }
+/* Memória da conta: texto pequeno e apagado no fim da linha, como os números do cabeçalho. */
+.rail-acc-mem { flex: none; font-size: 11px; color: var(--wa-color-text-quiet); }
+.rail-acc .meta:empty { display: none; }
+.rail-sub-empty { padding: var(--wa-space-xs) var(--wa-space-s); }
+/* Menu do botão direito num jogo: visual do menu dos jogos na sidebar recolhida do Painel
+   (.nav-collapsed .nav-sub do IdleLive). As contas embaixo saem da tela enquanto ele está aberto. */
+#rail-ctx {
+  position: fixed; z-index: 40; min-width: 210px; display: flex; flex-direction: column; gap: var(--wa-space-3xs); padding: var(--wa-space-2xs);
+  background: var(--wa-color-surface-raised); border: 1px solid var(--wa-color-surface-border); border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .4);
+  opacity: 0; visibility: hidden; translate: -6px 0;
+  transition: opacity 140ms ease-out, translate 180ms var(--ease), visibility 0s linear 180ms;
+}
+#rail-ctx.open { opacity: 1; visibility: visible; translate: 0 0; transition-delay: 0s; }
+.rail-ctx-title { padding: var(--wa-space-xs) var(--wa-space-s) var(--wa-space-2xs); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--wa-color-text-quiet); }
+.rail-ctx-item {
+  display: flex; align-items: center; justify-content: flex-start; gap: var(--wa-space-xs); width: 100%; padding: var(--wa-space-xs) var(--wa-space-s); border: 0; border-radius: 8px;
+  background: transparent; color: var(--wa-color-text-quiet); font: 500 13px/1.2 'Montserrat', system-ui, sans-serif; text-align: left; white-space: nowrap; cursor: pointer;
+}
+.rail-ctx-item:hover { background: var(--wa-color-neutral-fill-quiet); color: var(--wa-color-text-normal); }
+.rail-ctx-item:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.rail-ctx-item wa-icon { width: 14px; flex: none; }
+.rail-ctx-sep { height: 1px; margin: var(--wa-space-2xs) var(--wa-space-xs); background: var(--wa-color-surface-border); }
+body.picking #rail-ctx { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .rail-sub, #rail-ctx { transition: none; }
+  #rail.expanded .rail-text { animation: none; }
+}
 
 /* ---------- cabeçalho ---------- */
 #main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -74,8 +159,25 @@ body { font-family: 'Montserrat', system-ui, sans-serif; color: var(--wa-color-t
   padding: 0 var(--wa-space-l);
 }
 #top h1 { margin: 0; font-size: 20px; font-weight: 700; white-space: nowrap; display: flex; align-items: center; gap: var(--wa-space-xs); }
-.stats { display: flex; gap: var(--wa-space-xs); flex-wrap: nowrap; overflow: hidden; min-width: 0; }
+/* Números do cabeçalho: só texto. Rótulo como os títulos de seção da sidebar do Painel (11px, maiúsculas). */
+.stats { display: flex; align-items: baseline; gap: var(--wa-space-l); flex-wrap: nowrap; overflow: hidden; min-width: 0; padding-left: var(--wa-space-s); }
+.metric { display: inline-flex; align-items: baseline; gap: var(--wa-space-2xs); white-space: nowrap; }
+.metric-label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--wa-color-text-quiet); }
+.metric b { font-size: 13px; font-weight: 600; color: var(--wa-color-text-normal); display: inline-flex; align-items: center; gap: var(--wa-space-2xs); }
 .top-actions { margin-left: auto; display: flex; gap: var(--wa-space-xs); flex: none; }
+/* Abas das contas do jogo no topo da conta aberta: trocar de conta sem ir à barra. A aberta fica como o item
+   aberto da barra (fundo --brand-soft e texto normal); as outras, apagadas. Muitas contas: rola de lado. */
+.acc-tabs { display: flex; align-items: center; gap: var(--wa-space-2xs); min-width: 0; overflow-x: auto; scrollbar-width: none; flex: 0 1 auto; }
+.acc-tab {
+  display: inline-flex; align-items: center; gap: var(--wa-space-xs); height: 34px; padding: 0 var(--wa-space-s); flex: none;
+  border: 0; border-radius: 8px; background: transparent; color: var(--wa-color-text-quiet);
+  font: 500 14px/1 'Montserrat', system-ui, sans-serif; white-space: nowrap; cursor: pointer;
+  transition: background 160ms var(--ease), color 160ms var(--ease);
+}
+.acc-tab:hover { background: var(--wa-color-neutral-fill-quiet); color: var(--wa-color-text-normal); }
+.acc-tab:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.acc-tab.active { background: var(--brand-soft); color: var(--wa-color-text-normal); font-weight: 700; cursor: default; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Aviso do jogo (limite de contas e risco de punição), vindo do catálogo. Fica entre o cabeçalho e as contas. */
 #game-note {
@@ -103,7 +205,6 @@ body { font-family: 'Montserrat', system-ui, sans-serif; color: var(--wa-color-t
 /* O nome da conta tem prioridade sobre os valores dos alertas, que cortam primeiro. */
 .tile-name { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 48px; }
 .vals { flex-shrink: 2; }
-.tile-status { font-size: 12px; color: var(--wa-color-text-quiet); white-space: nowrap; }
 .vals { display: flex; gap: var(--wa-space-2xs); overflow: hidden; min-width: 0; flex: 1; }
 .tile-mem { white-space: nowrap; border-radius: 6px; }
 /* Conta pesada (muita CPU ou memória): amarelo de aviso, sem mexer na borda (essa é dos alertas). */
@@ -113,6 +214,21 @@ body { font-family: 'Montserrat', system-ui, sans-serif; color: var(--wa-color-t
 }
 .tile-actions { display: flex; flex: none; }
 .tile-actions wa-button::part(base) { padding: 0 var(--wa-space-xs); }
+/* Botões do cabeçalho da conta aberta (popups das extensões): cabem no cabeçalho, sem borda nem cor forte,
+   e só acendem no hover. Nome longo corta com reticências. */
+.head-btn {
+  display: inline-flex; align-items: center; gap: var(--wa-space-xs); height: 26px; max-width: 220px; padding: 0 var(--wa-space-s);
+  border: 0; border-radius: 6px; background: transparent; color: var(--wa-color-text-quiet);
+  font: 500 12px/1 'Montserrat', system-ui, sans-serif; white-space: nowrap; cursor: pointer;
+}
+.head-btn span { overflow: hidden; text-overflow: ellipsis; }
+.head-btn wa-icon { flex: none; font-size: 12px; color: var(--brand); }
+.head-btn:hover { background: var(--wa-color-neutral-fill-quiet); color: var(--wa-color-text-normal); }
+.head-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.tile-actions.spaced { gap: var(--wa-space-2xs); }
+/* Ações do cabeçalho da tela (Acordar todas…): o mesmo botão discreto, na altura e fonte das abas do topo (.acc-tab). */
+.head-btn.top-btn { height: 34px; max-width: none; font-size: 14px; border-radius: 8px; }
+.head-btn.top-btn wa-icon { font-size: 14px; }
 .tile-body { flex: 1; min-height: 0; position: relative; background: var(--game-bg); }
 
 /* Bolinha de status: verde brilhando = rodando (igual ao .live-dot do Painel). */
@@ -135,24 +251,42 @@ body { font-family: 'Montserrat', system-ui, sans-serif; color: var(--wa-color-t
 .empty wa-button { margin-top: var(--wa-space-xs); }
 .tile .empty { position: absolute; inset: 0; }
 
-/* Abas da conta (jogo + subpáginas). 28px: mais baixa que o topo (36px) para sobrar espaço ao jogo. */
+/* Abas da conta (jogo + subpáginas). 28px: mais baixa que o topo (36px) para sobrar espaço ao jogo. Cada aba é uma
+   pílula com o ícone dela: apagada; a da frente com --brand-soft, texto normal e ícone laranja. */
 .sub-tabs {
-  height: 28px; flex: none; display: flex; align-items: stretch; gap: var(--wa-space-3xs); min-width: 0; overflow: hidden;
-  padding: 0 var(--wa-space-xs); border-bottom: 1px solid var(--wa-color-surface-border); background: var(--wa-color-surface-lowered);
+  height: 28px; flex: none; display: flex; align-items: stretch; gap: var(--wa-space-2xs); min-width: 0; overflow: hidden;
+  padding: 3px var(--wa-space-xs); border-bottom: 1px solid var(--wa-color-surface-border); background: var(--wa-color-surface-lowered);
 }
-.sub-tab { display: flex; align-items: center; flex: 0 1 auto; min-width: 0; border-bottom: 2px solid transparent; }
+.sub-tab {
+  display: flex; align-items: center; flex: 0 1 auto; min-width: 0; border-radius: 6px;
+  transition: background 160ms var(--ease);
+}
 .sub-tab:hover { background: var(--wa-color-neutral-fill-quiet); }
-.sub-tab.active { background: var(--brand-soft); border-bottom-color: var(--brand); }
+.sub-tab.active { background: var(--brand-soft); }
 .sub-tab-btn, .sub-close {
-  border: 0; background: transparent; color: var(--wa-color-text-quiet); font: inherit; font-size: 12px; cursor: pointer;
-  display: flex; align-items: center; gap: var(--wa-space-2xs); white-space: nowrap; min-width: 0; height: 100%;
+  border: 0; background: transparent; color: var(--wa-color-text-quiet); font: 500 12px/1 'Montserrat', system-ui, sans-serif; cursor: pointer;
+  display: flex; align-items: center; gap: var(--wa-space-xs); white-space: nowrap; min-width: 0; height: 100%; border-radius: 6px;
 }
-.sub-tab-btn { padding: 0 var(--wa-space-xs); overflow: hidden; text-overflow: ellipsis; }
-.sub-tab.open .sub-tab-btn { padding-right: var(--wa-space-3xs); }
+.sub-tab-btn { padding: 0 var(--wa-space-s); overflow: hidden; }
+.sub-tab-btn span { overflow: hidden; text-overflow: ellipsis; }
+.sub-tab-btn wa-icon { flex: none; font-size: 11px; }
+.sub-tab:hover .sub-tab-btn { color: var(--wa-color-text-normal); }
+.sub-tab.open .sub-tab-btn { padding-right: var(--wa-space-2xs); }
 .sub-tab.active .sub-tab-btn { color: var(--wa-color-text-normal); font-weight: 600; }
-.sub-close { padding: 0 var(--wa-space-xs) 0 var(--wa-space-3xs); font-size: 10px; }
-.sub-close:hover { color: var(--wa-color-text-normal); }
-.sub-tab:not(.open) .sub-close { display: none; } /* ainda não carregou: não há o que fechar */
+.sub-tab.active .sub-tab-btn wa-icon { color: var(--brand-text); }
+/* × da aba já carregada: quadradinho que acende no hover, para não clicar nele sem querer. */
+.sub-close { flex: none; justify-content: center; width: 18px; height: 18px; margin-right: 3px; padding: 0; font-size: 10px; border-radius: 4px; }
+.sub-close:hover { color: var(--wa-color-text-normal); background: var(--wa-color-neutral-fill-normal); }
+.sub-tab:not(.open) .sub-close { display: none; }
+/* Voto liberado (votetimer.js): a aba fica amarela, com o ícone amarelo e uma bolinha pulsando, até a pessoa votar. */
+.sub-tab.due { background: color-mix(in srgb, var(--wa-color-warning-fill-loud) 28%, transparent); box-shadow: inset 0 0 0 1px var(--wa-color-warning-border-loud); }
+.sub-tab.due .sub-tab-btn, .sub-tab.due .sub-tab-btn wa-icon { color: var(--wa-color-warning-on-quiet); font-weight: 600; }
+.sub-tab.due .sub-tab-btn::after {
+  content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--wa-color-warning-fill-loud);
+  animation: vote-pulse 1.4s ease-in-out infinite;
+}
+@keyframes vote-pulse { 50% { opacity: .25; transform: scale(.7); } }
+@media (prefers-reduced-motion: reduce) { .sub-tab.due .sub-tab-btn::after { animation: none; } } /* ainda não carregou: não há o que fechar */
 .sub-tab-btn:focus-visible, .sub-close:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 
 /* Subpáginas na janela do jogo: a lista abre embaixo do nome da conta. */
@@ -163,8 +297,9 @@ body { font-family: 'Montserrat', system-ui, sans-serif; color: var(--wa-color-t
 }
 .sub-edit p { margin: 0; }
 .sub-row { display: flex; gap: var(--wa-space-xs); align-items: center; }
-.sub-row wa-input:first-child { flex: 0 0 160px; } /* 160px: cabe um nome de aba de 20 letras */
-.sub-row wa-input:nth-child(2) { flex: 1; min-width: 0; }
+.sub-row .sub-icon { flex: 0 0 150px; } /* 150px: cabe "Chat ou fórum" com o ícone */
+.sub-row wa-input:nth-of-type(1) { flex: 0 0 160px; } /* 160px: cabe um nome de aba de 20 letras */
+.sub-row wa-input:nth-of-type(2) { flex: 1; min-width: 0; }
 .sub-edit-actions { display: flex; gap: var(--wa-space-xs); align-items: center; flex-wrap: wrap; }
 
 /* Página do Painel (IdleLive): a página em si é desenhada por cima deste espaço. */
@@ -178,6 +313,8 @@ body { font-family: 'Montserrat', system-ui, sans-serif; color: var(--wa-color-t
 /* ---------- janelas ---------- */
 #dialog { --width: min(960px, 94vw); }
 #dialog::part(dialog), #ask-dialog::part(dialog) { border-top: 3px solid var(--brand); user-select: text; }
+/* Rodapé separado do conteúdo que rola: linha fina e espaço em cima, para os botões não colarem no que passa por trás. */
+#dialog::part(footer) { margin-top: var(--wa-space-xs); padding-top: var(--wa-space-l); border-top: 1px solid var(--wa-color-surface-border); }
 #ask-dialog { --width: min(440px, 92vw); }
 .ask-title { display: flex; align-items: center; gap: var(--wa-space-s); }
 .ask-icon {
@@ -188,9 +325,17 @@ body { font-family: 'Montserrat', system-ui, sans-serif; color: var(--wa-color-t
 
 .form { display: flex; flex-direction: column; gap: var(--wa-space-l); }
 .form-block { display: flex; flex-direction: column; gap: var(--wa-space-s); }
+/* Janelas com muitas seções (Configurações): linha fina entre um grupo e o próximo, no meio do espaço entre eles. */
+.form.sections > .form-block + .form-block { padding-top: var(--wa-space-l); border-top: 1px solid var(--wa-color-surface-border); }
+/* Título de cada seção nessas janelas: maior, em negrito e laranja, para achar a seção ao rolar. */
+.form.sections > .form-block > .form-label { font-size: 13px; font-weight: 700; color: var(--brand-text); }
 .form-label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--wa-color-text-quiet); }
 .form-row { display: flex; gap: var(--wa-space-s); align-items: flex-end; flex-wrap: wrap; }
 .form-row > * { flex: 1; min-width: 140px; }
+/* Ícone de informação dos campos (hintsToTips): apagado, laranja no hover; o texto vem num wa-tooltip. */
+.info-tip { margin-left: var(--wa-space-2xs); font-size: 13px; color: var(--wa-color-text-quiet); vertical-align: -1px; cursor: help; }
+.info-tip:hover, .info-tip:focus-visible { color: var(--brand-text); outline: none; }
+wa-tooltip { --max-width: 280px; }
 .form-row > .narrow { flex: 0 0 96px; min-width: 96px; }
 .form p { margin: 0; line-height: 1.5; }
 .form code { background: var(--wa-color-surface-lowered); padding: 1px 4px; border-radius: 4px; }
@@ -219,10 +364,7 @@ body { font-family: 'Montserrat', system-ui, sans-serif; color: var(--wa-color-t
 .pick-hint { color: var(--brand-text); font-weight: 600; font-size: 13px; min-width: 0; }
 body.picking #rail { pointer-events: none; opacity: .5; }
 
-/* Lista de atalhos (Configurações): teclas à esquerda, o que fazem à direita. */
-.shortcuts { display: grid; grid-template-columns: max-content 1fr; gap: var(--wa-space-xs) var(--wa-space-m); align-items: center; font-size: 13px; }
-.keys { display: flex; align-items: center; gap: var(--wa-space-2xs); }
-.keys .plus { color: var(--wa-color-text-quiet); font-size: 11px; }
+/* Tecla no texto (ex.: Esc no aviso de escolher na tela). */
 kbd {
   font: inherit; font-size: 12px; font-weight: 600; padding: 1px var(--wa-space-xs); border-radius: 6px;
   background: var(--wa-color-surface-lowered); border: 1px solid var(--wa-color-surface-border); border-bottom-width: 2px;
@@ -238,23 +380,8 @@ kbd {
 .log-item.alert .msg { color: var(--wa-color-warning-on-quiet); }
 .log-item.warn .msg { color: var(--error-text); }
 
-/* Janela Grupos e perfis: uma linha por grupo ou perfil; a cor do grupo só aparece na bolinha e no seletor. */
-.arr-row {
-  display: flex; align-items: center; gap: var(--wa-space-s); padding: var(--wa-space-xs) var(--wa-space-s);
-  border-radius: 10px; background: var(--wa-color-surface-lowered); border: 1px solid var(--wa-color-surface-border);
-}
-.arr-name { flex: 1; min-width: 0; display: flex; flex-direction: column; font-weight: 600; }
-.swatch-dot { width: 14px; height: 14px; border-radius: 50%; flex: none; } /* tamanho da bolinha de cor */
-.swatches { display: flex; gap: var(--wa-space-xs); flex-wrap: wrap; }
-.swatch {
-  width: 28px; height: 28px; border-radius: 50%; padding: 0; cursor: pointer; /* tamanho do botão de cor */
-  border: 2px solid transparent; box-shadow: 0 0 0 1px var(--wa-color-surface-border);
-}
-.swatch.on { border-color: var(--wa-color-surface-default); box-shadow: 0 0 0 2px var(--wa-color-text-normal); }
-.swatch:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .member-game { display: flex; flex-direction: column; gap: var(--wa-space-xs); }
 .member-game .pick-name { align-self: flex-start; }
-.members { display: flex; flex-wrap: wrap; gap: var(--wa-space-xs) var(--wa-space-l); }
 
 /* Janela Desempenho: tabela (app, jogos, contas) e gráficos da última hora. */
 .perf-table { display: flex; flex-direction: column; }
@@ -310,15 +437,6 @@ button.perf-row[aria-pressed="true"] { background: var(--brand-soft); box-shadow
 }
 #toast.info { background: var(--wa-color-surface-raised); color: var(--wa-color-text-normal); border: 1px solid var(--wa-color-surface-border); }
 
-/* Cofre de logins: a senha mostrada por alguns segundos e o código 2FA com a contagem. */
-.vault-reveal {
-  display: block; padding: var(--wa-space-xs) var(--wa-space-s); border-radius: 8px; font-size: 14px; word-break: break-all;
-  background: var(--wa-color-surface-lowered); border: 1px dashed var(--wa-color-surface-border);
-}
-.vault-reveal[hidden] { display: none; }
-.totp-box { display: flex; align-items: center; gap: var(--wa-space-s); flex-wrap: wrap; }
-.totp-code { font-size: 22px; font-weight: 600; letter-spacing: .08em; }
-
 /* Extensões do Chrome: um card por extensão, com as contas e a lista do que ela faz. */
 .ext-card {
   display: flex; flex-direction: column; gap: var(--wa-space-s); padding: var(--wa-space-m);
@@ -326,9 +444,26 @@ button.perf-row[aria-pressed="true"] { background: var(--brand-soft); box-shadow
 }
 .ext-head { display: flex; align-items: center; gap: var(--wa-space-xs); flex-wrap: wrap; }
 .ext-name { font-weight: 600; font-size: 15px; }
-.ext-game { display: flex; flex-direction: column; gap: var(--wa-space-2xs); }
-.ext-game > .meta { display: flex; align-items: center; gap: var(--wa-space-xs); }
-.ext-accounts { display: flex; flex-wrap: wrap; gap: var(--wa-space-xs) var(--wa-space-l); }
+/* Contas por jogo: cada jogo numa caixa; o nome do jogo tem a mesma altura da sigla, a sigla tem largura fixa (os
+   nomes começam juntos) e as contas começam na borda da sigla, em colunas iguais de um jogo para o outro. */
+.ext-game {
+  --chip-h: 20px; display: flex; flex-direction: column; gap: var(--wa-space-xs); padding: var(--wa-space-s) var(--wa-space-m);
+  border: 1px solid var(--wa-color-surface-border); border-radius: 8px;
+}
+.ext-game > .meta {
+  display: flex; align-items: center; gap: var(--wa-space-xs);
+  font-size: 13px; font-weight: 600; line-height: var(--chip-h); color: var(--wa-color-text-normal);
+}
+.ext-game > .meta .game-badge {
+  width: 34px; height: var(--chip-h); box-sizing: border-box; padding: 0; text-align: center; line-height: var(--chip-h);
+}
+.ext-accounts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--wa-space-xs) var(--wa-space-m); }
+.ext-accounts > * { min-width: 0; }
+/* Cabeçalho "Contas onde ela roda": rótulo, resumo e o botão de abrir e fechar a lista. */
+.acc-head { display: flex; align-items: center; gap: var(--wa-space-s); flex-wrap: wrap; }
+.acc-head wa-button { margin-left: auto; }
+.acc-list { display: flex; flex-direction: column; gap: var(--wa-space-xs); }
+.acc-list[hidden] { display: none; }
 .ext-actions { display: flex; gap: var(--wa-space-xs); flex-wrap: wrap; }
 .ext-list { display: flex; flex-direction: column; gap: var(--wa-space-xs); margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.4; }
 .ext-list li { display: flex; gap: var(--wa-space-xs); align-items: baseline; }

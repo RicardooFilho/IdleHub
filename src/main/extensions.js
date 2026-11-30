@@ -438,13 +438,30 @@ class ExtensionStore {
     return { loads, problems };
   }
 
-  // O que a interface mostra (sem caminhos do PC).
+  // Texto de um arquivo da versão instalada ('' se o caminho for estranho ou não der para ler).
+  readExtFile(rec, rel) {
+    try {
+      return fs.readFileSync(path.join(this.dirOf(rec), safeRelPath(rel)), 'utf8');
+    } catch {
+      return '';
+    }
+  }
+
+  // O que a interface mostra (sem caminhos do PC). O selo de compatibilidade é refeito pelo manifest de agora:
+  // extensões instaladas antes de o IdleHub abrir popups ficavam "Funciona em parte" só por terem popup.
   list() {
     return Object.values(this.items())
-      .map((r) => ({
-        id: r.id, name: r.name, source: r.source, version: r.current.version, hash: r.current.hash, installedAt: r.installedAt,
-        risk: r.risk, compat: r.compat, accounts: [...r.accounts], previousVersion: r.previous?.version || null,
-      }))
+      .map((r) => {
+        let manifest = null;
+        try {
+          manifest = readManifest(this.dirOf(r));
+        } catch {}
+        return {
+          id: r.id, name: r.name, source: r.source, version: r.current.version, hash: r.current.hash, installedAt: r.installedAt,
+          risk: r.risk, compat: manifest ? risk.compatibility(manifest, r.id).level : r.compat, page: (manifest && risk.extensionPage(manifest, (rel) => this.readExtFile(r, rel))?.kind) || null,
+          accounts: [...r.accounts], previousVersion: r.previous?.version || null,
+        };
+      })
       .sort((a, b) => a.name.localeCompare(b.name));
   }
 }

@@ -6,11 +6,11 @@ const path = require('path');
 const fs = require('fs');
 process.env.IDLEHUB_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'idlehub-sub-')); // antes de carregar games.js/config.js
 const {
-  MAX_SUBPAGES, GAME_TAB, normalizeUrl, sanitizeSubpages, initialTabs, selectTab, closeTab, pruneTabs,
+  MAX_SUBPAGES, GAME_TAB, SUBPAGE_ICONS, DEFAULT_ICON, normalizeUrl, sanitizeSubpages, initialTabs, selectTab, closeTab, pruneTabs,
 } = require('../src/main/subpages');
 const { sanitizeGame } = require('../src/main/games');
 
-const sp = (id, url = `https://site.example.com/${id}`) => ({ id, title: id, url });
+const sp = (id, url = `https://site.example.com/${id}`) => ({ id, title: id, url, icon: DEFAULT_ICON });
 
 test('só aceita https e completa o link sem protocolo', () => {
   assert.equal(normalizeUrl('https://pokeidle.io/votar'), 'https://pokeidle.io/votar');
@@ -48,6 +48,18 @@ test('sanitizeSubpages corta o título e usa o site quando ele falta', () => {
   ]);
   assert.equal(a.title, 'Votar todo dia no ra');
   assert.equal(b.title, 'wiki.example.com');
+});
+
+test('sanitizeSubpages guarda o ícone da lista e troca o resto pelo padrão', () => {
+  const [a, b, c] = sanitizeSubpages([
+    { ...sp('a'), icon: 'trophy' },
+    { ...sp('b'), icon: 'x" onerror="alert(1)' },
+    { id: 'c', title: 'c', url: 'https://c.example.com' },
+  ]);
+  assert.ok(SUBPAGE_ICONS.includes('trophy'));
+  assert.equal(a.icon, 'trophy');
+  assert.equal(b.icon, DEFAULT_ICON);
+  assert.equal(c.icon, DEFAULT_ICON);
 });
 
 test('sanitizeGame guarda as subpáginas de cada conta e aceita conta sem elas', () => {

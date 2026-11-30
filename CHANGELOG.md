@@ -2,6 +2,50 @@
 
 Tudo que muda para quem usa o IdleHub. O histórico do IdleLive avulso, de antes de entrar no IdleHub, está em [idlelive/CHANGELOG.md](idlelive/CHANGELOG.md).
 
+## 29/11/2026
+
+### Novidades
+- **Contas na barra lateral**: o botão **Expandir** (as setas no fim da barra lateral, abaixo de Configurações) abre a barra, com o nome de cada item, como a barra do Painel; o mesmo botão (**Recolher**) fecha. Clicar num espaço vazio da barra também abre e fecha. Clique num jogo para ver, embaixo dele, a lista das contas com o status e a memória (RAM) de cada uma (igual ao Pokeidle → Twitch/Kick no Painel); dá para deixar a lista de vários jogos aberta ao mesmo tempo, e clicar no jogo de novo fecha só a dele. Clique numa conta para abrir só ela, em tamanho cheio. A barra aberta deixa as contas um pouco mais estreitas, e o app sempre abre com ela fechada.
+
+- **Trocar de conta pelo topo**: com uma conta aberta, o topo da tela mostra todas as contas daquele jogo, lado a lado, com a bolinha de status. Clique em outra para abrir ela no lugar, sem passar pela barra lateral.
+
+- **Ícone nas subpáginas**: ao criar ou editar uma subpágina (na janela do jogo, botão **Subpáginas** da conta), escolha um ícone para ela (votação, wiki, loja, ranking, eventos…). Ele aparece na aba, ao lado do nome. Subpáginas que já existiam ficam com o globo.
+- **Aviso de voto liberado**: se uma subpágina mostra quanto falta para votar de novo (ex.: "O próximo voto libera em 12 h 26 min"), o IdleHub guarda essa hora. Quando ela chega, a aba da subpágina fica amarela, com uma bolinha piscando, até você votar, e sai um aviso no Windows e na Atividade. Parando o mouse na aba, aparece quando é o próximo voto. Basta abrir a subpágina uma vez depois de votar: o IdleHub lembra mesmo fechando a aba ou o app.
+- **Calculadora do Pokeidle** (Painel → Pokeidle → **Calculadora**): cole a ficha de dois pokémons (botão **Copiar p/ ChatGPT** da ficha, no jogo) e veja qual vale mais a pena manter no time. A conta compara o ataque dos dois no mesmo nível, com potência, qualidade e IV, como no guia do pokeidleguide.io, e diz em que nível o melhor passa o que você já tem upado. Em cada pokémon, escolha se os golpes dele são **Físicos (ATK)** ou **Especiais (SP.ATK)**; no **Automático**, vale o maior dos dois. O que você colou e a escolha ficam guardados.
+
+### Mudanças
+- O **Cofre de logins** e o botão **Preencher login** saíram do app. Os logins que estavam guardados no cofre são apagados deste PC ao abrir esta versão; o login de cada conta continua salvo na sessão dela, como sempre. Se o jogo pedir login de novo, digite à mão.
+- As abas da conta (**Jogo** e as subpáginas) ficaram com cara de botão: cada uma com o ícone dela, mais espaço, cantos arredondados e o **×** de fechar mais fácil de ver ao passar o mouse.
+- Clicar num jogo na barra lateral agora mostra as contas dele lado a lado (o mosaico do jogo) e, ao mesmo tempo, abre a lista das contas dele na barra. Clicar de novo fecha a lista e continua no mosaico.
+- **Acordar todas**, **Dormir todas**, **Recarregar todas**, **Otimizar todas** e **Editar jogo** saíram do topo da tela de cada jogo: agora ficam no **botão direito** do jogo na barra lateral. Na tela **Todas as contas**, os botões do topo continuam.
+- Da mesma forma, **Início**, **Recarregar**, **Otimizar**, **Inspecionar** e **Dormir** saíram do topo da conta aberta: agora ficam no **botão direito** da conta, na lista de contas da barra lateral. O **Voltar** também saiu (use a barra lateral, ou **Esc**).
+- Na conta aberta, os botões das extensões ficaram mais discretos: sem borda laranja, cabem no cabeçalho da conta e só acendem ao passar o mouse. Nome de extensão muito longo corta com "…" (o nome inteiro aparece ao parar o mouse em cima).
+- Os botões do topo da tela **Todas as contas** (**Acordar todas**, **Dormir todas**, **Recarregar todas**, **Otimizar todas**) e do **Painel** ficaram mais discretos: sem a borda laranja, acendem ao passar o mouse.
+- O topo de cada conta no mosaico ficou mais limpo: saíram o status em texto (**Conectada**…) e a **CPU**, e sobra lugar para os botões da conta. A bolinha continua mostrando o status (pare o mouse em cima para ler), e a CPU aparece ao parar o mouse na memória.
+- Nas janelas (Configurações, Adicionar jogo, Extensões…), as explicações embaixo dos campos viraram um ícone de informação ao lado do nome: pare o mouse em cima para ler. As janelas ficaram mais curtas e os campos lado a lado, alinhados.
+- Na janela **Configurações**, uma linha fina separa cada seção (Watchdog, Desempenho, Comportamento…) e o título de cada uma ficou maior e laranja, para ficar mais fácil achar cada ajuste.
+- A lista de **Atalhos de teclado** saiu das Configurações. Os atalhos continuam funcionando.
+- O topo das telas ficou mais limpo: saíram os selos **rodando**, **dormindo**, **com problema** e **pesadas** (isso já aparece em cada conta e na barra lateral). Ficam só **RAM**, **App** e **CPU**, como texto simples, sem as bolhas. No Painel, o título agora é **IdleLive**, com uma bolinha verde ao lado quando ele está rodando (pare o mouse em cima para ler o status), e o topo mostra **Contas** e **App** no mesmo formato. Os botões **Recarregar página** e **Abrir no navegador** saíram do topo do Painel.
+
+### Correções
+- **Para quem mexe no código:** o IdleHub aberto junto com o Windows (rodando da pasta do código) abria fora do modo `npm run dev`, e o atalho de dev só mostrava essa janela, sem recarregar nada. Agora ele abre no modo dev, e abrir o atalho de dev com o app já aberto liga o modo na hora.
+
+## 28/11/2026
+
+### Novidades
+- **Popup e painel lateral das extensões**: extensões que funcionam pela janelinha do ícone (popup) ou pelo painel lateral do Chrome (como a **Hunt for LoL Idle**) agora funcionam no IdleHub. Expanda a conta e clique no botão com o nome da extensão, no topo da conta: a tela dela abre numa janela própria, ligada àquela conta, e a extensão enxerga a conta como a aba aberta (mesmo depois de você clicar na janela). Extensões que abrem uma janela própria ao clicar no ícone (como o cockpit da **Rotom Sniper**) também ganham o botão, que abre essa janela no tamanho que a extensão pede. O popup tem o tamanho que a extensão pede; o painel abre estreito e alto, como no Chrome. Páginas que a extensão abre (ex.: um planner) abrem em outra janela, e links para sites abrem no seu navegador. As janelas fecham sozinhas quando a conta dorme.
+- **Para quem mexe no código:** `npm run dev` abre o IdleHub num modo em que mudanças na tela aparecem na hora, sem fechar o app e sem recarregar as contas. Mudanças no resto do app só valem fechando e abrindo o IdleHub.
+- Extensões com popup ou painel lateral deixam de aparecer como "Não compatível" ou "Funciona em parte". Extensão que usa notificações aparece como **Funciona em parte**: as notificações dela não aparecem, mas o resto pode funcionar.
+
+### Mudanças
+- **Grupos e perfis** saíram do IdleHub: o botão das camadas na barra lateral e o menu **Perfis** do ícone perto do relógio não existem mais. Para acordar ou dormir contas, use os botões de cada conta ou **Acordar/Dormir todas as contas**. Os grupos e perfis salvos são apagados do `config.json` sozinhos.
+- O aviso de **risco de banimento** e a caixa **Entendi o risco de banimento…** saíram da janela **Extensões e scripts** e da revisão antes de instalar ou atualizar: agora é só escolher as contas e clicar em **Instalar** (ou **Atualizar**).
+- Na escolha das contas de uma extensão ou script, cada jogo fica numa caixa com borda, o nome do jogo ficou maior (da altura da sigla) e as contas começam alinhadas com a sigla, em colunas iguais entre os jogos.
+- Na janela **Extensões e scripts**, a lista de contas de cada extensão e script começa fechada, com um resumo ("ligada em 4 de 15 contas") e o botão **Mostrar contas** / **Esconder contas**. As contas agora têm caixas de marcar em vez de interruptores. O botão **Fechar** dessa janela ganhou borda, do mesmo tamanho do **Instalar**. Nas janelas do app, os botões do rodapé ficam um pouco mais para baixo, separados do conteúdo por uma linha fina.
+
+### Correções
+- O ícone do sino (**Atividade**) na barra lateral estava um pouco para a esquerda; agora todos os ícones ficam no centro.
+
 ## 27/11/2026
 
 ### Novidades

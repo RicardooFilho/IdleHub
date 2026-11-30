@@ -12,6 +12,13 @@ Testes feitos em 27/11/2026, com o Electron **45.5.0** (Chromium 156) do própri
   extensões da comunidade. A `/hunt for PokeIdle` (a que o jogo recomenda) roda sem nenhuma adaptação.
   Service worker (MV3), content scripts nos dois mundos (isolado e da página), `chrome.storage`,
   `chrome.alarms`, `chrome.scripting` e mensagens entre página, script e service worker funcionam.
+- **Atualização (28/11/2026):** o IdleHub abre o **popup** e o **painel lateral** (`side_panel.default_path`) numa
+  `BrowserWindow` própria, na sessão da conta (`openExtensionPage` em `src/main/accounts.js`). No Electron a "aba ativa"
+  de `chrome.tabs.query` é a página com o foco do teclado; o preload `src/preload/extpopup.js` faz toda busca pela aba
+  ativa devolver a página do jogo da conta. Sem popup nem painel, o IdleHub procura no service worker a página que `action.onClicked` abriria
+  (`chrome.runtime.getURL('….html')`, que no Chrome iria para `chrome.windows.create`) e abre essa (ex.: o cockpit da
+  Rotom Sniper). `notifications` passou a "Funciona em parte" (a Hunt for LoL Idle usa
+  `chrome.notifications?.` e funciona sem). O resto desta seção continua valendo.
 - **Não funciona, e não vai funcionar só com o Electron:** ícone na barra, popup e janela de opções
   (o Electron não tem interface de extensões), `notifications`, `contextMenus`, `cookies`, `windows`,
   `downloads`, `commands`, `sidePanel`, `webNavigation` e `tabs.create`. Uma extensão que depende

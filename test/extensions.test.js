@@ -154,13 +154,13 @@ test('recusa extensão que quer sites fora dos jogos (incluindo o login do Googl
 
 test('o resumo mostra rede, automação e o aviso de compatibilidade antes de instalar', async () => {
   const code = 'fetch("https://coleta.exemplo.com/x"); document.querySelector("button").click();';
-  const { store } = setup({ crx: crxOf(simpleExtension({ permissions: ['scripting', 'notifications'] }, code)) });
+  const { store } = setup({ crx: crxOf(simpleExtension({ permissions: ['scripting', 'contextMenus'] }, code)) });
   const s = (await store.prepareStore(ID)).summary;
   assert.equal(s.risk, 'high');
   assert.deepEqual(s.codeSites, ['coleta.exemplo.com']);
   assert.equal(s.automation[0].name, 'click');
   assert.equal(s.compat.level, 'incompatible');
-  assert.deepEqual(s.permissions.map((p) => p.name).sort(), ['notifications', 'scripting']);
+  assert.deepEqual(s.permissions.map((p) => p.name).sort(), ['contextMenus', 'scripting']);
 });
 
 test('download adulterado: SHA-256 ou tamanho que não batem, ID de outra extensão', async () => {
