@@ -236,6 +236,26 @@
   .game-head > wa-button { margin-left: auto; }
   .game-head .nav-svg { display: block; }
 
+  /* Calculadora do Pokeidle: as duas fichas lado a lado (uma embaixo da outra no celular). */
+  .calc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: var(--wa-space-m); }
+  .calc-poke::part(body) { display: flex; flex-direction: column; gap: var(--wa-space-m); }
+  /* 24px = altura do botão pequeno ao lado, para a letra ficar alinhada no cabeçalho. */
+  .calc-tag { width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; flex: none; font-weight: 800; background: var(--brand-soft); color: var(--brand-text); }
+  .calc-poke .game-head > wa-button { margin-left: auto; }
+  .calc-sum { display: flex; flex-direction: column; gap: var(--wa-space-xs); }
+  .calc-sum .who { font-weight: 700; }
+  .calc-moves { display: flex; align-items: center; flex-wrap: wrap; gap: var(--wa-space-xs); }
+  .calc-stat { display: flex; align-items: baseline; gap: var(--wa-space-s); padding: var(--wa-space-xs) 0; border-bottom: 1px solid var(--wa-color-surface-border); }
+  .calc-stat:last-child { border-bottom: none; }
+  .calc-stat .name { font-weight: 600; width: 64px; flex: none; }
+  .calc-stat .num { font-variant-numeric: tabular-nums; }
+  .calc-stat .num b { font-size: 18px; }
+  .calc-stat.used .name, .calc-stat.used .num b { color: var(--brand-text); }
+  .calc-win { display: flex; flex-direction: column; gap: var(--wa-space-xs); }
+  .calc-win .big { font-size: 18px; font-weight: 800; }
+  .calc-win ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: var(--wa-space-2xs); }
+  .calc-win .num { font-variant-numeric: tabular-nums; }
+
   /* Votar (idlehub) */
   #votes-warning wa-callout { display: block; margin-bottom: var(--wa-space-s); }
   .vote-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--wa-space-s); padding: var(--wa-space-s) 0; border-bottom: 1px solid var(--wa-color-surface-border); }
@@ -556,7 +576,7 @@
     <nav class="nav" id="nav">
       <a href="#visao" data-page="visao"><wa-icon name="gauge-high"></wa-icon><span class="nav-text">Visão geral</span></a>
       <div class="nav-label" data-nav-games>Jogos</div>
-      <div class="nav-group"><a href="#twitch" data-page="twitch" data-pages="twitch kick"><svg class="nav-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12a10 10 0 0 1 20 0z" fill="#e3350d"/><path d="M2 12a10 10 0 0 0 20 0z" fill="#f2f2f2"/><g fill="none" stroke="#16181d" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/></g><circle cx="12" cy="12" r="3.2" fill="#f2f2f2" stroke="#16181d" stroke-width="1.6"/></svg><span class="nav-text">Pokeidle</span> <wa-badge class="count" variant="success" pill data-count="pokeidle" hidden></wa-badge></a><div class="nav-sub"><div class="nav-sub-list"><div class="nav-sub-title">Pokeidle</div><a href="#twitch" data-page="twitch" class="brand-twitch"><wa-icon family="brands" name="twitch"></wa-icon>Twitch <wa-badge class="count" variant="success" pill data-count="twitch" hidden></wa-badge></a><a href="#kick" data-page="kick" class="brand-kick"><svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z"/></svg>Kick <wa-badge class="count" variant="success" pill data-count="kick" hidden></wa-badge></a></div></div></div>
+      <div class="nav-group"><a href="#twitch" data-page="twitch" data-pages="twitch kick pokeidle-calc"><svg class="nav-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12a10 10 0 0 1 20 0z" fill="#e3350d"/><path d="M2 12a10 10 0 0 0 20 0z" fill="#f2f2f2"/><g fill="none" stroke="#16181d" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/></g><circle cx="12" cy="12" r="3.2" fill="#f2f2f2" stroke="#16181d" stroke-width="1.6"/></svg><span class="nav-text">Pokeidle</span> <wa-badge class="count" variant="success" pill data-count="pokeidle" hidden></wa-badge></a><div class="nav-sub"><div class="nav-sub-list"><div class="nav-sub-title">Pokeidle</div><a href="#twitch" data-page="twitch" class="brand-twitch"><wa-icon family="brands" name="twitch"></wa-icon>Twitch <wa-badge class="count" variant="success" pill data-count="twitch" hidden></wa-badge></a><a href="#kick" data-page="kick" class="brand-kick"><svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z"/></svg>Kick <wa-badge class="count" variant="success" pill data-count="kick" hidden></wa-badge></a><a href="#pokeidle-calc" data-page="pokeidle-calc" class="brand-orange"><wa-icon name="calculator"></wa-icon>Calculadora</a></div></div></div>
       <div class="nav-group"><a href="#lolidle" data-page="lolidle" data-pages="lolidle lolidle-kick"><svg class="nav-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#c28f2c" d="m1.912 0 1.212 2.474v19.053L1.912 24h14.73l1.337-4.682H8.33V0ZM12 1.516c-.913 0-1.798.112-2.648.312v1.74a9.738 9.738 0 0 1 2.648-.368c5.267 0 9.536 4.184 9.536 9.348a9.203 9.203 0 0 1-2.3 6.086l-.273.954-.602 2.112c2.952-1.993 4.89-5.335 4.89-9.122C23.25 6.468 18.213 1.516 12 1.516Zm0 2.673c-.924 0-1.814.148-2.648.414v13.713h8.817a8.246 8.246 0 0 0 2.36-5.768c0-4.617-3.818-8.359-8.529-8.359zM2.104 7.312A10.858 10.858 0 0 0 .75 12.576c0 1.906.492 3.7 1.355 5.266z"/></svg><span class="nav-text">LoLdle</span> <wa-badge class="count" variant="success" pill data-count="lolidle-all" hidden></wa-badge></a><div class="nav-sub"><div class="nav-sub-list"><div class="nav-sub-title">LoLdle</div><a href="#lolidle" data-page="lolidle" class="brand-twitch"><wa-icon family="brands" name="twitch"></wa-icon>Twitch <wa-badge class="count" variant="success" pill data-count="lolidle" hidden></wa-badge></a><a href="#lolidle-kick" data-page="lolidle-kick" class="brand-kick"><svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z"/></svg>Kick <wa-badge class="count" variant="success" pill data-count="lolidle-kick" hidden></wa-badge></a></div></div></div>
       <div class="nav-label" data-nav-games>Auxiliar</div>
       <a href="#votos" data-page="votos"><wa-icon name="check-to-slot"></wa-icon><span class="nav-text">Votar</span> <wa-badge class="count" variant="success" pill data-count="votos" hidden></wa-badge></a>
@@ -629,6 +649,7 @@
         <nav class="game-tabs">
           <a href="#twitch" class="brand-twitch active"><wa-icon family="brands" name="twitch"></wa-icon>Twitch <wa-badge class="count" variant="success" pill data-count="twitch" hidden></wa-badge></a>
           <a href="#kick" class="brand-kick"><svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z"/></svg>Kick <wa-badge class="count" variant="success" pill data-count="kick" hidden></wa-badge></a>
+          <a href="#pokeidle-calc" class="brand-orange"><wa-icon name="calculator"></wa-icon>Calculadora</a>
         </nav>
         <div>
           <h2><wa-icon name="coins"></wa-icon>Pontos do canal
@@ -657,6 +678,7 @@
         <nav class="game-tabs">
           <a href="#twitch" class="brand-twitch"><wa-icon family="brands" name="twitch"></wa-icon>Twitch <wa-badge class="count" variant="success" pill data-count="twitch" hidden></wa-badge></a>
           <a href="#kick" class="brand-kick active"><svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z"/></svg>Kick <wa-badge class="count" variant="success" pill data-count="kick" hidden></wa-badge></a>
+          <a href="#pokeidle-calc" class="brand-orange"><wa-icon name="calculator"></wa-icon>Calculadora</a>
         </nav>
         <div>
           <h2><wa-icon name="coins"></wa-icon>Pontos do canal
@@ -676,6 +698,49 @@
             <wa-button size="small" variant="brand" appearance="outlined" data-action="add-channel" data-platform="kick">Adicionar</wa-button>
           </div>
           <div class="cards" id="kick-channels"></div>
+        </div>
+      </section>
+
+      <!-- Pokeidle: calculadora de qual pokémon manter no time -->
+      <section class="page" id="page-pokeidle-calc">
+        <nav class="game-tabs">
+          <a href="#twitch" class="brand-twitch"><wa-icon family="brands" name="twitch"></wa-icon>Twitch <wa-badge class="count" variant="success" pill data-count="twitch" hidden></wa-badge></a>
+          <a href="#kick" class="brand-kick"><svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z"/></svg>Kick <wa-badge class="count" variant="success" pill data-count="kick" hidden></wa-badge></a>
+          <a href="#pokeidle-calc" class="brand-orange active"><wa-icon name="calculator"></wa-icon>Calculadora</a>
+        </nav>
+        <div>
+          <h2><wa-icon name="calculator"></wa-icon>Qual pokémon manter no time?</h2>
+          <p class="meta" style="margin:0">No jogo, abra a ficha de cada pokémon, clique em <b>Copiar p/ ChatGPT</b> e cole aqui. A conta compara o ataque dos dois como se estivessem no mesmo nível, como no guia do pokeidleguide.io.</p>
+        </div>
+        <div class="calc-grid">
+          <wa-card class="calc-poke">
+            <div slot="header" class="game-head"><span class="calc-tag">A</span><h2>Pokémon A</h2>
+              <wa-button size="small" appearance="plain" data-action="calc-clear" data-calc="a">Limpar</wa-button></div>
+            <wa-textarea rows="5" resize="vertical" size="small" data-calc-input="a" placeholder="Cole aqui a ficha do pokémon A"></wa-textarea>
+            <div class="calc-moves"><span class="meta">Golpes que ele usa</span>
+              <wa-radio-group orientation="horizontal" value="best" size="small" data-calc-stat="a">
+                <wa-radio appearance="button" value="best">Automático</wa-radio>
+                <wa-radio appearance="button" value="ATK">Físicos (ATK)</wa-radio>
+                <wa-radio appearance="button" value="SP.ATK">Especiais (SP.ATK)</wa-radio>
+              </wa-radio-group></div>
+            <div id="calc-a"></div>
+          </wa-card>
+          <wa-card class="calc-poke">
+            <div slot="header" class="game-head"><span class="calc-tag">B</span><h2>Pokémon B</h2>
+              <wa-button size="small" appearance="plain" data-action="calc-clear" data-calc="b">Limpar</wa-button></div>
+            <wa-textarea rows="5" resize="vertical" size="small" data-calc-input="b" placeholder="Cole aqui a ficha do pokémon B"></wa-textarea>
+            <div class="calc-moves"><span class="meta">Golpes que ele usa</span>
+              <wa-radio-group orientation="horizontal" value="best" size="small" data-calc-stat="b">
+                <wa-radio appearance="button" value="best">Automático</wa-radio>
+                <wa-radio appearance="button" value="ATK">Físicos (ATK)</wa-radio>
+                <wa-radio appearance="button" value="SP.ATK">Especiais (SP.ATK)</wa-radio>
+              </wa-radio-group></div>
+            <div id="calc-b"></div>
+          </wa-card>
+        </div>
+        <div>
+          <h2><wa-icon name="trophy"></wa-icon>Resultado</h2>
+          <div id="calc-result"></div>
         </div>
       </section>
 
@@ -1242,7 +1307,7 @@
   // Servidor antigo não manda "games": tudo ligado.
   const gameOn = (game) => state?.games?.[game] !== false;
   // Jogo de cada página. O Histórico só tem pontos do canal, que são do Pokeidle.
-  const PAGE_GAME = { twitch: 'pokeidle', kick: 'pokeidle', historico: 'pokeidle', lolidle: 'lolidle', 'lolidle-kick': 'lolidle' };
+  const PAGE_GAME = { twitch: 'pokeidle', kick: 'pokeidle', 'pokeidle-calc': 'pokeidle', historico: 'pokeidle', lolidle: 'lolidle', 'lolidle-kick': 'lolidle' };
   // A página de votos tem os dois jogos: some só com os dois desligados.
   const pageOn = (page) => (page === 'votos' ? gameOn('pokeidle') || gameOn('lolidle') : !PAGE_GAME[page] || gameOn(PAGE_GAME[page]));
   // Os acontecimentos do LoLdle começam com "LoLdle:"; o resto é do Pokeidle.
@@ -2447,6 +2512,7 @@
     const { action, channel, login, platform, key } = el.dataset;
     const path = accountPath(platform || 'twitch', key);
     if (action === 'points-link') api('POST', 'points/link');
+    if (action === 'calc-clear') setCalcText(el.dataset.calc, '');
     if (action === 'vote-add') addVoter(el.dataset.voteGame);
     if (action === 'vote-open') openVote(key);
     if (action === 'vote-all') openAllVotes(el.dataset.voteGame);
@@ -2657,10 +2723,162 @@
 
   // ---------- Navegação ----------
 
+  // ---------- Calculadora (Pokeidle) ----------
+
+  // Lê a ficha que o jogo copia em "Copiar p/ ChatGPT". Números vêm no formato do jogo: "1,658" (milhar) e "1.6" (decimal).
+  const CALC_POTENCY = { 1: 1, 2: 1.05, 3: 1.1, 4: 1.25, 5: 2 };
+  const CALC_ATTACKS = ['ATK', 'SP.ATK'];
+  const calcInt = (s) => Number(String(s).replace(/\D/g, '')) || 0;
+  const calcField = (text, label) => text.match(new RegExp(`^\\s*[-*•]?\\s*${label}\\s*:\\s*(.+)$`, 'mi'))?.[1].trim() ?? '';
+  // Tabela de stats: as colunas são achadas pelo cabeçalho (Base, Refino, IV, atual), então coluna a mais ou em outra ordem não quebra.
+  // Nome do stat sem pontos e espaços ("SP. ATK", "Sp.Atk" = SPATK) e refino escrito junto da base ("100 (+5)") também valem.
+  const CALC_KEYS = { HP: 'HP', ATK: 'ATK', DEF: 'DEF', SPATK: 'SP.ATK', SPDEF: 'SP.DEF', SPD: 'SPD' };
+  const calcNum = (cell) => calcInt(cell?.match(/\d[\d.,]*/)?.[0] ?? '');
+  function calcStats(text) {
+    const lines = text.split('\n').filter((l) => l.trim().startsWith('|'));
+    const cellsOf = (l) => l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+    const head = cellsOf(lines.find((l) => /base/i.test(l) && /\biv\b/i.test(l)) ?? '');
+    const col = (re, fallback) => { const i = head.findIndex((c) => re.test(c)); return i >= 0 ? i : fallback; };
+    const iBase = col(/base/i, 1), iIv = col(/^iv\b/i, 2), iNow = col(/atual|n[ií]vel/i, 3), iRefine = col(/refin/i, -1);
+    const stats = {};
+    for (const l of lines) {
+      const c = cellsOf(l);
+      const key = CALC_KEYS[c[0].toUpperCase().replace(/[^A-Z]/g, '')];
+      if (!key) continue;
+      const refine = calcNum(c[iRefine]) || calcInt(c[iBase]?.match(/\+\s*(\d+)/)?.[1] ?? '');
+      const s = { base: calcNum(c[iBase]), refine, iv: calcNum(c[iIv]), now: calcNum(c[iNow]), line: l.trim() };
+      s.ok = s.base > 0 && s.iv > 0;
+      stats[key] = s;
+    }
+    return stats;
+  }
+
+  function parsePokemon(text) {
+    if (!text.trim()) return null;
+    const species = calcField(text, 'Esp[eé]cie');
+    const name = species.split(/\s*[(—–-]\s*/)[0] || text.match(/^#\s*(.+?)\s*[—–-]/m)?.[1] || 'Pokémon';
+    const level = calcInt(calcField(text, 'N[ií]vel'));
+    const potency = Number(calcField(text, 'Pot[eê]ncia').match(/P\s*([1-5])/i)?.[1]) || 0;
+    const quality = Number(calcField(text, 'Qualidade').match(/\d+(?:[.,]\d+)?/)?.[0].replace(',', '.')) || 0;
+    const shiny = /^(sim|yes|s)\b/i.test(calcField(text, 'Shiny'));
+    const stats = calcStats(text);
+    const missing = [!level && 'nível', !potency && 'potência', !quality && 'qualidade', ...CALC_ATTACKS.filter((s) => !stats[s]?.ok).map((s) => `${s} na tabela de stats`)].filter(Boolean);
+    if (missing.length) {
+      // Mostra a linha que veio estranha, para dar para ver o que o jogo mudou na ficha.
+      const odd = CALC_ATTACKS.filter((s) => stats[s] && !stats[s].ok).map((s) => stats[s].line);
+      return { error: `Não achei ${missing.join(', ')}. Cole a ficha inteira, do jeito que o jogo copia.`, odd };
+    }
+    const mult = CALC_POTENCY[potency] * quality ** 0.8 * (shiny ? 3 : 1);
+    // Valor no nível 100, como no guia: (base + 2×IV) × potência × qualidade^0,8 × shiny.
+    // A ficha não diz refino nem lendário; se o stat de hoje não bate com a fórmula, eles existem e o stat do jogo manda.
+    const attack = Object.fromEntries(CALC_ATTACKS.map((s) => {
+      const { base, refine, iv, now } = stats[s];
+      const formula = (base + refine + 2 * iv) * mult;
+      const fromGame = level >= 50 && now ? now / (level / 100) : 0;
+      const extra = fromGame > 0 && Math.abs(fromGame / formula - 1) > 0.02;
+      return [s, { base, iv, now, power: extra ? fromGame : formula, extra }];
+    }));
+    return { name, level, potency, quality, shiny, mult, attack };
+  }
+
+  // Ataque usado na comparação: o dos golpes dele, escolhido no card; no Automático, o maior dos dois.
+  const calcPick = (p, mode) => (mode !== 'best' ? mode : p.attack['SP.ATK'].power > p.attack.ATK.power ? 'SP.ATK' : 'ATK');
+  const fmtDec = (n, digits) => n.toLocaleString('pt-BR', { maximumFractionDigits: digits });
+
+  function calcSummary(p, mode) {
+    if (!p) return '';
+    if (p.error) {
+      const odd = p.odd?.length ? `<br><span class="meta">Linha que não entendi: ${p.odd.map((l) => `<code>${esc(l)}</code>`).join(' ')}</span>` : '';
+      return `<wa-callout variant="warning" size="small"><wa-icon slot="icon" name="circle-exclamation"></wa-icon><div>${esc(p.error)}${odd}</div></wa-callout>`;
+    }
+    const used = calcPick(p, mode);
+    const why = mode === 'best'
+      ? `Automático: usando o ${used}, o maior dos dois. Se os golpes dele forem do outro tipo, escolha acima.`
+      : `Usando o ${used}, dos golpes ${mode === 'ATK' ? 'físicos' : 'especiais'}.`;
+    const info = [`Nv ${fmt(p.level)}`, `P${p.potency}`, `Qualidade ${fmtDec(p.quality, 3)}`, p.shiny && 'Shiny ✨', `multiplicador ${fmtDec(p.mult, 2)}x`].filter(Boolean).join(' · ');
+    const rows = CALC_ATTACKS.map((s) => {
+      const a = p.attack[s];
+      return `<div class="calc-stat${s === used ? ' used' : ''}"><span class="name">${s}</span>
+        <span class="num"><b>${fmt(Math.round(a.power))}</b> <span class="meta">no nível 100</span></span>
+        <span class="meta num" style="margin-left:auto">hoje ${fmt(a.now)}${a.extra ? ' · com refino ou lendário' : ''}</span></div>`;
+    }).join('');
+    return `<div class="calc-sum"><span class="who">${esc(p.name)}</span><span class="meta">${info}</span><div>${rows}</div><span class="meta">${why}</span></div>`;
+  }
+
+  function calcVerdict(a, b, modeA, modeB) {
+    if (!a || !b || a.error || b.error) return '<div class="empty">Cole as fichas dos dois pokémons para ver qual fica no time.</div>';
+    const sa = calcPick(a, modeA), sb = calcPick(b, modeB);
+    const pa = a.attack[sa].power, pb = b.attack[sb].power;
+    const pct = Math.round((Math.max(pa, pb) / Math.min(pa, pb) - 1) * 100);
+    const label = (p, key) => `<b>${esc(p.name)} (${key})</b>`;
+    const foot = '<span class="meta">Conta: (base + 2×IV) × potência × qualidade^0,8 × shiny, sem o nível, pelo ataque que os golpes de cada um usam. Não entram o poder e o tipo dos golpes, HP e defesa.</span>';
+    if (pct < 2) {
+      return `<wa-callout variant="neutral"><wa-icon slot="icon" name="scale-balanced"></wa-icon><div class="calc-win">
+        <span class="big">Empate</span>
+        <span>${label(a, 'A')} e ${label(b, 'B')} têm praticamente o mesmo ataque no mesmo nível (<span class="num">${fmt(Math.round(pa))}</span> e <span class="num">${fmt(Math.round(pb))}</span>). Fique com o que já está mais upado.</span>
+        ${foot}</div></wa-callout>`;
+    }
+    const aWins = pa > pb;
+    const [win, lose, kw, kl, sw, sl, pw, pl] = aWins ? [a, b, 'A', 'B', sa, sb, pa, pb] : [b, a, 'B', 'A', sb, sa, pb, pa];
+    const nowW = win.attack[sw].now, nowL = lose.attack[sl].now;
+    // Nível em que o melhor alcança o outro do jeito que ele está hoje.
+    const catchUp = nowW < nowL ? Math.ceil(nowL / (pw / 100)) : 0;
+    const today = catchUp
+      ? `Hoje o ${label(lose, kl)} ainda bate mais forte (<span class="num">${fmt(nowL)}</span> de ${sl} contra <span class="num">${fmt(nowW)}</span> de ${sw}). O ${label(win, kw)} alcança ele no <b>nível ${fmt(catchUp)}</b>: até lá, deixe o ${esc(lose.name)} no time enquanto upa o ${esc(win.name)}.`
+      : `E ele já bate mais forte hoje (<span class="num">${fmt(nowW)}</span> de ${sw} contra <span class="num">${fmt(nowL)}</span> de ${sl}).`;
+    return `<wa-callout variant="brand" class="brand-orange"><wa-icon slot="icon" name="trophy"></wa-icon><div class="calc-win">
+      <span class="big">${catchUp ? 'Melhor a longo prazo' : 'Fique com'}: ${esc(win.name)} (${kw})</span>
+      <ul>
+        <li>No mesmo nível, o ${label(win, kw)} tem <b>${pct}% mais ataque</b>: <span class="num">${fmt(Math.round(pw))}</span> de ${sw} contra <span class="num">${fmt(Math.round(pl))}</span> de ${sl} do ${label(lose, kl)}.</li>
+        <li>${today}</li>
+      </ul>
+      ${foot}</div></wa-callout>`;
+  }
+
+  // O que foi colado e o tipo de golpe de cada um ficam guardados neste navegador, para não sumir ao trocar de página ou recarregar.
+  const calcText = { a: '', b: '' };
+  const calcModes = { a: 'best', b: 'best' };
+  try {
+    for (const k of ['a', 'b']) {
+      calcText[k] = localStorage.getItem(`calc.${k}`) ?? '';
+      calcModes[k] = localStorage.getItem(`calc.mode.${k}`) || 'best';
+    }
+  } catch {}
+  function renderCalc() {
+    const a = parsePokemon(calcText.a), b = parsePokemon(calcText.b);
+    setHTML($('calc-a'), calcSummary(a, calcModes.a));
+    setHTML($('calc-b'), calcSummary(b, calcModes.b));
+    setHTML($('calc-result'), calcVerdict(a, b, calcModes.a, calcModes.b));
+  }
+  function setCalcText(key, text, fromInput = false) {
+    calcText[key] = text;
+    if (!fromInput) document.querySelector(`[data-calc-input="${key}"]`).value = text;
+    try { localStorage.setItem(`calc.${key}`, text); } catch {}
+    renderCalc();
+  }
+  $$('[data-calc-input]').forEach((t) => (t.value = calcText[t.dataset.calcInput]));
+  $$('[data-calc-stat]').forEach((g) => {
+    g.setAttribute('value', calcModes[g.dataset.calcStat]);
+    g.value = calcModes[g.dataset.calcStat];
+  });
+  document.addEventListener('input', (e) => {
+    const key = e.target.dataset?.calcInput;
+    if (key) setCalcText(key, e.target.value, true);
+  });
+  document.addEventListener('change', (e) => {
+    const key = e.target.dataset?.calcStat;
+    if (!key) return;
+    calcModes[key] = e.target.value || 'best';
+    try { localStorage.setItem(`calc.mode.${key}`, calcModes[key]); } catch {}
+    renderCalc();
+  });
+  renderCalc();
+
   const titles = {
-    visao: ['Visão geral', 'Como estão as contas e quanto rendeu hoje'],
+    visao:['Visão geral', 'Como estão as contas e quanto rendeu hoje'],
     twitch: ['Pokeidle', 'Pontos do canal nas lives dos parceiros da Twitch'],
     kick: ['Pokeidle', 'Pontos do canal nas lives dos parceiros da Kick'],
+    'pokeidle-calc': ['Pokeidle', 'Calculadora: qual dos dois pokémons rende mais no time'],
     lolidle: ['LoLdle', 'Contas da Twitch no chat das lives dos parceiros'],
     'lolidle-kick': ['LoLdle', 'Pontos do canal nas lives dos parceiros da Kick'],
     votos: ['Votar', 'Votos no idlehub.io, cada um no seu perfil do navegador'],
