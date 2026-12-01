@@ -2,6 +2,23 @@
 
 Tudo que muda para quem usa o IdleHub. O histórico do IdleLive avulso, de antes de entrar no IdleHub, está em [idlelive/CHANGELOG.md](idlelive/CHANGELOG.md).
 
+## 01/12/2026
+
+### Novidades
+- **One Piece no Painel**: nova seção **One Piece**, com as abas **Twitch** e **Kick**, que funciona igual ao Pokeidle. Até **2 contas da Twitch** (vincule pelo código) e **2 contas da Kick** (cole o token) assistem em segundo plano às lives dos parceiros do One Piece, pegam os baús e juntam os pontos do canal para você resgatar o bônus. Os parceiros já vêm na lista: SageDesempregada na Twitch e Loufai e SageDesempregada na Kick. Use contas diferentes das do Pokeidle (cada plataforma só conta 2 lives por conta).
+- **DigiIdle no Painel**: nova seção **Digimon**, só com a Twitch, que funciona igual ao LoLdle na Twitch: até 4 contas entram em silêncio no chat das lives dos parceiros (Zooiin, ryokazera, eniidle, KuuhakuGG, Digiidle, nYtrok1, HeryonZGamer, czardigi e xbbeni2) e saem quando a live acaba.
+- **Resgate automático no LoLdle → Kick**: no card de cada conta, clique em **Ajustar** ao lado de **Resgate automático**, escolha a recompensa do LoLdle (o bônus de XP, por exemplo), o **canal** em que ela sai (ou qualquer live que a conta estiver assistindo) e **quando**: uma vez em cada live ou de tempos em tempos (de 15 min a 24 h, ex.: o boost de XP a cada 1 h). A conta resgata sozinha só essa recompensa, com uma pequena espera antes, e só com o canal ao vivo. O card mostra quando e onde ela resgata, o último resgate (e o motivo, se a Kick recusar), e cada um aparece no 🎁. Fica desligado até você ligar: resgatar sozinho pode ir contra as regras do canal ou da Kick.
+- **Descanso das contas opcional**: em **Painel → Configurações → Geral**, a chave **Contas descansam das 5h às 8h** liga ou desliga a pausa diária das contas de pontos (Twitch e Kick). Vem ligada, como antes. Desligada, as contas juntam pontos o dia todo (uns 12% a mais), mas ficam menos parecidas com uma pessoa; o painel pergunta antes de desligar.
+- **DigiIdle** entrou nos jogos prontos (**Adicionar jogo**), com o link digiidle.net e 4 contas sugeridas.
+- **Botão direito nas abas das contas**: com uma conta aberta, clique com o botão direito em qualquer conta no topo da tela (ou no nome dela, se o jogo tem uma conta só) para **Início**, **Recarregar**, **Otimizar**, **Inspecionar** e **Dormir** só naquela conta, como na lista da barra lateral.
+- One Piece e DigiIdle também aparecem na **Visão geral**, em **Configurações → Jogos** (para desligar) e, no One Piece, em **Navegador e perfis**.
+
+### Mudanças
+- No menu do Painel, os jogos se chamam **Pokemon**, **LoL**, **One Piece** e **Digimon**.
+- Na barra lateral, clicar num jogo com a barra fechada só mostra as contas dele lado a lado: a barra não abre mais sozinha. A lista das contas do jogo só aparece quando você clica no jogo com a barra já aberta (**Expandir**).
+- A página **Votar** (votos no idlehub.io) saiu do Painel, junto com o aviso de votos prontos na Visão geral. O aviso de voto liberado das subpáginas de votação continua.
+- O **Histórico** do Painel também mostra os pontos das contas do One Piece e continua aparecendo com o Pokeidle desligado, se outro jogo de pontos (LoLdle ou One Piece) estiver ligado.
+
 ## 30/11/2026
 
 ### Mudanças

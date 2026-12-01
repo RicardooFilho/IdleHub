@@ -13,7 +13,7 @@ Tudo roda no seu próprio PC. Nada é enviado para servidores de terceiros além
 - A cada minuto vê quais parceiros estão ao vivo e quantas pessoas estão assistindo. Isso funciona sem vincular conta.
 - Vincula até 4 contas com o login oficial da Twitch, por código. Ele nunca pede a sua senha, e renova o login sozinho.
 - **Pontos do canal:** cada conta junta pontos nos canais oficiais ao vivo. Ela "assiste" até 2 lives por vez (o máximo que a Twitch conta por conta), escolhidas pelos saldos dela, e pega o bônus sozinha. Primeiro ela assiste uns 7 minutos de cada live nova, para manter a sequência (watch streak, que dá de 300 a 450 pontos extras). No resto do tempo, fica nas lives onde já tem mais pontos.
-- Age como uma pessoa: descansa das 5h às 8h (Brasília, uns 12% a menos de pontos), pega baús e Momentos depois de alguns segundos, e cada conta age num momento diferente.
+- Age como uma pessoa: descansa das 5h às 8h (Brasília, uns 12% a menos de pontos; dá para desligar em **Configurações → Geral**), pega baús e Momentos depois de alguns segundos, e cada conta age num momento diferente.
 - Pega os **Momentos** dos canais oficiais e o baú assim que a Twitch avisa.
 - Entra nas **raids** de um canal oficial para outro canal oficial, se a conta estava assistindo quem fez a raid.
 - **Segue todos os canais da lista**, um por vez a cada 3 a 10 minutos (só uma vez por canal: se você deixar de seguir, a conta não segue de novo).
@@ -82,7 +82,7 @@ Para o botão **▶** abrir a live já logada na conta certa: crie um perfil no 
 A Kick não tem login por código: cada conta entra pelo **token** dela, que fica no navegador.
 1. Em **Pokeidle → Kick**, em **Pontos do canal**, clique em **+ Adicionar conta**.
 2. Mostre a barra de favoritos (**Ctrl+Shift+B**) e arraste o botão **⚡ Enviar para o IdleLive** para ela. Só na primeira vez (em cada navegador ou perfil).
-3. Abra **kick.com** no perfil da conta, já logado, e clique no favorito **Enviar para o IdleLive**. O painel abre e pergunta em qual jogo a conta vai entrar (**Pokeidle** ou **LoLdle**, com os dois ligados). Repita para cada conta: até 4 no Pokeidle e até 5 no LoLdle.
+3. Abra **kick.com** no perfil da conta, já logado, e clique no favorito **Enviar para o IdleLive**. O painel abre e pergunta em qual jogo a conta vai entrar (**Pokeidle**, **LoLdle** ou **One Piece**, com mais de um ligado). Repita para cada conta: até 4 no Pokeidle, até 5 no LoLdle e até 2 no One Piece.
 
 Se o favorito não funcionar, dá para fazer à mão: no kick.com aperte **F12** → aba **Application** → **Cookies → https://kick.com**, copie o valor de `session_token` e cole na janela **Adicionar conta**.
 
@@ -98,11 +98,20 @@ Na **Kick**, o LoLdle funciona igual ao Pokeidle na Kick:
 1. Em **LoLdle → Kick**, adicione os canais parceiros do LoLdle na Kick (campo **Adicionar canal**).
 2. Clique em **+ Adicionar conta** e cole o token da conta, do mesmo jeito do Pokeidle. Até 5 contas. Use contas **diferentes** das do Pokeidle na Kick: a Kick só conta 2 lives por conta, então a mesma conta não entra nos dois jogos.
 3. As contas assistem em segundo plano e juntam os pontos do canal. O botão da loja mostra as recompensas do LoLdle para resgatar por aqui.
+4. **Resgate automático (opcional, desligado por padrão):** no card da conta, clique em **Ajustar** ao lado de **Resgate automático**, escolha a recompensa do LoLdle (ex.: o bônus de XP), o **canal** (ou qualquer live que a conta estiver assistindo) e **quando**: uma vez em cada live, ou de tempos em tempos (a cada 15 min até 24 h, ex.: o boost de XP a cada 1 h). A conta resgata sozinha só essa recompensa, com uma pequena espera antes; o canal escolhido precisa estar ao vivo. Se a recompensa pede um texto (como o nick no jogo), preencha o campo **Texto**. Resgatar sozinho pode ir contra as regras do canal ou da Kick: use por sua conta.
+
+### One Piece
+Funciona igual ao Pokeidle, com contas e canais próprios:
+1. Em **One Piece → Twitch** e **One Piece → Kick**, adicione os canais parceiros do One Piece (campo **Adicionar canal**).
+2. Na Twitch, clique em **+ Vincular conta** e confirme o código (até 2 contas). Na Kick, clique em **+ Adicionar conta** e cole o token (até 2 contas).
+3. Use contas **diferentes** das do Pokeidle (e, na Kick, também das do LoLdle): cada plataforma só conta 2 lives por conta, então a mesma conta não entra em dois jogos.
+
+### DigiIdle
+Funciona igual ao LoLdle na Twitch: o bônus vem de estar no **chat** das lives dos parceiros.
+1. Em **Digimon** (o DigiIdle), clique em **+ Vincular conta** e confirme o código. Pode ser a mesma conta de outro jogo. Até 4 contas.
+2. As contas entram em silêncio no chat dos parceiros ao vivo e saem quando a live acaba. Não mandam mensagem.
 
 Opcional: em **Configurações → App da Kick**, cole o Client ID e o Client Secret de um app da Kick (**kick.com → Configurações → Desenvolvedor**, Redirect URL `http://localhost`). Com ele, o painel vê quem está ao vivo num pedido só, em vez de canal por canal.
-
-### Votar no idlehub.io
-Na página **Votar**, adicione o nick que recebe o voto em cada jogo e escolha o perfil do navegador logado no idlehub.io (Google ou Discord) que vota por ele. O botão **Votar** abre a página de voto nesse perfil, já com o nick preenchido: é só clicar em **Votar** no site. O idlehub aceita um voto por conta a cada 24 h, e o painel mostra quando cada um libera de novo.
 
 ### Lista de parceiros
 O painel já vem com os parceiros atuais e as atualizações trazem os novos (e tiram os que saíram). Se quiser mexer antes, use o campo **Adicionar canal** em cima de cada lista. Para remover, clique no **✕** do canal.
@@ -113,14 +122,15 @@ Esses arquivos são criados na pasta do projeto e **nunca devem ser enviados par
 
 | Arquivo | O que guarda |
 |---|---|
-| `kick.json` | Tokens das contas da Kick (do Pokeidle e do LoLdle), app da Kick e navegador escolhido |
+| `kick.json` | Tokens das contas da Kick (do Pokeidle, do LoLdle e do One Piece), app da Kick, navegador escolhido e o resgate automático do LoLdle |
 | `stats.json` | Histórico de pontos por dia, dos últimos 30 dias |
 | `points.json` | Login das contas de pontos do canal (tokens) |
 | `lolidle.json` | Login das contas do LoLdle, que ficam no chat (tokens) |
-| `votes.json` | Nicks e perfis do navegador da página Votar |
+| `onepiece.json` | Login das contas de pontos do One Piece na Twitch (tokens) |
+| `digiidle.json` | Login das contas do DigiIdle, que ficam no chat (tokens) |
 | `eventos.jsonl` | Erros e baús/Momentos/raids dos últimos 30 dias (as listas do topo) |
 
-Se você usava uma versão antiga, o `accounts.json` (contas do chat) não é mais usado e pode ser apagado.
+Se você usava uma versão antiga, o `accounts.json` (contas do chat) e o `votes.json` (da antiga página Votar) não são mais usados e podem ser apagados.
 
 Eles já estão no `.gitignore`. O painel só aceita conexões do próprio PC (`127.0.0.1`), então ninguém na sua rede consegue abrir ele.
 

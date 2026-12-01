@@ -4,7 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { config, partnerChanges, kick, pointsAccounts, saveConfig, saveKick, savePoints, normalizeChannel, MAX_ACCOUNTS, GAMES, gameEnabled, setGameEnabled } from './src/store.js';
+import { config, partnerChanges, kick, pointsAccounts, onepiece, digiidle, saveConfig, saveKick, savePoints, saveOnepiece, saveDigiidle, normalizeChannel, MAX_ACCOUNTS, MAX_OP_ACCOUNTS, MAX_DIGI_ACCOUNTS, GAMES, gameEnabled, setGameEnabled, restEnabled, setRestConfig } from './src/store.js';
 import { fetchLive, fetchRewards, isNetworkError } from './src/twitch.js';
 import { fetchKickLive, fetchKickChannel, fetchKickRewards, resetKickToken } from './src/kick.js';
 import { installedBrowsers, browserName, listProfiles, openInProfile } from './src/browser.js';
@@ -13,10 +13,9 @@ import { autostartEnabled, setAutostart } from './src/autostart.js';
 import { PointsMiner } from './src/points.js';
 import { KickMiner } from './src/kickpoints.js';
 import { LolIdleMiner } from './src/lolidle.js';
-import { sleep } from './src/human.js';
+import { sleep, setRestEnabled } from './src/human.js';
 import { addEvent, recentEvents } from './src/events.js';
 import { Updater } from './src/update.js';
-import { addVoter, removeVoter, setVoterProfile, clearVoterProfiles, openVote, votesState } from './src/votes.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const LIVE_INTERVAL = 60 * 1000;
@@ -30,14 +29,23 @@ const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'publ
 const PANEL_FILE = path.join(PUBLIC_DIR, 'index.html');
 const FAVICON_FILE = path.join(PUBLIC_DIR, 'favicon.ico');
 
+// Descanso das contas (Configurações → Geral): vale antes de qualquer conta começar.
+setRestEnabled(restEnabled());
+
 const log = (msg) => console.log(`[${new Date().toLocaleTimeString('pt-BR')}] ${msg}`);
 
 // Parceiros que entraram ou saíram com a versão nova (src/store.js): avisa no painel o que mudou na lista.
-const PARTNER_NAMES = { channels: ['twitch', 'Pokeidle'], kickChannels: ['kick', 'Pokeidle'], lolidleChannels: ['twitch', 'LoLdle'], lolidleKickChannels: ['kick', 'LoLdle'] };
+const PARTNER_NAMES = {
+  channels: ['twitch', 'Pokeidle'], kickChannels: ['kick', 'Pokeidle'], lolidleChannels: ['twitch', 'LoLdle'], lolidleKickChannels: ['kick', 'LoLdle'],
+  onepieceChannels: ['twitch', 'One Piece'], onepieceKickChannels: ['kick', 'One Piece'], digiidleChannels: ['twitch', 'DigiIdle'],
+};
+const GAME_NAMES = { pokeidle: 'Pokeidle', lolidle: 'LoLdle', onepieceidle: 'One Piece', digiidle: 'DigiIdle' };
 for (const [key, { added, removed }] of Object.entries(partnerChanges)) {
   const [platform, game] = PARTNER_NAMES[key];
   const parts = [added.length && `entrou ${added.join(', ')}`, removed.length && `saiu ${removed.join(', ')}`].filter(Boolean);
-  const text = `Parceiros do ${game} atualizados: ${parts.join('; ')}`;
+  // O começo do texto diz ao painel de que jogo é (os do Pokeidle não têm prefixo).
+  const prefix = game === 'Pokeidle' ? '' : `${game}: `;
+  const text = `${prefix}Parceiros do ${game} atualizados: ${parts.join('; ')}`;
   log(`${text} (${platform === 'twitch' ? 'Twitch' : 'Kick'})`);
   addEvent({ kind: 'good', platform, text });
 }
@@ -45,13 +53,21 @@ for (const [key, { added, removed }] of Object.entries(partnerChanges)) {
 let live = new Map(); // canal -> { viewers, userId, streamId }
 let liveError = null; // mensagem da última falha, para o aviso no painel
 let liveOffline = false; // a última falha foi falta de internet?
+// Pontos da Twitch: Pokeidle (até 4 contas) e One Piece (até 2), com contas e canais próprios.
+// Uma conta não fica nos dois ao mesmo tempo (a Twitch só conta 2 lives por conta).
 const miner = new PointsMiner({ log });
+const opMiner = new PointsMiner({ log, game: 'onepieceidle', saved: onepiece.accounts, save: saveOnepiece, max: MAX_OP_ACCOUNTS, isTaken: (id) => miner.has(id) && 'Pokeidle → Twitch' });
+miner.isTaken = (id) => opMiner.has(id) && 'One Piece → Twitch';
+// Contas da Kick: Pokeidle, LoLdle e One Piece, as mesmas regras com contas e canais próprios.
+// Uma conta não fica em dois jogos ao mesmo tempo (a Kick só conta 2 lives por conta).
 const kickMiner = new KickMiner({ log });
-// Contas da Kick do LoLdle: as mesmas regras do Pokeidle, com contas e canais próprios.
-// Uma conta não fica nos dois jogos ao mesmo tempo (a Kick só conta 2 lives por conta).
-const lolKickMiner = new KickMiner({ log, game: 'lolidle', saved: kick.lolidleAccounts, isTaken: (id) => kickMiner.has(id) && 'Pokeidle → Kick' });
-kickMiner.isTaken = (id) => lolKickMiner.has(id) && 'LoLdle → Kick';
+const lolKickMiner = new KickMiner({ log, game: 'lolidle', saved: kick.lolidleAccounts, autoRedeem: true });
+const opKickMiner = new KickMiner({ log, game: 'onepieceidle', saved: kick.onepieceAccounts });
+const kickMiners = [kickMiner, lolKickMiner, opKickMiner];
+for (const m of kickMiners) m.isTaken = (id) => kickMiners.find((o) => o !== m && o.has(id))?.text.where ?? false;
+// Presença no chat da Twitch: LoLdle e DigiIdle.
 const lolMiner = new LolIdleMiner({ log });
+const digiMiner = new LolIdleMiner({ log, game: 'digiidle', saved: digiidle, save: saveDigiidle, max: MAX_DIGI_ACCOUNTS });
 const updater = new Updater({ log });
 
 // Jogo desligado em Configurações → Jogos: as contas dele param e as lives dele não são consultadas.
@@ -60,20 +76,30 @@ function applyGames() {
   kickMiner.setEnabled(gameEnabled('pokeidle'));
   lolMiner.setEnabled(gameEnabled('lolidle'));
   lolKickMiner.setEnabled(gameEnabled('lolidle'));
+  opMiner.setEnabled(gameEnabled('onepieceidle'));
+  opKickMiner.setEnabled(gameEnabled('onepieceidle'));
+  digiMiner.setEnabled(gameEnabled('digiidle'));
 }
 applyGames();
 
 // ---------- Twitch ----------
 
+const liveOf = (channels) => channels.filter((c) => live.has(c)).map((name) => ({ name, channelId: live.get(name).userId, broadcastId: live.get(name).streamId }));
+
 function syncPoints() {
-  miner.setLive(config.channels.filter((c) => live.has(c)).map((name) => ({ name, channelId: live.get(name).userId, broadcastId: live.get(name).streamId })), config.channels);
+  miner.setLive(liveOf(config.channels), config.channels);
+  opMiner.setLive(liveOf(config.onepieceChannels), config.onepieceChannels);
   lolMiner.setLive(config.lolidleChannels, live);
+  digiMiner.setLive(config.digiidleChannels, live);
 }
+
+// Canais da Twitch de cada jogo (um canal pode estar em mais de uma lista).
+const TWITCH_LISTS = { pokeidle: 'channels', lolidle: 'lolidleChannels', onepieceidle: 'onepieceChannels', digiidle: 'digiidleChannels' };
 
 async function updateLive() {
   try {
-    // Uma consulta só para os canais do Pokeidle e do LoLdle (um canal pode estar nas duas listas), só dos jogos ligados.
-    const channels = [...(gameEnabled('pokeidle') ? config.channels : []), ...(gameEnabled('lolidle') ? config.lolidleChannels : [])];
+    // Uma consulta só para os canais de todos os jogos ligados.
+    const channels = Object.entries(TWITCH_LISTS).flatMap(([game, key]) => (gameEnabled(game) ? config[key] : []));
     live = channels.length ? await fetchLive([...new Set(channels)]) : new Map();
     liveError = null;
     liveOffline = false;
@@ -102,11 +128,10 @@ const KICK_SCAN_INTERVAL = 2 * 60 * 1000; // sem o app da Kick, checa canal por 
 // O app da Kick (API oficial) é opcional: ele diz quem está ao vivo num pedido só. Sem ele, o painel pergunta canal por canal.
 const kickConfigured = () => !!(kick.clientId && kick.clientSecret);
 
-// Canais da Kick consultados: os do Pokeidle e os do LoLdle (um canal pode estar nas duas listas), só dos jogos ligados.
-const kickChannelsToScan = () => [...new Set([
-  ...(gameEnabled('pokeidle') ? config.kickChannels : []),
-  ...(gameEnabled('lolidle') ? config.lolidleKickChannels : []),
-])];
+// Canais da Kick de cada jogo (um canal pode estar em mais de uma lista).
+const KICK_LISTS = { pokeidle: 'kickChannels', lolidle: 'lolidleKickChannels', onepieceidle: 'onepieceKickChannels' };
+// Canais da Kick consultados: só os dos jogos ligados.
+const kickChannelsToScan = () => [...new Set(Object.entries(KICK_LISTS).flatMap(([game, key]) => (gameEnabled(game) ? config[key] : [])))];
 
 // Um canal com erro não derruba a lista inteira: ele fica de fora (ou com os números antigos) e os outros seguem.
 // Só se todos falharem o erro sobe, para virar aviso no painel.
@@ -170,7 +195,7 @@ async function updateKickLive() {
 }
 
 function syncKick() {
-  for (const [m, channels] of [[kickMiner, config.kickChannels], [lolKickMiner, config.lolidleKickChannels]]) {
+  for (const [m, channels] of [[kickMiner, config.kickChannels], [lolKickMiner, config.lolidleKickChannels], [opKickMiner, config.onepieceKickChannels]]) {
     m.setLive(channels.filter((slug) => kickLive.get(slug)?.livestreamId).map((slug) => ({ slug, ...kickLive.get(slug) })), channels);
   }
 }
@@ -195,18 +220,29 @@ function kickState() {
   };
 }
 
-// Rotas da Kick: /api/kick/<ação>/<id>/<sub> (Pokeidle, mais o app e o navegador) e /api/lolkick/<ação>/<id>/<sub> (LoLdle).
-// As contas, a loja e os canais funcionam igual nos dois jogos; muda só o miner e a lista de canais.
-async function handleKick(req, res, url, game = 'pokeidle') {
+// Rotas da Kick: /api/kick/<ação>/<id>/<sub> (Pokeidle, mais o app e o navegador), /api/lolkick/… (LoLdle)
+// e /api/opkick/… (One Piece). As contas, a loja e os canais funcionam igual nos três jogos; muda só o miner e a
+// lista de canais. O resgate automático (/accounts/<id>/auto e /auto-rewards) só existe no LoLdle.
+const KICK_ROUTES = {
+  kick: { game: 'pokeidle', miner: kickMiner },
+  lolkick: { game: 'lolidle', miner: lolKickMiner },
+  opkick: { game: 'onepieceidle', miner: opKickMiner },
+};
+
+async function handleKick(req, res, url, route) {
   const [, , , action, rawId, rawSub] = url.pathname.split('/');
   const id = rawId && decodeURIComponent(rawId);
   const sub = rawSub && decodeURIComponent(rawSub);
-  const lol = game === 'lolidle';
-  const accounts = lol ? lolKickMiner : kickMiner;
-  const listKey = lol ? 'lolidleKickChannels' : 'kickChannels';
+  const { game, miner: accounts } = KICK_ROUTES[route];
+  const main = game === 'pokeidle';
+  const listKey = KICK_LISTS[game];
   const inList = (channel) => config[listKey].includes(channel);
 
-  if (!lol && req.method === 'PUT' && action === 'app') {
+  if (accounts.autoRedeem && req.method === 'GET' && action === 'auto-rewards') {
+    return send(res, 200, { rewards: await accounts.autoRewards() });
+  }
+
+  if (main && req.method === 'PUT' && action === 'app') {
     const { clientId, clientSecret } = await readBody(req);
     kick.clientId = String(clientId ?? '').trim();
     kick.clientSecret = String(clientSecret ?? '').trim();
@@ -216,17 +252,17 @@ async function handleKick(req, res, url, game = 'pokeidle') {
     return send(res, 200, state());
   }
 
-  if (!lol && req.method === 'PUT' && action === 'browser') {
+  if (main && req.method === 'PUT' && action === 'browser') {
     const { browser } = await readBody(req);
     if (!installedBrowsers().some((b) => b.id === browser)) return send(res, 400, { error: 'Navegador não encontrado neste PC' });
     if (browser !== currentBrowser()) {
       // Os perfis são de cada navegador: ao trocar, os perfis das contas são escolhidos de novo.
       kick.browser = browser;
-      for (const a of [...kick.accounts, ...kick.lolidleAccounts]) a.profile = null;
-      for (const a of pointsAccounts) a.profile = null;
+      for (const a of [...kick.accounts, ...kick.lolidleAccounts, ...kick.onepieceAccounts]) a.profile = null;
+      for (const a of [...pointsAccounts, ...onepiece.accounts]) a.profile = null;
       saveKick();
       savePoints();
-      clearVoterProfiles();
+      saveOnepiece();
       log(`Navegador trocado para ${browserName(browser)}`);
     }
     return send(res, 200, state());
@@ -245,6 +281,16 @@ async function handleKick(req, res, url, game = 'pokeidle') {
       const { profile } = await readBody(req);
       if (profile && !listProfiles(currentBrowser()).some((p) => p.dir === profile)) return send(res, 400, { error: 'Perfil não encontrado' });
       accounts.setProfile(id, profile);
+      return send(res, 200, state());
+    }
+    if (accounts.autoRedeem && req.method === 'PUT' && sub === 'auto') {
+      const { enabled, reward, text, mode, every, channel } = await readBody(req);
+      if (channel && !inList(normalizeChannel(channel))) return send(res, 400, { error: 'Canal não está na lista' });
+      try {
+        accounts.setAuto(id, { enabled, reward, text, mode, every, channel: channel ? normalizeChannel(channel) : '' });
+      } catch (err) {
+        return send(res, 400, { error: err.message });
+      }
       return send(res, 200, state());
     }
     if (req.method === 'POST' && sub === 'open') {
@@ -289,8 +335,8 @@ async function handleKick(req, res, url, game = 'pokeidle') {
 
     if (req.method === 'DELETE' && id) {
       config[listKey] = config[listKey].filter((c) => c !== id);
-      // Só sai de kickLive se não estiver também na lista do outro jogo.
-      if (![...config.kickChannels, ...config.lolidleKickChannels].includes(id)) kickLive.delete(id);
+      // Só sai de kickLive se não estiver também na lista de outro jogo.
+      if (!Object.values(KICK_LISTS).some((key) => config[key].includes(id))) kickLive.delete(id);
       saveConfig();
       syncKick();
       return send(res, 200, state());
@@ -310,6 +356,7 @@ function state() {
     embedded: EMBEDDED,
     update: EMBEDDED ? null : updater.state(),
     games: Object.fromEntries(GAMES.map((g) => [g, gameEnabled(g)])),
+    rest: restEnabled(),
     channels: config.channels.map((name) => ({
       name,
       live: live.has(name),
@@ -320,19 +367,26 @@ function state() {
     alerts: alerts(),
     events: recentEvents(),
     kick: kickState(),
-    votes: votesState(),
     lolidle: {
       ...lolMiner.state(),
-      channels: config.lolidleChannels.map((name) => ({ name, live: live.has(name), viewers: live.get(name)?.viewers ?? 0 })),
+      channels: twitchChannelsState(config.lolidleChannels),
       kick: { points: lolKickMiner.state(), channels: kickChannelsState(config.lolidleKickChannels) },
     },
+    onepiece: {
+      points: opMiner.state(),
+      channels: twitchChannelsState(config.onepieceChannels),
+      kick: { points: opKickMiner.state(), channels: kickChannelsState(config.onepieceKickChannels) },
+    },
+    digiidle: { ...digiMiner.state(), channels: twitchChannelsState(config.digiidleChannels) },
   };
 }
+
+const twitchChannelsState = (channels) => channels.map((name) => ({ name, live: live.has(name), viewers: live.get(name)?.viewers ?? 0 }));
 
 // Problemas para mostrar no topo do painel: [{ variant: 'danger' | 'warning', text }].
 // Sem internet vira um aviso só, em vez de um por conta dizendo que a Twitch recusou.
 function alerts() {
-  const offline = liveOffline || miner.offline || kickOffline || kickMiner.offline || lolKickMiner.offline;
+  const offline = liveOffline || miner.offline || opMiner.offline || kickOffline || kickMiners.some((m) => m.offline);
   const list = [];
   if (offline) {
     list.push({ variant: 'warning', text: 'Sem conexão com a internet. Os pontos não contam enquanto ela estiver fora; o painel volta sozinho quando ela voltar.' });
@@ -340,9 +394,9 @@ function alerts() {
     if (liveError) list.push({ variant: 'danger', text: `Não deu para ver quem está ao vivo na Twitch: ${liveError}` });
     if (kickError) list.push({ variant: 'danger', text: `Não deu para ver quem está ao vivo na Kick: ${kickError}` });
   }
-  // O aviso de "atualize o Node.js" vem igual dos dois jogos: entra uma vez só.
-  const kickAlerts = [...kickMiner.alerts({ offline }), ...lolKickMiner.alerts({ offline })].filter((a, i, all) => all.findIndex((b) => b.text === a.text) === i);
-  return [...list, ...miner.alerts({ offline }), ...kickAlerts];
+  // O aviso de "atualize o Node.js" vem igual de todos os jogos: entra uma vez só.
+  const kickAlerts = kickMiners.flatMap((m) => m.alerts({ offline })).filter((a, i, all) => all.findIndex((b) => b.text === a.text) === i);
+  return [...list, ...miner.alerts({ offline }), ...opMiner.alerts({ offline }), ...kickAlerts];
 }
 
 async function readBody(req) {
@@ -361,8 +415,7 @@ async function handleApi(req, res, url) {
   const id = rawId && decodeURIComponent(rawId);
 
   if (req.method === 'GET' && resource === 'state') return send(res, 200, state());
-  if (resource === 'kick') return handleKick(req, res, url);
-  if (resource === 'lolkick') return handleKick(req, res, url, 'lolidle');
+  if (KICK_ROUTES[resource]) return handleKick(req, res, url, resource);
 
   if (req.method === 'POST' && resource === 'restart') {
     if (!CAN_RESTART) return send(res, 400, { error: 'Para reiniciar por aqui, abra o painel pelo iniciar.bat' });
@@ -396,25 +449,34 @@ async function handleApi(req, res, url) {
     return;
   }
 
-  // Loja de um canal da Twitch: recompensas (lidas sem login) e o saldo de cada conta nele.
+  // Loja de um canal da Twitch (Pokeidle ou One Piece): recompensas (lidas sem login) e o saldo de cada conta nele.
   if (req.method === 'GET' && resource === 'rewards' && id) {
     const channel = normalizeChannel(id);
-    if (!config.channels.includes(channel)) return send(res, 400, { error: 'Canal não está na lista' });
+    if (![...config.channels, ...config.onepieceChannels].includes(channel)) return send(res, 400, { error: 'Canal não está na lista' });
     return send(res, 200, { channel, ...(await fetchRewards(channel)) });
   }
 
-  // Ligar ou desligar um jogo: { game: 'pokeidle' | 'lolidle', enabled }.
+  // Ligar ou desligar um jogo: { game: 'pokeidle' | 'lolidle' | 'onepieceidle' | 'digiidle', enabled }.
   if (req.method === 'PUT' && resource === 'games') {
     const { game, enabled } = await readBody(req);
     if (!GAMES.includes(game)) return send(res, 400, { error: 'Jogo desconhecido' });
     setGameEnabled(game, enabled);
     applyGames();
-    log(`${game === 'pokeidle' ? 'Pokeidle' : 'LoLdle'} ${enabled ? 'ligado' : 'desligado'}`);
+    log(`${GAME_NAMES[game]} ${enabled ? 'ligado' : 'desligado'}`);
     // Vê quem está ao vivo de novo: ligou, as contas começam sem esperar o próximo minuto;
     // desligou, as lives daquele jogo saem do painel (com os dois desligados, a Kick nem é consultada).
     await safeUpdateLive();
     kickScanAt = 0;
     await updateKickLive();
+    return send(res, 200, state());
+  }
+
+  // Descanso das 5h às 8h (Brasília) das contas de pontos: { enabled }. As contas veem a mudança na próxima volta do farm.
+  if (req.method === 'PUT' && resource === 'rest') {
+    const { enabled } = await readBody(req);
+    setRestConfig(enabled);
+    setRestEnabled(enabled);
+    log(enabled ? 'Descanso das 5h às 8h ligado' : 'Descanso das 5h às 8h desligado: as contas farmam o dia todo');
     return send(res, 200, state());
   }
 
@@ -426,95 +488,74 @@ async function handleApi(req, res, url) {
     return send(res, 200, state());
   }
 
-  // Votos no idlehub: /api/votes (adicionar), /api/votes/<id> (remover), /api/votes/<id>/profile (perfil do navegador)
-  // e /api/votes/<id>/open (abrir a página de voto nesse perfil, com o nick preenchido).
-  if (resource === 'votes') {
+  // Contas de pontos do canal da Twitch: /api/points/… (Pokeidle) e /api/oppoints/… (One Piece).
+  // /link (vincular), /<login> (desvincular), /<login>/profile (perfil do navegador), /<login>/open (abrir uma live
+  // nesse perfil) e /<login>/redeem (resgatar uma recompensa da loja).
+  const pointsRoute = { points: [miner, 'channels'], oppoints: [opMiner, 'onepieceChannels'] }[resource];
+  if (pointsRoute) {
+    const [m, listKey] = pointsRoute;
     const sub = rawSub && decodeURIComponent(rawSub);
-    const knownProfile = (profile) => !profile || listProfiles(currentBrowser()).some((p) => p.dir === profile);
-    try {
-      if (req.method === 'POST' && !id) {
-        const { game, player, profile } = await readBody(req);
-        if (!knownProfile(profile)) return send(res, 400, { error: 'Perfil não encontrado' });
-        addVoter({ game, player, profile });
-      } else if (req.method === 'DELETE' && id && !sub) removeVoter(id);
-      else if (req.method === 'PUT' && sub === 'profile') {
-        const { profile } = await readBody(req);
-        if (!knownProfile(profile)) return send(res, 400, { error: 'Perfil não encontrado' });
-        setVoterProfile(id, profile);
-      } else if (req.method === 'POST' && sub === 'open') {
-        const voter = votesState().voters.find((v) => v.id === id);
-        if (!voter) return send(res, 400, { error: 'Voto não encontrado' });
-        openInProfile(currentBrowser(), voter.profile, openVote(id));
-        log(`Votos: abrindo a página de voto de ${voter.player}`);
-      } else return send(res, 404, { error: 'Rota não encontrada' });
-    } catch (err) {
-      return send(res, 400, { error: err.message });
-    }
-    return send(res, 200, state());
-  }
-
-  // Contas de pontos do canal: /api/points/link (vincular), /api/points/<login> (desvincular),
-  // /api/points/<login>/profile (perfil do navegador), /api/points/<login>/open (abrir uma live nesse perfil)
-  // e /api/points/<login>/redeem (resgatar uma recompensa da loja).
-  if (resource === 'points') {
-    const sub = rawSub && decodeURIComponent(rawSub);
-    if (req.method === 'POST' && id === 'link') await miner.startLink();
-    else if (req.method === 'DELETE' && id === 'link') miner.cancelLink();
+    if (req.method === 'POST' && id === 'link') await m.startLink();
+    else if (req.method === 'DELETE' && id === 'link') m.cancelLink();
     else if (req.method === 'PUT' && sub === 'profile') {
       const { profile } = await readBody(req);
       if (profile && !listProfiles(currentBrowser()).some((p) => p.dir === profile)) return send(res, 400, { error: 'Perfil não encontrado' });
-      miner.setProfile(id, profile);
+      m.setProfile(id, profile);
     } else if (req.method === 'POST' && sub === 'open') {
       const channel = normalizeChannel((await readBody(req)).channel ?? '');
-      if (!config.channels.includes(channel)) return send(res, 400, { error: 'Canal não está na lista' });
-      openInProfile(currentBrowser(), miner.profileOf(id), `https://www.twitch.tv/${channel}`);
-      log(`Pontos (${id}): abrindo #${channel} no navegador`);
+      if (!config[listKey].includes(channel)) return send(res, 400, { error: 'Canal não está na lista' });
+      openInProfile(currentBrowser(), m.profileOf(id), `https://www.twitch.tv/${channel}`);
+      log(`${m.text.log} (${id}): abrindo #${channel} no navegador`);
     } else if (req.method === 'POST' && sub === 'redeem') {
       const { channel: raw, rewardId, text } = await readBody(req);
       const channel = normalizeChannel(raw ?? '');
-      if (!config.channels.includes(channel)) return send(res, 400, { error: 'Canal não está na lista' });
+      if (!config[listKey].includes(channel)) return send(res, 400, { error: 'Canal não está na lista' });
       try {
-        const reward = await miner.find(id).redeem(channel, String(rewardId ?? ''), String(text ?? ''));
+        const reward = await m.find(id).redeem(channel, String(rewardId ?? ''), String(text ?? ''));
         return send(res, 200, { ...state(), redeemed: { title: reward.title, cost: reward.cost } });
       } catch (err) {
         return send(res, 400, { error: `Não deu para resgatar: ${err.message}` });
       }
-    } else if (req.method === 'DELETE' && id && !sub) miner.unlink(id);
+    } else if (req.method === 'DELETE' && id && !sub) m.unlink(id);
     else return send(res, 404, { error: 'Rota não encontrada' });
     return send(res, 200, state());
   }
 
-  // LoLdle: /api/lolidle/link (vincular), /api/lolidle/<login> (desvincular)
-  // e /api/lolidle/channels[/<canal>] (adicionar e remover canais).
-  if (resource === 'lolidle') {
+  // Contas no chat: /api/lolidle/… (LoLdle) e /api/digiidle/… (DigiIdle). /link (vincular), /<login> (desvincular)
+  // e /channels[/<canal>] (adicionar e remover canais).
+  const chatRoute = { lolidle: [lolMiner, 'lolidleChannels'], digiidle: [digiMiner, 'digiidleChannels'] }[resource];
+  if (chatRoute) {
+    const [m, listKey] = chatRoute;
     if (id === 'channels') {
       if (req.method === 'POST') {
         const name = normalizeChannel((await readBody(req)).name ?? '');
         if (!/^\w{3,25}$/.test(name)) return send(res, 400, { error: 'Nome de canal inválido' });
-        if (!config.lolidleChannels.includes(name)) {
-          config.lolidleChannels.push(name);
+        if (!config[listKey].includes(name)) {
+          config[listKey].push(name);
           saveConfig();
           await safeUpdateLive();
         }
       } else if (req.method === 'DELETE' && rawSub) {
         const name = decodeURIComponent(rawSub);
-        config.lolidleChannels = config.lolidleChannels.filter((c) => c !== name);
+        config[listKey] = config[listKey].filter((c) => c !== name);
         saveConfig();
         syncPoints();
       } else return send(res, 404, { error: 'Rota não encontrada' });
-    } else if (req.method === 'POST' && id === 'link') await lolMiner.startLink();
-    else if (req.method === 'DELETE' && id === 'link') lolMiner.cancelLink();
-    else if (req.method === 'DELETE' && id) lolMiner.unlink(id);
+    } else if (req.method === 'POST' && id === 'link') await m.startLink();
+    else if (req.method === 'DELETE' && id === 'link') m.cancelLink();
+    else if (req.method === 'DELETE' && id) m.unlink(id);
     else return send(res, 404, { error: 'Rota não encontrada' });
     return send(res, 200, state());
   }
 
-  if (resource === 'channels') {
+  // Canais da Twitch com pontos: /api/channels (Pokeidle) e /api/opchannels (One Piece).
+  const channelsKey = { channels: 'channels', opchannels: 'onepieceChannels' }[resource];
+  if (channelsKey) {
     if (req.method === 'POST') {
       const name = normalizeChannel((await readBody(req)).name ?? '');
       if (!/^\w{3,25}$/.test(name)) return send(res, 400, { error: 'Nome de canal inválido' });
-      if (!config.channels.includes(name)) {
-        config.channels.push(name);
+      if (!config[channelsKey].includes(name)) {
+        config[channelsKey].push(name);
         saveConfig();
         await safeUpdateLive();
       }
@@ -522,8 +563,8 @@ async function handleApi(req, res, url) {
     }
 
     if (req.method === 'DELETE' && id) {
-      // Não tira o canal de `live`: ele pode estar também na lista do LoLdle, e as contas sairiam do chat à toa.
-      config.channels = config.channels.filter((c) => c !== id);
+      // Não tira o canal de `live`: ele pode estar também na lista de outro jogo, e as contas sairiam do chat à toa.
+      config[channelsKey] = config[channelsKey].filter((c) => c !== id);
       saveConfig();
       syncPoints();
       return send(res, 200, state());
@@ -585,19 +626,20 @@ server.on('error', (err) => {
 await new Promise((resolve) => server.listen(PORT, '127.0.0.1', resolve));
 log(`Painel em http://localhost:${PORT}`);
 
-await miner.ensureFresh().catch((err) => log(`Pontos: erro ao checar token (${err.message})`));
-await lolMiner.ensureFresh();
+// Renova os logins da Twitch de todos os jogos (cada conta tem o próprio refresh token).
+const freshTwitch = () => Promise.all([
+  ...[miner, opMiner].map((m) => m.ensureFresh().catch((err) => log(`${m.text.log}: erro ao checar token (${err.message})`))),
+  lolMiner.ensureFresh(),
+  digiMiner.ensureFresh(),
+]);
+await freshTwitch();
 await safeUpdateLive();
 await updateKickLive();
-miner.start();
-kickMiner.start();
-lolKickMiner.start();
-lolMiner.start();
+for (const m of [miner, opMiner, ...kickMiners, lolMiner, digiMiner]) m.start();
 if (!EMBEDDED) updater.start();
 setInterval(safeUpdateLive, LIVE_INTERVAL);
 setInterval(updateKickLive, LIVE_INTERVAL);
-setInterval(() => miner.ensureFresh().catch((err) => log(`Pontos: erro ao checar token (${err.message})`)), TOKEN_INTERVAL);
-setInterval(() => lolMiner.ensureFresh(), TOKEN_INTERVAL);
+setInterval(freshTwitch, TOKEN_INTERVAL);
 // A cada minuto: grava no stats.json os pontos anotados desde a última vez.
 setInterval(() => {
   try {

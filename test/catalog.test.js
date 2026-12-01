@@ -98,7 +98,7 @@ test('catálogo com formato geral errado vira null', () => {
 });
 
 test('o catálogo que vem no app é válido e mantém os jogos de sempre', () => {
-  assert.deepEqual(BUNDLED.games.map((g) => g.id), ['pokeidle', 'lolidle', 'onepieceidle']);
+  assert.deepEqual(BUNDLED.games.map((g) => g.id), ['pokeidle', 'lolidle', 'onepieceidle', 'digiidle']);
   for (const g of BUNDLED.games) assert.match(g.url, /^https:\/\//);
   // Nenhum jogo do arquivo foi descartado pela validação.
   const raw = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'catalog', 'games.json'), 'utf8'));

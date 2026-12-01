@@ -1,5 +1,6 @@
-// LoLdle: até 5 contas da Twitch ficam no chat dos canais parceiros do LoLdle enquanto eles estão ao vivo.
-// Só presença no chat (IRC), sem mandar mensagem e sem assistir a live. Contas e tokens ficam em lolidle.json.
+// LoLdle e DigiIdle: até 5 contas da Twitch ficam no chat dos canais parceiros do jogo enquanto eles estão ao vivo.
+// Só presença no chat (IRC), sem mandar mensagem e sem assistir a live. Contas e tokens ficam em lolidle.json
+// (LoLdle) e digiidle.json (DigiIdle).
 import crypto from 'node:crypto';
 import { startDeviceFlow, waitDeviceToken, refreshToken, validate, revoke, TV_CLIENT_ID as CLIENT_ID } from './twitch.js';
 import { lolidle, saveLolidle, MAX_LOL_ACCOUNTS } from './store.js';
@@ -8,13 +9,21 @@ import { addEvent } from './events.js';
 
 const SCOPES = 'chat:read';
 
+// Textos de cada jogo: o painel separa os acontecimentos pelo começo do texto ("LoLdle:", "DigiIdle:").
+export const CHAT_GAMES = {
+  lolidle: { name: 'LoLdle' },
+  digiidle: { name: 'DigiIdle' },
+};
+
 // Canais em que a conta deve estar: os da lista que estão ao vivo.
 export const wantedChannels = (channels, live) => new Set(channels.filter((c) => live.has(c)));
 
 export class LolIdleAccount {
-  constructor(account, { log, makeConnection = (login, options) => new ChatConnection(login, options) }) {
+  constructor(account, { log, makeConnection = (login, options) => new ChatConnection(login, options), game = 'lolidle', save = saveLolidle }) {
     this.account = account;
     this.baseLog = log;
+    this.name = CHAT_GAMES[game].name;
+    this.save = save;
     this.makeConnection = makeConnection;
     this.wanted = new Set();
     this.conn = null;
@@ -22,12 +31,12 @@ export class LolIdleAccount {
   }
 
   log(msg) {
-    this.baseLog(`LoLdle (${this.account.login}): ${msg}`);
+    this.baseLog(`${this.name} (${this.account.login}): ${msg}`);
   }
 
   report(kind, text) {
     this.log(text);
-    addEvent({ kind, platform: 'twitch', account: this.account.login, text: `LoLdle: ${text}` });
+    addEvent({ kind, platform: 'twitch', account: this.account.login, text: `${this.name}: ${text}` });
   }
 
   get active() {
@@ -40,7 +49,7 @@ export class LolIdleAccount {
       getToken: () => this.account.accessToken,
       // Chat recusou o token: renova; se não der, a conta precisa ser vinculada de novo e sai do chat.
       onAuthFailed: () => this.ensureFresh(true).then((ok) => ok || this.stop()).catch((err) => this.log(`erro ao renovar o token (${err.message})`)),
-      log: (msg) => this.baseLog(`LoLdle ${msg}`),
+      log: (msg) => this.baseLog(`${this.name} ${msg}`),
     });
     this.conn.setChannels(this.wanted);
   }
@@ -71,7 +80,7 @@ export class LolIdleAccount {
     if (!tokens) return this.markRelink();
     this.account.accessToken = tokens.access_token;
     this.account.refreshToken = tokens.refresh_token ?? this.account.refreshToken;
-    saveLolidle();
+    this.save();
     this.log('token renovado');
     return true;
   }
@@ -79,13 +88,13 @@ export class LolIdleAccount {
   markRelink() {
     this.report('bad', 'não deu para renovar o login; vincule a conta de novo no painel');
     this.account.needsRelink = true;
-    saveLolidle();
+    this.save();
     return false;
   }
 
   updateTokens(tokens, login) {
     Object.assign(this.account, { login, accessToken: tokens.access_token, refreshToken: tokens.refresh_token, needsRelink: false });
-    saveLolidle();
+    this.save();
     this.stop();
   }
 
@@ -101,18 +110,23 @@ export class LolIdleAccount {
 }
 
 export class LolIdleMiner {
-  constructor({ log, makeConnection }) {
+  constructor({ log, makeConnection, game = 'lolidle', saved = lolidle, save = saveLolidle, max = MAX_LOL_ACCOUNTS }) {
     this.log = log;
+    this.game = game;
+    this.name = CHAT_GAMES[game].name;
+    this.saved = saved;
+    this.save = save;
+    this.max = max;
     this.makeConnection = makeConnection; // só os testes trocam (conexão falsa, sem socket)
     this.pendingLink = null; // { userCode, uri, error, cancelled }
     this.wanted = new Set();
     this.started = false;
-    this.enabled = true; // LoLdle ligado em Configurações → Jogos
-    this.accounts = lolidle.accounts.map((a) => this.makeAccount(a));
+    this.enabled = true; // jogo ligado em Configurações → Jogos
+    this.accounts = saved.accounts.map((a) => this.makeAccount(a));
   }
 
   makeAccount(account) {
-    return new LolIdleAccount(account, { log: this.log, ...(this.makeConnection && { makeConnection: this.makeConnection }) });
+    return new LolIdleAccount(account, { log: this.log, game: this.game, save: this.save, ...(this.makeConnection && { makeConnection: this.makeConnection }) });
   }
 
   start() {
@@ -129,7 +143,7 @@ export class LolIdleMiner {
       if (!enabled) a.stop();
       else if (this.started) a.start();
     }
-    if (!enabled) this.log('LoLdle desligado, contas fora dos chats');
+    if (!enabled) this.log(`${this.name} desligado, contas fora dos chats`);
   }
 
   setLive(channels, live) {
@@ -161,7 +175,7 @@ export class LolIdleMiner {
           account.updateTokens(tokens, info.login);
           account.log('vinculada de novo');
         } else {
-          if (this.accounts.length >= MAX_LOL_ACCOUNTS) throw new Error(`Limite de ${MAX_LOL_ACCOUNTS} contas atingido`);
+          if (this.accounts.length >= this.max) throw new Error(`Limite de ${this.max} contas atingido`);
           const saved = {
             login: info.login,
             userId: info.user_id,
@@ -169,8 +183,8 @@ export class LolIdleMiner {
             refreshToken: tokens.refresh_token,
             id: crypto.randomBytes(8).toString('hex'),
           };
-          lolidle.accounts.push(saved);
-          saveLolidle();
+          this.saved.accounts.push(saved);
+          this.save();
           account = this.makeAccount(saved);
           this.accounts.push(account);
           account.log('vinculada');
@@ -195,13 +209,13 @@ export class LolIdleMiner {
     if (account.account.accessToken) revoke(CLIENT_ID, account.account.accessToken);
     account.log('desvinculada');
     this.accounts.splice(this.accounts.indexOf(account), 1);
-    lolidle.accounts.splice(lolidle.accounts.indexOf(account.account), 1);
-    saveLolidle();
+    this.saved.accounts.splice(this.saved.accounts.indexOf(account.account), 1);
+    this.save();
   }
 
   state() {
     return {
-      max: MAX_LOL_ACCOUNTS,
+      max: this.max,
       pendingLink: this.pendingLink && { userCode: this.pendingLink.userCode, uri: this.pendingLink.uri, error: this.pendingLink.error },
       accounts: this.accounts.map((a) => a.state()),
     };

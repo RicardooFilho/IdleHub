@@ -12,7 +12,7 @@ const LAUNCHER = 'iniciar.bat';
 
 // Arquivos do jogador: nunca são trocados, mesmo se um dia vierem na release. O config.json é criado pelo painel
 // a partir do parceiros.json (que vem em cada versão), e as listas novas entram nele ao abrir (src/store.js).
-const PROTECTED = new Set(['accounts.json', 'config.json', 'kick.json', 'points.json', 'lolidle.json', 'stats.json', '.token.json', 'eventos.jsonl', 'votes.json']);
+const PROTECTED = new Set(['accounts.json', 'config.json', 'kick.json', 'points.json', 'lolidle.json', 'stats.json', '.token.json', 'eventos.jsonl', 'votes.json', 'onepiece.json', 'digiidle.json']);
 
 // "1.10.0" > "1.9.2". Aceita "v" na frente; partes que faltam contam como 0.
 export function compareVersions(a, b) {

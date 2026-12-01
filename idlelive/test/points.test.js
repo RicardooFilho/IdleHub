@@ -416,3 +416,18 @@ test('setEnabled: desligar para as contas e deixa novas esperando; ligar começa
   assert.equal(starts, 1);
   pointsAccounts.length = 0;
 });
+
+test('One Piece: textos, histórico e arquivo próprios; a mesma conta não entra nos dois jogos', async () => {
+  const { PointsMiner } = await import('../src/points.js');
+  const { onepiece, saveOnepiece } = await import('../src/store.js');
+  const op = new PointsMiner({ log: () => {}, game: 'onepieceidle', saved: onepiece.accounts, save: saveOnepiece, max: 2, isTaken: (id) => id === 'poke' && 'Pokeidle → Twitch' });
+  assert.equal(op.state().max, 2);
+  onepiece.accounts.push({ login: 'opconta', userId: 'op1', accessToken: 'tok', refreshToken: 'ref' });
+  const acc = op.makeAccount(onepiece.accounts[0]);
+  assert.equal(acc.historyName, 'opconta (One Piece)');
+  acc.markRelink();
+  assert.ok(recentEvents().bad.some((e) => e.text === 'One Piece: não deu para renovar o login; vincule a conta de novo no painel'));
+  assert.match(acc.alerts()[0].text, /One Piece → Twitch/);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dataDir, 'onepiece.json'), 'utf8')).accounts[0].needsRelink, true);
+  assert.equal(op.isTaken('poke'), 'Pokeidle → Twitch');
+});

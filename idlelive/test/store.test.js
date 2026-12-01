@@ -29,8 +29,10 @@ test('sem config.json, começa com as listas do parceiros.json e grava', () => {
   }
   assert.deepEqual(store.partnerChanges, {});
   assert.deepEqual(JSON.parse(fs.readFileSync(file('config.json'), 'utf8')).channels, partners.channels);
-  assert.deepEqual(store.kick, { accounts: [], lolidleAccounts: [] });
+  assert.deepEqual(store.kick, { accounts: [], lolidleAccounts: [], onepieceAccounts: [] });
   assert.deepEqual(store.lolidle, { accounts: [] });
+  assert.deepEqual(store.onepiece, { accounts: [] });
+  assert.deepEqual(store.digiidle, { accounts: [] });
 });
 
 test('points.json antigo (objeto) vira lista', () => {
@@ -73,6 +75,15 @@ test('applyPartners: config.json da versão 1.5.0 (sem partners) recebe as mudan
   assert.deepEqual(cfg.channels, ['rodil', 'meu', 'fnblol9', 'brtt']);
   assert.deepEqual(cfg.kickChannels, ['rodil', 'brtt']);
   assert.deepEqual(changes.kickChannels, { added: ['brtt'], removed: ['yulla'] });
+});
+
+test('applyPartners: lista de um jogo novo num config antigo começa com todos os parceiros dela', () => {
+  const cfg = { channels: ['a'], digiidleChannels: [], partners: { channels: ['a'] } };
+  const changes = store.applyPartners(cfg, { channels: ['a'], digiidleChannels: ['d1', 'd2'] }, ['digiidleChannels']);
+  assert.deepEqual(cfg.digiidleChannels, ['d1', 'd2']);
+  assert.deepEqual(cfg.channels, ['a']);
+  assert.deepEqual(changes, {});
+  assert.deepEqual(cfg.partners.digiidleChannels, ['d1', 'd2']);
 });
 
 test('readJson devolve o padrão quando o arquivo não existe', () => {
@@ -123,4 +134,13 @@ test('jogos: ligados por padrão; desligar grava no config.json', () => {
   store.setGameEnabled('lolidle', true);
   assert.equal(store.gameEnabled('lolidle'), true);
   assert.throws(() => store.setGameEnabled('outro', false), /Jogo desconhecido/);
+});
+
+test('descanso das contas: ligado sem a chave; desligar grava no config.json', () => {
+  delete store.config.rest;
+  assert.equal(store.restEnabled(), true);
+  store.setRestConfig(false);
+  assert.equal(store.restEnabled(), false);
+  assert.equal(JSON.parse(fs.readFileSync(file('config.json'), 'utf8')).rest, false);
+  store.setRestConfig(true);
 });

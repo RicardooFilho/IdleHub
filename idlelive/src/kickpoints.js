@@ -2,7 +2,7 @@
 // Baseado no Kick Channel Points Miner (github.com/Baillora/Kick_Channel_Points_Miner): abre a mesma conexão de
 // espectador que o player do site abre e manda o aviso de "assistindo" de tempos em tempos.
 // Mesmas travas da Twitch (human.js): descanso diário, tempos aleatórios e poucas leituras de saldo.
-import { kick, saveKick, MAX_ACCOUNTS, MAX_LOL_ACCOUNTS } from './store.js';
+import { kick, saveKick, MAX_ACCOUNTS, MAX_LOL_ACCOUNTS, MAX_OP_ACCOUNTS } from './store.js';
 import { fetchKickUser, fetchKickPoints, fetchKickRewards, redeemKickReward, fetchViewerToken, followKickChannel, cleanKickToken } from './kick.js';
 import { isNetworkError } from './twitch.js';
 import { redeemProblem, setBalance } from './points.js';
@@ -19,14 +19,48 @@ const FAILS_ALERT = 3;
 const FOLLOW_CHECKS = 3; // leituras logo depois do follow em que a diferença de saldo conta como bônus de follow
 const SILENCE_LIMIT = 90 * 1000; // sem nada da Kick nesse tempo, a conexão está "morta" (PC hibernou, roteador caiu)
 const STABLE_AFTER = 60 * 1000; // a espera entre reconexões só volta ao mínimo depois de a conexão ficar de pé esse tempo
+// Resgate automático (só LoLdle, desligado por padrão): espera de "pessoa" antes de resgatar e intervalo entre resgates.
+const AUTO_DELAY = [15 * 1000, 60 * 1000];
+const AUTO_GAP = [3 * 60 * 1000, 6 * 60 * 1000];
+const AUTO_RETRY = [10 * 60 * 1000, 15 * 60 * 1000]; // depois de uma recusa, espera mais antes de tentar de novo
+const REWARDS_TTL = 10 * 60 * 1000; // a loja de cada canal é lida no máximo a cada 10 min pelo resgate automático
 
-// O farm da Kick serve aos dois jogos, cada um com as suas contas e canais. Muda só o texto:
-// os acontecimentos do LoLdle começam com "LoLdle:" (é assim que o painel separa os jogos) e,
-// no histórico, as contas do LoLdle não se misturam com as do Pokeidle (a mesma conta pode estar nos dois).
+// O farm da Kick serve aos três jogos, cada um com as suas contas e canais. Muda só o texto:
+// os acontecimentos do LoLdle começam com "LoLdle:" e os do One Piece com "One Piece:" (é assim que o painel
+// separa os jogos) e, no histórico, as contas de cada jogo não se misturam (a mesma conta pode estar em dois).
 export const KICK_GAMES = {
-  pokeidle: { log: 'Kick', event: '', where: 'Pokeidle → Kick', name: 'Pokeidle', history: 'Kick' },
-  lolidle: { log: 'LoLdle Kick', event: 'LoLdle: ', where: 'LoLdle → Kick', name: 'LoLdle', history: 'LoLdle Kick' },
+  pokeidle: { log: 'Kick', event: '', where: 'Pokeidle → Kick', name: 'Pokeidle', history: 'Kick', max: MAX_ACCOUNTS },
+  lolidle: { log: 'LoLdle Kick', event: 'LoLdle: ', where: 'LoLdle → Kick', name: 'LoLdle', history: 'LoLdle Kick', max: MAX_LOL_ACCOUNTS },
+  onepieceidle: { log: 'One Piece Kick', event: 'One Piece: ', where: 'One Piece → Kick', name: 'One Piece', history: 'One Piece Kick', max: MAX_OP_ACCOUNTS },
 };
+
+// Recompensas do LoLdle: as que citam o LoLdle (ou o LoL Idle) no título ou na descrição. O mesmo filtro da loja do painel.
+export const isLolIdleReward = (r) => /lol\s*idle|loldle/i.test(`${r.title} ${r.prompt}`);
+
+// Qual recompensa o resgate automático pega agora (null = nenhuma). auto = { reward: título escolhido pelo jogador, text }.
+// Só a recompensa do LoLdle com esse título, ativa e que o saldo paga; se pede texto, só com o texto preenchido.
+// Sem título escolhido, nenhuma: cada canal tem outras do LoLdle (moldura, por exemplo) que não devem sair sozinhas.
+export function pickAutoReward(rewards, auto, balance) {
+  const wanted = String(auto?.reward ?? '').trim().toLowerCase();
+  if (typeof balance !== 'number' || !wanted) return null;
+  const text = String(auto?.text ?? '').trim();
+  const ok = rewards.filter((r) => isLolIdleReward(r) && !r.paused && r.inStock !== false && r.cost <= balance
+    && (!r.inputRequired || text) && r.title.trim().toLowerCase() === wanted);
+  return ok.sort((a, b) => a.cost - b.cost)[0] ?? null;
+}
+
+// Intervalo do resgate automático, em minutos: de 5 min a 24 h (padrão 1 h).
+export const autoEvery = (auto) => Math.min(24 * 60, Math.max(5, Math.round(Number(auto?.every) || 60)));
+
+// Loja de cada canal, guardada por um tempo para o resgate automático das várias contas não pedir a mesma coisa toda hora.
+const rewardsCache = new Map(); // canal -> { at, rewards }
+export async function cachedKickRewards(slug, now = Date.now()) {
+  const hit = rewardsCache.get(slug);
+  if (hit && now - hit.at < REWARDS_TTL) return hit.rewards;
+  const { rewards } = await fetchKickRewards(slug);
+  rewardsCache.set(slug, { at: now, rewards });
+  return rewards;
+}
 
 // Uma conexão de espectador numa live (wss://websockets.kick.com/viewer/v1/connect).
 export class KickWatch {
@@ -161,8 +195,8 @@ export class KickWatch {
 
 // Uma conta da Kick: escolhe as próprias lives pelos próprios saldos.
 export class KickAccount {
-  constructor(account, { log, game = 'pokeidle' }) {
-    this.account = account; // objeto salvo em kick.json: { id, username, token, profile, needsRelink }
+  constructor(account, { log, game = 'pokeidle', autoRedeem = false }) {
+    this.account = account; // objeto salvo em kick.json: { id, username, token, profile, needsRelink, auto, autoLast, autoDone }
     this.baseLog = log;
     this.game = game;
     this.text = KICK_GAMES[game];
@@ -180,6 +214,11 @@ export class KickAccount {
     this.siteFails = 0;
     this.siteError = null;
     this.redeeming = false; // um resgate por vez, para dois cliques não gastarem duas vezes
+    this.autoRedeem = autoRedeem; // este jogo tem resgate automático (só o LoLdle)
+    this.autoBusy = false;
+    this.nextAuto = 0;
+    this.autoError = null;
+    this.autoDelay = AUTO_DELAY; // os testes trocam por [0, 0]
   }
 
   log(msg) {
@@ -224,6 +263,7 @@ export class KickAccount {
     const check = () => {
       this.checkBalances().catch((err) => this.report('bad', `erro ao ler saldos (${err.message})`));
       this.followNext();
+      this.autoRedeemNext().catch((err) => this.log(`erro no resgate automático (${err.message})`));
     };
     check();
     this.timer = setInterval(check, CHECK_TICK);
@@ -409,9 +449,80 @@ export class KickAccount {
     setBalance(ch, balance);
   }
 
-  // Resgate pedido pelo jogador na loja do painel (nunca sozinho). Lê saldo e recompensa de novo antes,
-  // porque o preço e a situação podem ter mudado desde que a loja abriu. Mesmas checagens da Twitch.
-  async redeem(slug, rewardId, text = '') {
+  // Resgate automático (LoLdle): ligado pelo jogador em cada conta, desligado por padrão. Uma recompensa por vez, com
+  // espera de "pessoa" antes e uns minutos entre uma tentativa e outra. Onde: o canal escolhido (quando está ao vivo)
+  // ou, sem canal escolhido, as lives que a conta está assistindo. Quando: 'once' = uma vez em cada live;
+  // 'interval' = de novo só depois de `every` minutos desde o último resgate que deu certo.
+  async autoRedeemNext() {
+    const auto = this.account.auto;
+    if (!this.autoRedeem || !auto?.enabled || !this.farming || this.autoBusy || this.redeeming || Date.now() < this.nextAuto) return;
+    const interval = auto.mode === 'interval';
+    const last = this.account.autoLast;
+    if (interval && last && Date.now() - last.at < autoEvery(auto) * 60 * 1000) return;
+    this.autoBusy = true;
+    let gap = AUTO_GAP;
+    try {
+      for (const slug of auto.channel ? [auto.channel] : this.watching) {
+        const live = this.live.find((l) => l.slug === slug);
+        const balance = this.channel(slug).balance;
+        if (!live || balance === null) continue;
+        const mark = `${live.livestreamId}:${slug}`;
+        if (!interval && (this.account.autoDone ?? []).includes(mark)) continue;
+        let rewards;
+        try {
+          rewards = await cachedKickRewards(slug);
+        } catch (err) {
+          if (!isNetworkError(err)) this.log(`resgate automático: não deu para ler a loja de #${slug} (${err.message})`);
+          continue;
+        }
+        const reward = pickAutoReward(rewards, auto, balance);
+        if (!reward) continue;
+        await sleep(random(this.autoDelay));
+        if (!this.farming || !this.account.auto?.enabled) return;
+        try {
+          await this.redeem(slug, reward.id, reward.inputRequired ? String(auto.text ?? '') : '', { auto: true });
+          this.autoError = null;
+          this.account.autoLast = { title: reward.title, channel: slug, cost: reward.cost, at: Date.now() };
+        } catch (err) {
+          this.autoError = err.message;
+          gap = AUTO_RETRY;
+          // Só uma recusa da própria Kick (limite por live, por exemplo) encerra esta live no modo "uma vez por live".
+          // Sem internet, token recusado ou saldo que mudou: tenta de novo mais tarde.
+          if (interval || !err.status || err.status === 401) return;
+        }
+        if (!interval) this.account.autoDone = [...(this.account.autoDone ?? []), mark].slice(-100);
+        saveKick();
+        return; // um resgate por vez
+      }
+    } finally {
+      this.autoBusy = false;
+      this.nextAuto = Date.now() + random(gap);
+    }
+  }
+
+  // Liga, desliga ou muda o resgate automático desta conta. channel '' = qualquer live que a conta assiste.
+  setAuto({ enabled, reward = '', text = '', mode = 'once', every = 60, channel = '' }) {
+    if (!this.autoRedeem) throw new Error('Este jogo não tem resgate automático');
+    if (enabled && !String(reward ?? '').trim()) throw new Error('Escolha a recompensa que a conta vai resgatar');
+    this.account.auto = {
+      enabled: !!enabled,
+      reward: String(reward ?? '').trim().slice(0, 100),
+      text: String(text ?? '').trim().slice(0, 200),
+      // 'always' era o nome antigo de "sempre que o saldo pagar": vira o intervalo.
+      mode: mode === 'interval' || mode === 'always' ? 'interval' : 'once',
+      every: autoEvery({ every }),
+      channel: String(channel ?? '').trim().toLowerCase().slice(0, 25),
+    };
+    this.autoError = null;
+    this.nextAuto = 0;
+    saveKick();
+    this.log(`resgate automático ${enabled ? 'ligado' : 'desligado'}`);
+  }
+
+  // Resgate pedido pelo jogador na loja do painel, ou pelo resgate automático que ele ligou na conta (auto).
+  // Lê saldo e recompensa de novo antes, porque o preço e a situação podem ter mudado desde que a loja abriu.
+  // Mesmas checagens da Twitch.
+  async redeem(slug, rewardId, text = '', { auto = false } = {}) {
     if (!this.active) throw new Error('cole um token novo para esta conta antes de resgatar');
     if (this.redeeming) throw new Error('já tem um resgate em andamento nesta conta');
     this.redeeming = true;
@@ -438,7 +549,7 @@ export class KickAccount {
         throw err;
       }
       setBalance(ch, balance - reward.cost);
-      this.report('good', `resgatou "${reward.title}" em #${slug} por ${reward.cost.toLocaleString('pt-BR')} pontos`, slug);
+      this.report('good', `resgatou${auto ? ' sozinho' : ''} "${reward.title}" em #${slug} por ${reward.cost.toLocaleString('pt-BR')} pontos`, slug);
       return reward;
     } finally {
       this.redeeming = false;
@@ -463,6 +574,19 @@ export class KickAccount {
       restUntil: clock(restWindow(`kick:${this.account.id}`).end),
       profile: this.account.profile ?? null,
       watching: this.watching,
+      // Resgate automático, só nos jogos que têm (LoLdle). last = o último que saiu; error = a última recusa.
+      ...(this.autoRedeem && {
+        auto: {
+          enabled: !!this.account.auto?.enabled,
+          reward: this.account.auto?.reward ?? '',
+          text: this.account.auto?.text ?? '',
+          mode: this.account.auto?.mode === 'always' ? 'interval' : this.account.auto?.mode ?? 'once',
+          every: autoEvery(this.account.auto ?? {}),
+          channel: this.account.auto?.channel ?? '',
+          last: this.account.autoLast ?? null,
+          error: this.autoError,
+        },
+      }),
       channels: this.all.map((slug) => {
         const c = this.channel(slug);
         return {
@@ -480,11 +604,13 @@ export class KickAccount {
 }
 
 // Todas as contas da Kick de um jogo. O login é o token da conta, colado no painel (a Kick não tem login por código).
-// Pokeidle: contas em kick.accounts; LoLdle: em kick.lolidleAccounts. isTaken diz se a conta já está no outro jogo.
+// Pokeidle: contas em kick.accounts; LoLdle: em kick.lolidleAccounts; One Piece: em kick.onepieceAccounts.
+// isTaken diz se a conta já está em outro jogo. autoRedeem: o jogo tem resgate automático (LoLdle).
 export class KickMiner {
-  constructor({ log, game = 'pokeidle', saved = kick.accounts, isTaken = () => false }) {
+  constructor({ log, game = 'pokeidle', saved = kick.accounts, isTaken = () => false, autoRedeem = false }) {
     this.log = log;
-    this.max = game === 'lolidle' ? MAX_LOL_ACCOUNTS : MAX_ACCOUNTS; // Pokeidle 4, LoLdle 5
+    this.max = KICK_GAMES[game].max; // Pokeidle 4, LoLdle 5, One Piece 2
+    this.autoRedeem = autoRedeem;
     this.game = game;
     this.text = KICK_GAMES[game];
     this.saved = saved;
@@ -497,7 +623,7 @@ export class KickMiner {
   }
 
   makeAccount(account) {
-    return new KickAccount(account, { log: this.log, game: this.game });
+    return new KickAccount(account, { log: this.log, game: this.game, autoRedeem: this.autoRedeem });
   }
 
   has(id) {
@@ -581,6 +707,30 @@ export class KickMiner {
   setProfile(id, profile) {
     this.find(id).account.profile = profile || null;
     saveKick();
+  }
+
+  setAuto(id, options) {
+    this.find(id).setAuto(options);
+  }
+
+  // Recompensas do LoLdle nos canais da lista, para escolher no resgate automático: [{ title, min, max, inputRequired }].
+  async autoRewards() {
+    const found = new Map();
+    for (const slug of this.all) {
+      let rewards;
+      try {
+        rewards = await cachedKickRewards(slug);
+      } catch {
+        continue; // canal que não respondeu fica de fora da lista desta vez
+      }
+      for (const r of rewards.filter(isLolIdleReward)) {
+        const key = r.title.trim().toLowerCase();
+        const e = found.get(key) ?? { title: r.title.trim(), min: r.cost, max: r.cost, inputRequired: false };
+        Object.assign(e, { min: Math.min(e.min, r.cost), max: Math.max(e.max, r.cost), inputRequired: e.inputRequired || r.inputRequired });
+        found.set(key, e);
+      }
+    }
+    return [...found.values()].sort((a, b) => a.min - b.min);
   }
 
   profileOf(id) {

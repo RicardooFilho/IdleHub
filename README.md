@@ -5,7 +5,7 @@ watchdog que recarrega conta travada, contas "dormindo" para liberar memória e
 alertas lendo valores da página. Tudo roda no PC de cada pessoa; não há servidor.
 
 Inclui o **Painel** (o [IdleLive](idlelive/README.md)): contas da Twitch e da Kick
-juntando pontos do canal nas lives dos parceiros, votos e histórico. As contas dos
+juntando pontos do canal nas lives dos parceiros (Pokeidle, LoLdle, One Piece e DigiIdle) e histórico. As contas dos
 jogos continuam rodando enquanto você usa o Painel.
 
 ## Rodar no seu PC (desenvolvimento)

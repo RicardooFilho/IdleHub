@@ -131,3 +131,20 @@ test('setEnabled: desligado antes de começar, start não conecta', async () => 
   assert.equal(made.length, 0);
   lolidle.accounts.length = 0;
 });
+
+test('DigiIdle: contas e textos próprios, gravadas no digiidle.json', async () => {
+  const { LolIdleMiner } = await import('../src/lolidle.js');
+  const { digiidle, saveDigiidle, lolidle } = await import('../src/store.js');
+  const { recentEvents } = await import('../src/events.js');
+  digiidle.accounts.push({ id: 'd1', login: 'digiconta', userId: '9', accessToken: 'tok', refreshToken: 'ref' });
+  const lines = [];
+  const digi = new LolIdleMiner({ log: (m) => lines.push(m), makeConnection: fakeConnection().make, game: 'digiidle', saved: digiidle, save: saveDigiidle, max: 4 });
+  assert.equal(digi.state().accounts[0].login, 'digiconta');
+  assert.equal(digi.state().max, 4);
+  digi.accounts[0].markRelink();
+  assert.ok(recentEvents().bad.some((e) => e.text === 'DigiIdle: não deu para renovar o login; vincule a conta de novo no painel'));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dataDir, 'digiidle.json'), 'utf8')).accounts[0].needsRelink, true);
+  assert.equal(lolidle.accounts.length, 0);
+  digi.setEnabled(false);
+  assert.ok(lines.includes('DigiIdle desligado, contas fora dos chats'));
+});

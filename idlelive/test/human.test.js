@@ -1,6 +1,6 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { restWindow, isResting, clock, random } from '../src/human.js';
+import { restWindow, isResting, clock, random, setRestEnabled } from '../src/human.js';
 
 const RealDate = Date;
 
@@ -92,4 +92,16 @@ test('random fica dentro do intervalo', (t) => {
   assert.equal(random([10, 20]), 10);
   Math.random.mock.mockImplementation(() => 0.5);
   assert.equal(random([10, 20]), 15);
+});
+
+test('isResting: com o descanso desligado, nenhuma conta descansa', () => {
+  fixDate(brasilia('2026-03-10', 6 * 60 + 30));
+  assert.equal(isResting('conta-x'), true);
+  setRestEnabled(false);
+  try {
+    assert.equal(isResting('conta-x'), false);
+  } finally {
+    setRestEnabled(true);
+  }
+  assert.equal(isResting('conta-x'), true);
 });

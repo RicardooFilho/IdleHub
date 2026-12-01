@@ -231,8 +231,8 @@ function renderRail() {
 
 // ---------------------------------------------------------------- barra aberta, com as contas
 // O botão do fim da barra (ou um clique num espaço vazio) abre e fecha a barra, com os nomes, como a
-// sidebar do Painel, e empurra o mosaico (não fica por cima das contas). Clique num jogo: abre a barra,
-// se precisar, e a árvore das contas dele (várias podem ficar abertas; clicar de novo fecha). Clique numa
+// sidebar do Painel, e empurra o mosaico (não fica por cima das contas). Clique num jogo com a barra aberta:
+// abre a árvore das contas dele (várias podem ficar abertas; clicar de novo fecha). Clique numa
 // conta: foca só nela. O app sempre abre com a barra fechada.
 const railX = { expanded: false, open: new Set() };
 
@@ -257,12 +257,10 @@ function railSetExpanded(on) {
   scheduleLayout(); // o mosaico muda de largura (o ResizeObserver de #content refaz as contas)
 }
 
-// Clique no jogo: abre a barra (se estava fechada) e as contas dele; clicar no jogo aberto fecha só a árvore dele.
+// Clique no jogo com a barra aberta: abre ou fecha a lista das contas dele. Com a barra fechada, o clique só
+// mostra o mosaico do jogo: a barra não abre sozinha.
 function railToggleGame(id) {
-  if (!railX.expanded) {
-    railX.open.add(id);
-    return railSetExpanded(true);
-  }
+  if (!railX.expanded) return;
   const on = !railX.open.has(id);
   if (on) railX.open.add(id);
   else railX.open.delete(id);
@@ -287,16 +285,19 @@ const railCtx = { open: false, leaveT: 0 };
 const ctxItem = (action, name, text, attrs = '') =>
   `<button class="rail-ctx-item" data-action="${action}" ${attrs}>${icon(name)}<span>${text}</span></button>`;
 
-// Mostra o menu ao lado de `anchor` (o botão do jogo ou a linha da conta).
-function railCtxShow(anchor, html) {
+// Mostra o menu ao lado de `anchor` (o botão do jogo ou a linha da conta) ou, com below, embaixo dele (as abas das
+// contas no topo da tela).
+function railCtxShow(anchor, html, below = false) {
   if (S.modal || S.asking || S.picking) return;
   const menu = $('#rail-ctx');
   menu.innerHTML = html;
   railCtx.open = true;
   menu.classList.add('open');
   const b = anchor.getBoundingClientRect();
-  menu.style.left = `${b.right + 12}px`;
-  menu.style.top = `${Math.max(8, Math.min(b.top - 4, innerHeight - menu.offsetHeight - 8))}px`;
+  const left = below ? b.left : b.right + 12;
+  const top = below ? b.bottom + 6 : b.top - 4;
+  menu.style.left = `${Math.max(8, Math.min(left, innerWidth - menu.offsetWidth - 8))}px`;
+  menu.style.top = `${Math.max(8, Math.min(top, innerHeight - menu.offsetHeight - 8))}px`;
   scheduleLayout();
 }
 
@@ -316,8 +317,8 @@ function railCtxGame(gameId, anchor) {
     ${ctxItem('edit-game', 'pen', 'Editar jogo', id)}`);
 }
 
-// Botão direito numa conta da árvore: as ações que antes ficavam no topo da conta aberta.
-function railCtxAccount(key, anchor) {
+// Botão direito numa conta da árvore (ou numa aba de conta no topo): as ações só daquela conta.
+function railCtxAccount(key, anchor, below = false) {
   const [gid, aid] = key.split(':');
   const g = gameById(gid);
   const a = g?.accounts.find((x) => x.id === aid);
@@ -332,7 +333,7 @@ function railCtxAccount(key, anchor) {
     ${ctxItem('optimize', 'broom', 'Otimizar (liberar memória)', `${k} title="Reabre a conta num processo novo, no mesmo login e na mesma página"`)}
     ${ctxItem('devtools', 'magnifying-glass', 'Inspecionar', `${k} title="Abre as ferramentas do Chrome para achar o seletor de um alerta"`)}
     <div class="rail-ctx-sep"></div>
-    ${ctxItem('sleep', 'moon', 'Dormir', k)}` : ctxItem('wake', 'sun', 'Acordar', k)}`);
+    ${ctxItem('sleep', 'moon', 'Dormir', k)}` : ctxItem('wake', 'sun', 'Acordar', k)}`, below);
 }
 
 function railCtxClose() {
@@ -350,6 +351,15 @@ $('#rail-panel').addEventListener('contextmenu', (e) => {
   e.preventDefault();
   if (acc) railCtxAccount(acc.dataset.key, acc);
   else railCtxGame(grp.dataset.railGroup, grp.querySelector('.rail-btn'));
+});
+// Botão direito nas abas das contas no topo da conta aberta (ou no nome dela, se o jogo tem uma conta só):
+// o mesmo menu da conta na barra, aberto embaixo da aba.
+$('#top').addEventListener('contextmenu', (e) => {
+  const tab = e.target.closest('.acc-tab');
+  const title = !tab && S.view.kind === 'focus' && e.target.closest('h1');
+  if (!tab && !title) return;
+  e.preventDefault();
+  railCtxAccount(tab ? tab.dataset.key : S.view.key, tab || title, true);
 });
 // Escolheu uma ação: fecha antes (o ouvinte de data-action do documento roda depois deste).
 $('#rail-ctx').addEventListener('click', (e) => e.target.closest('[data-action]') && railCtxClose());
@@ -412,7 +422,7 @@ function renderTop() {
         .map((a) => {
           const key = keyOf(it.g, a);
           const on = key === v.key;
-          return `<button class="acc-tab ${on ? 'active' : ''}" data-action="rail-focus" data-key="${key}" ${on ? 'aria-current="page"' : ''} title="${on ? 'Conta aberta' : `Abrir ${esc(a.name)}`}">
+          return `<button class="acc-tab ${on ? 'active' : ''}" data-action="rail-focus" data-key="${key}" ${on ? 'aria-current="page"' : ''} title="${on ? 'Conta aberta' : `Abrir ${esc(a.name)}`}: botão direito para mais opções">
             <span class="dot" data-tab-dot="${key}"></span>${esc(a.name)}</button>`;
         })
         .join('');
@@ -1759,7 +1769,7 @@ async function onAction(act, el) {
     case 'rail-focus':
       return focusAccount(key);
     case 'rail-game':
-      // Clicar no jogo mostra as contas dele lado a lado e abre (ou fecha) a lista dele na barra.
+      // Clicar no jogo mostra as contas dele lado a lado e, com a barra aberta, abre (ou fecha) a lista dele.
       if (S.view.kind !== 'game' || S.view.gameId !== id) {
         S.view = { kind: 'game', gameId: id };
         render();

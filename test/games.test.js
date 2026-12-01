@@ -2,18 +2,20 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { PRESETS, BUNDLED, gameFromPreset, sanitizeGame, migrateSessionTaken, migrateReconnecting } = require('../src/main/games');
 
-test('os três jogos prontos vêm com link e número de contas', () => {
+test('os jogos prontos vêm com link e número de contas', () => {
   const byId = Object.fromEntries(PRESETS.map((p) => [p.preset, p]));
   assert.equal(byId.pokeidle.suggestedAccounts, 4);
   assert.equal(byId.lolidle.name, 'LoLdle');
   assert.equal(byId.lolidle.suggestedAccounts, 5);
   assert.equal(byId.onepieceidle.suggestedAccounts, 2);
+  assert.equal(byId.digiidle.url, 'https://digiidle.net/');
+  assert.equal(byId.digiidle.suggestedAccounts, 4);
   for (const p of PRESETS) assert.match(p.url, /^https:\/\//);
 });
 
 test('os jogos prontos vêm do catálogo que acompanha o app, com os mesmos ids de sempre', () => {
   assert.deepEqual(PRESETS.map((p) => p.preset), BUNDLED.games.map((g) => g.id));
-  assert.deepEqual(PRESETS.map((p) => p.preset), ['pokeidle', 'lolidle', 'onepieceidle']);
+  assert.deepEqual(PRESETS.map((p) => p.preset), ['pokeidle', 'lolidle', 'onepieceidle', 'digiidle']);
   const byId = Object.fromEntries(PRESETS.map((p) => [p.preset, p]));
   assert.deepEqual([byId.pokeidle.short, byId.lolidle.short, byId.onepieceidle.short], ['PK', 'LoL', 'OP']);
   assert.deepEqual(byId.pokeidle.watchers.map((w) => w.enabled), [false, false]); // alertas de exemplo vêm desligados

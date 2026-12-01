@@ -10,9 +10,13 @@ const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 const KICK_FILE = path.join(DATA_DIR, 'kick.json');
 const POINTS_FILE = path.join(DATA_DIR, 'points.json');
 const LOLIDLE_FILE = path.join(DATA_DIR, 'lolidle.json');
+const ONEPIECE_FILE = path.join(DATA_DIR, 'onepiece.json');
+const DIGIIDLE_FILE = path.join(DATA_DIR, 'digiidle.json');
 
 export const MAX_ACCOUNTS = 4; // contas de pontos, na Twitch e na Kick
 export const MAX_LOL_ACCOUNTS = 5; // contas do LoLdle: até 5 no chat da Twitch e até 5 na Kick
+export const MAX_OP_ACCOUNTS = 2; // contas de pontos do One Piece: até 2 na Twitch e até 2 na Kick
+export const MAX_DIGI_ACCOUNTS = 4; // contas do DigiIdle no chat da Twitch
 
 // Lê um JSON. Se o arquivo estiver quebrado (ex.: o PC desligou no meio de uma gravação antiga), guarda uma cópia
 // com ".quebrado" no nome e segue com o valor padrão, em vez de o painel não abrir.
@@ -37,7 +41,7 @@ export function writeJson(file, data, space = 2) {
 
 // Listas de parceiros dos jogos. O parceiros.json vem em cada versão e o atualizador troca ele; o config.json é do
 // jogador e nunca é trocado. Ao abrir, entra no config.json quem virou parceiro e sai quem deixou de ser.
-export const PARTNER_LISTS = ['channels', 'kickChannels', 'lolidleChannels', 'lolidleKickChannels'];
+export const PARTNER_LISTS = ['channels', 'kickChannels', 'lolidleChannels', 'lolidleKickChannels', 'onepieceChannels', 'onepieceKickChannels', 'digiidleChannels'];
 const PARTNERS_FILE = path.join(ROOT, 'parceiros.json');
 // Mudanças desde a versão 1.5.0, a última antes do parceiros.json. Num config.json dessa época, que ainda não
 // guarda a lista em "partners", é assim que se sabe o que mudou desde a versão que o jogador tinha.
@@ -52,12 +56,14 @@ export function mergePartners(list, base, partners) {
 }
 
 // Aplica o parceiros.json no config. Devolve { lista: { added, removed } } só com o que mudou.
+// fresh: true (config sem nenhuma lista) ou a lista das chaves que ainda não existiam no config (jogo novo numa
+// instalação antiga): essas começam com todos os parceiros.
 export function applyPartners(cfg, partners, fresh) {
   const changes = {};
   for (const key of PARTNER_LISTS) {
     const now = partners[key];
     if (!Array.isArray(now)) continue;
-    if (fresh) {
+    if (fresh === true || (Array.isArray(fresh) && fresh.includes(key))) {
       cfg[key] = [...now];
     } else {
       const since = SINCE_V150[key] ?? {};
@@ -73,23 +79,29 @@ export function applyPartners(cfg, partners, fresh) {
 
 export const config = readJson(CONFIG_FILE, {});
 // Sem nenhuma lista (instalação nova ou config.json quebrado): começa com todos os parceiros.
-const fresh = !PARTNER_LISTS.some((key) => Array.isArray(config[key]));
+// Lista que falta num config antigo (jogo que entrou depois) também começa com todos os parceiros dela.
+const missingLists = PARTNER_LISTS.filter((key) => !Array.isArray(config[key]));
+const fresh = missingLists.length === PARTNER_LISTS.length || missingLists;
 config.channels ??= [];
 config.kickChannels ??= [];
 config.lolidleChannels ??= []; // canais da Twitch do LoLdle (só presença no chat)
 config.lolidleKickChannels ??= []; // canais da Kick do LoLdle (pontos do canal, como no Pokeidle)
+config.onepieceChannels ??= []; // canais da Twitch do One Piece (pontos do canal, como no Pokeidle)
+config.onepieceKickChannels ??= []; // canais da Kick do One Piece
+config.digiidleChannels ??= []; // canais da Twitch do DigiIdle (só presença no chat, como no LoLdle)
 const partnersBefore = JSON.stringify(config.partners);
 // O que entrou e saiu da lista ao abrir, para o servidor avisar no painel.
 export const partnerChanges = applyPartners(config, readJson(PARTNERS_FILE, {}), fresh);
 if (JSON.stringify(config.partners) !== partnersBefore) writeJson(CONFIG_FILE, config);
 
-// { clientId, clientSecret, browser: 'chrome' | 'brave' | 'edge', accounts: [{ id, username, token, profile, needsRelink }], lolidleAccounts: [...] }
+// { clientId, clientSecret, browser: 'chrome' | 'brave' | 'edge', accounts: [{ id, username, token, profile, needsRelink }], lolidleAccounts: [...], onepieceAccounts: [...] }
 // App da Kick (opcional), navegador do botão ▶ e as contas da Kick que juntam pontos (login pelo token da conta):
-// accounts nos canais do Pokeidle, lolidleAccounts nos do LoLdle.
+// accounts nos canais do Pokeidle, lolidleAccounts nos do LoLdle e onepieceAccounts nos do One Piece.
 export const kick = readJson(KICK_FILE, {});
 delete kick.profiles; // perfis das janelas antigas da Kick, que não existem mais
 kick.accounts ??= [];
 kick.lolidleAccounts ??= [];
+kick.onepieceAccounts ??= [];
 
 // [{ login, userId, accessToken, refreshToken, deviceId, needsRelink, streakDone: [ids das lives com a sequência garantida] }]
 // Contas que juntam pontos do canal (login do app de TV da Twitch). Versões antigas guardavam uma conta só, como objeto.
@@ -101,17 +113,34 @@ export const pointsAccounts = Array.isArray(savedPoints) ? savedPoints : savedPo
 export const lolidle = readJson(LOLIDLE_FILE, {});
 lolidle.accounts ??= [];
 
+// { accounts: [...] }: contas de pontos da Twitch do One Piece, no mesmo formato do points.json.
+export const onepiece = readJson(ONEPIECE_FILE, {});
+onepiece.accounts ??= [];
+
+// { accounts: [...] }: contas da Twitch no chat dos canais do DigiIdle, no mesmo formato do lolidle.json.
+export const digiidle = readJson(DIGIIDLE_FILE, {});
+digiidle.accounts ??= [];
+
 export const saveConfig = () => writeJson(CONFIG_FILE, config);
 export const saveLolidle = () => writeJson(LOLIDLE_FILE, lolidle);
 export const saveKick = () => writeJson(KICK_FILE, kick);
 export const savePoints = () => writeJson(POINTS_FILE, pointsAccounts);
+export const saveOnepiece = () => writeJson(ONEPIECE_FILE, onepiece);
+export const saveDigiidle = () => writeJson(DIGIIDLE_FILE, digiidle);
 
 // Jogos do painel (Configurações → Jogos). Ficam em config.games só quando alguém mexe: sem a chave, o jogo está ligado.
-export const GAMES = ['pokeidle', 'lolidle'];
+export const GAMES = ['pokeidle', 'lolidle', 'onepieceidle', 'digiidle'];
 export const gameEnabled = (game) => config.games?.[game] !== false;
 export function setGameEnabled(game, enabled) {
   if (!GAMES.includes(game)) throw new Error('Jogo desconhecido');
   config.games = { ...config.games, [game]: !!enabled };
+  saveConfig();
+}
+
+// Descanso diário das contas de pontos (5h–8h de Brasília). Sem a chave, fica ligado.
+export const restEnabled = () => config.rest !== false;
+export function setRestConfig(enabled) {
+  config.rest = !!enabled;
   saveConfig();
 }
 

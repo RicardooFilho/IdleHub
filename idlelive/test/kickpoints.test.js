@@ -407,3 +407,110 @@ test('LoLdle: até 5 contas da Kick; o Pokeidle continua com 4', async () => {
   await assert.rejects(lol.addAccount('tok45'), /Limite de 5 contas/);
   kick.lolidleAccounts.length = 0;
 });
+
+// ---------- resgate automático (LoLdle) ----------
+
+test('pickAutoReward: só a escolhida, do LoLdle, ativa, que o saldo paga e com texto quando pede', async () => {
+  const { pickAutoReward } = await import('../src/kickpoints.js');
+  const r = (id, title, cost, extra = {}) => ({ id, title, prompt: '', cost, paused: false, inStock: true, inputRequired: false, ...extra });
+  const rewards = [r('a', 'Bônus LoL Idle 2h', 800), r('b', 'Bônus LoLdle 1h', 400), r('c', 'Bônus PokeIdle', 100), r('d', 'XP LoLdle', 50, { paused: true })];
+  assert.equal(pickAutoReward(rewards, {}, 1000), null); // sem escolher, nada sai sozinho
+  assert.equal(pickAutoReward(rewards, { reward: 'Bônus LoLdle 1h' }, 1000).id, 'b');
+  assert.equal(pickAutoReward(rewards, { reward: 'Bônus LoLdle 1h' }, 300), null);
+  assert.equal(pickAutoReward(rewards, { reward: 'Bônus LoLdle 1h' }, null), null);
+  assert.equal(pickAutoReward(rewards, { reward: 'Bônus PokeIdle' }, 1000), null);
+  assert.equal(pickAutoReward(rewards, { reward: 'XP LoLdle' }, 1000), null); // pausada
+  assert.equal(pickAutoReward(rewards, { reward: 'bônus lol idle 2h' }, 1000).id, 'a');
+  assert.equal(pickAutoReward(rewards, { reward: 'bônus lol idle 2h' }, 500), null);
+  const nick = [r('n', 'Nick no LoLdle', 100, { inputRequired: true })];
+  assert.equal(pickAutoReward(nick, { reward: 'Nick no LoLdle' }, 1000), null);
+  assert.equal(pickAutoReward(nick, { reward: 'Nick no LoLdle', text: 'meunick' }, 1000).id, 'n');
+});
+
+const autoSetup = ({ mode = 'once', every, channel, redeemStatus = 200, balance = 1000 } = {}) => {
+  const redeemed = shopSetup({ balance, redeemStatus, rewards: [{ id: 'lol', title: 'Bônus LoLdle', cost: 300, is_enabled: true, is_paused: false, is_user_input_required: false }] });
+  const acc = new KickAccount({ id: 9, username: 'kauto', token: 'tok', auto: { enabled: true, mode, every, channel, reward: 'Bônus LoLdle' } }, { log: () => {}, game: 'lolidle', autoRedeem: true });
+  Object.defineProperty(acc, 'resting', { value: false });
+  acc.autoDelay = [0, 0];
+  acc.setLive([{ slug: 'auto1', channelId: 1, userId: 1, livestreamId: 55 }, { slug: 'auto2', channelId: 2, userId: 2, livestreamId: 56 }], ['auto1', 'auto2']);
+  acc.watches.set('auto1', { stop() {} });
+  acc.channel('auto1').balance = balance;
+  acc.channel('auto2').balance = balance;
+  return { acc, redeemed };
+};
+// Canal de cada resgate que chegou na Kick falsa.
+const redeemedIn = () => posts.filter(Boolean);
+
+test('autoRedeemNext: resgata sozinho uma vez por live no modo "uma vez por live"', async () => {
+  const { acc, redeemed } = autoSetup();
+  await acc.autoRedeemNext();
+  assert.equal(redeemed.length, 1);
+  assert.equal(acc.account.autoLast.title, 'Bônus LoLdle');
+  assert.ok(recentEvents().good.some((e) => /^LoLdle: resgatou sozinho "Bônus LoLdle" em #auto1/.test(e.text)));
+  acc.nextAuto = 0;
+  await acc.autoRedeemNext();
+  assert.equal(redeemed.length, 1); // mesma live: não resgata de novo
+  assert.equal(acc.state().auto.enabled, true);
+});
+
+test('autoRedeemNext: no intervalo, só resgata de novo depois do tempo escolhido; desligado não resgata', async () => {
+  const { acc, redeemed } = autoSetup({ mode: 'interval', every: 60 });
+  await acc.autoRedeemNext();
+  assert.equal(redeemed.length, 1);
+  acc.nextAuto = 0;
+  await acc.autoRedeemNext(); // ainda não passou 1 h
+  assert.equal(redeemed.length, 1);
+  acc.account.autoLast.at -= 61 * 60 * 1000;
+  await acc.autoRedeemNext();
+  assert.equal(redeemed.length, 2);
+  acc.setAuto({ enabled: false });
+  acc.account.autoLast.at -= 61 * 60 * 1000;
+  await acc.autoRedeemNext();
+  assert.equal(redeemed.length, 2);
+});
+
+test('autoRedeemNext: canal escolhido resgata nele, mesmo sem a conta assistir; fora do ar, espera', async () => {
+  const { acc } = autoSetup({ channel: 'auto2' });
+  await acc.autoRedeemNext();
+  assert.deepEqual(redeemedIn(), ['auto2']);
+  assert.equal(acc.state().auto.channel, 'auto2');
+  const other = autoSetup({ channel: 'fora' }).acc;
+  await other.autoRedeemNext();
+  assert.deepEqual(redeemedIn(), ['auto2']);
+});
+
+test('setAuto: intervalo entre 5 min e 24 h; "always" antigo vira intervalo', () => {
+  const { acc } = autoSetup();
+  acc.setAuto({ enabled: true, reward: 'x', mode: 'interval', every: 1 });
+  assert.equal(acc.account.auto.every, 5);
+  acc.setAuto({ enabled: true, reward: 'x', mode: 'always', every: 99999 });
+  assert.deepEqual([acc.account.auto.mode, acc.account.auto.every], ['interval', 1440]);
+});
+
+test('autoRedeemNext: recusa da Kick fica no card e não insiste na mesma live; Pokeidle não tem resgate automático', async () => {
+  const { acc, redeemed } = autoSetup({ redeemStatus: 400 });
+  await acc.autoRedeemNext();
+  assert.equal(redeemed.length, 1);
+  assert.match(acc.state().auto.error, /recusado/);
+  acc.nextAuto = 0;
+  await acc.autoRedeemNext();
+  assert.equal(redeemed.length, 1);
+  assert.equal(makeAccount().state().auto, undefined);
+  assert.throws(() => makeAccount().setAuto({ enabled: true, reward: 'x' }), /não tem resgate automático/);
+  assert.throws(() => acc.setAuto({ enabled: true, reward: '' }), /Escolha a recompensa/);
+});
+
+test('One Piece: até 2 contas da Kick, com acontecimentos marcados "One Piece:"', async () => {
+  const { KickMiner } = await import('../src/kickpoints.js');
+  const { kick } = await import('../src/store.js');
+  let next = 60;
+  respond = (url) => (url.endsWith('/v1/user') ? json({ id: next, username: `op${next}` }) : json({}));
+  const op = new KickMiner({ log: () => {}, game: 'onepieceidle', saved: kick.onepieceAccounts });
+  assert.equal(op.state().max, 2);
+  for (; next < 62; next++) await op.addAccount(`tok${next}`);
+  assert.equal(kick.onepieceAccounts.length, 2);
+  await assert.rejects(op.addAccount('tok62'), /Limite de 2 contas/);
+  op.accounts[0].markRelink();
+  assert.ok(recentEvents().bad.some((e) => e.text === 'One Piece: o token foi recusado; cole um token novo em One Piece → Kick'));
+  kick.onepieceAccounts.length = 0;
+});

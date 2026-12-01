@@ -1,4 +1,5 @@
-// Pontos do canal (Twitch): até 4 contas, cada uma "assiste" até 2 lives dos canais oficiais e pega o bônus de pontos sozinha.
+// Pontos do canal (Twitch): cada conta "assiste" até 2 lives dos canais oficiais e pega o bônus de pontos sozinha.
+// Serve ao Pokeidle (até 4 contas, points.json) e ao One Piece (até 2, onepiece.json).
 // Baseado no Twitch Channel Points Miner v2 (github.com/rdavydov/Twitch-Channel-Points-Miner-v2).
 // Usa a API interna (GQL) da Twitch, que só aceita tokens dos apps da própria Twitch, por isso o login é o do app de TV.
 import crypto from 'node:crypto';
@@ -80,6 +81,14 @@ const PUBSUB_URL = 'wss://pubsub-edge.twitch.tv/v1';
 const PUBSUB_PING = 4 * 60 * 1000; // a Twitch pede um PING a cada 5 min no máximo
 const PUBSUB_DOWN_ALERT = 2 * 60 * 1000;
 const STABLE_AFTER = 60 * 1000; // a espera entre reconexões só volta ao mínimo depois de a conexão ficar de pé esse tempo
+
+// O farm da Twitch serve a dois jogos, cada um com as suas contas e canais. Muda só o texto: os acontecimentos
+// do One Piece começam com "One Piece:" (é assim que o painel separa os jogos) e, no histórico, as contas dele
+// ganham "(One Piece)" no nome, para não se misturarem com as do Pokeidle.
+export const TWITCH_GAMES = {
+  pokeidle: { log: 'Pontos', event: '', where: 'Pokeidle → Twitch', name: 'Pokeidle', history: null },
+  onepieceidle: { log: 'One Piece', event: 'One Piece: ', where: 'One Piece → Twitch', name: 'One Piece', history: 'One Piece' },
+};
 
 const lastUrl = (text) => text.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).at(-1);
 
@@ -222,9 +231,12 @@ class PubSub {
 
 // Uma conta de pontos: escolhe as próprias lives pelos próprios saldos.
 export class PointsAccount {
-  constructor(account, { log, channelNames }) {
-    this.account = account; // objeto salvo em points.json
+  constructor(account, { log, channelNames, game = 'pokeidle', save = savePoints }) {
+    this.account = account; // objeto salvo em points.json (Pokeidle) ou onepiece.json (One Piece)
     this.baseLog = log;
+    this.game = game;
+    this.text = TWITCH_GAMES[game];
+    this.save = save;
     this.pubsub = new PubSub({ log: (msg) => this.log(msg), onMessage: (topic, msg) => this.onMessage(topic, msg) });
     this.channelNames = channelNames; // id do canal -> nome, compartilhado entre as contas
     this.raidTarget = null; // { name, until }: live que recebeu uma raid em que a conta entrou
@@ -249,13 +261,18 @@ export class PointsAccount {
   }
 
   log(msg) {
-    this.baseLog(`Pontos (${this.account.login}): ${msg}`);
+    this.baseLog(`${this.text.log} (${this.account.login}): ${msg}`);
   }
 
   // Escreve na janela preta e anota na lista do topo do painel (good = baú, Momento, raid; bad = erro).
   report(kind, msg, channel = null) {
     this.log(msg);
-    addEvent({ kind, platform: 'twitch', account: this.account.login, channel, text: msg });
+    addEvent({ kind, platform: 'twitch', account: this.account.login, channel, text: `${this.text.event}${msg}` });
+  }
+
+  // Nome da conta no histórico de pontos.
+  get historyName() {
+    return this.text.history ? `${this.account.login} (${this.text.history})` : this.account.login;
   }
 
   get active() {
@@ -339,7 +356,7 @@ export class PointsAccount {
 
   markStreak(live) {
     this.account.streakDone = [...(this.account.streakDone ?? []), live.broadcastId].slice(-100);
-    savePoints();
+    this.save();
   }
 
   // Primeiro as lives que ainda não garantiram a sequência (uns minutos bastam), depois as com mais pontos.
@@ -357,7 +374,7 @@ export class PointsAccount {
   // Login novo da mesma conta (vincular de novo).
   updateTokens(tokens, login) {
     Object.assign(this.account, { login, accessToken: tokens.access_token, refreshToken: tokens.refresh_token, needsRelink: false });
-    savePoints();
+    this.save();
     // Escuta de novo com o token novo.
     this.pubsub.unlisten(this.userTopic);
     this.pubsub.listen(this.userTopic, () => this.account.accessToken);
@@ -382,7 +399,7 @@ export class PointsAccount {
     if (!tokens) return this.markRelink();
     this.account.accessToken = tokens.access_token;
     this.account.refreshToken = tokens.refresh_token ?? this.account.refreshToken;
-    savePoints();
+    this.save();
     this.log('token renovado');
     // Se os avisos da conta tinham sido recusados com o token velho, pede de novo com o novo.
     this.pubsub.unlisten(this.userTopic);
@@ -393,7 +410,7 @@ export class PointsAccount {
   markRelink() {
     this.report('bad', 'não deu para renovar o login; vincule a conta de novo no painel');
     this.account.needsRelink = true;
-    savePoints();
+    this.save();
     this.watching = [];
     return false;
   }
@@ -603,7 +620,7 @@ export class PointsAccount {
     if (!points) return;
     // Sem a conexão em tempo real, o histórico anota a diferença de saldo (sem saber o motivo).
     if (!this.liveEvents && ch.balance !== null && points.balance > ch.balance) {
-      recordPoints(this.account.login, 'OTHER', points.balance - ch.balance);
+      recordPoints(this.historyName, 'OTHER', points.balance - ch.balance);
     }
     setBalance(ch, points.balance);
     if (points.availableClaim) this.claimBonus(name, live?.channelId ?? channelId, points.availableClaim.id);
@@ -706,7 +723,7 @@ export class PointsAccount {
       const code = data.followUser?.error?.code;
       if (code) throw new Error(code);
       this.account.followed = [...(this.account.followed ?? []), name];
-      savePoints();
+      this.save();
       this.report('good', `seguiu #${name}`, name);
     } catch (err) {
       if (!this.active || isNetworkError(err)) return; // sem internet: tenta o mesmo canal na próxima vez
@@ -757,7 +774,7 @@ export class PointsAccount {
     const balance = data.balance?.balance;
     if (msg.type === 'points-earned') {
       const { total_points: points, reason_code: reason } = data.point_gain ?? {};
-      if (points) recordPoints(this.account.login, reason ?? 'OTHER', points);
+      if (points) recordPoints(this.historyName, reason ?? 'OTHER', points);
       if (name && typeof balance === 'number') {
         const ch = this.channel(name);
         // Primeiro saldo conhecido deste canal: o inicial é o de antes deste ganho, para ele já aparecer no card.
@@ -782,7 +799,7 @@ export class PointsAccount {
   // o painel mostra um aviso só, de internet.
   alerts({ offline = false } = {}) {
     const who = this.account.login;
-    if (this.account.needsRelink) return [{ variant: 'danger', text: `A conta ${who} precisa ser vinculada de novo (Pokeidle → Twitch).` }];
+    if (this.account.needsRelink) return [{ variant: 'danger', text: `A conta ${who} precisa ser vinculada de novo (${this.text.where}).` }];
     const list = [];
     if (offline) return list;
     if (this.gqlFails >= GQL_FAILS_ALERT || /PersistedQueryNotFound/.test(this.gqlError ?? '')) {
@@ -827,26 +844,37 @@ export class PointsAccount {
   }
 }
 
-// Todas as contas de pontos + o vínculo por código (um de cada vez).
+// Todas as contas de pontos de um jogo + o vínculo por código (um de cada vez).
+// Pokeidle: contas em points.json; One Piece: em onepiece.json. isTaken diz se a conta já está no outro jogo.
 export class PointsMiner {
-  constructor({ log }) {
+  constructor({ log, game = 'pokeidle', saved = pointsAccounts, save = savePoints, max = MAX_ACCOUNTS, isTaken = () => false }) {
     this.log = log;
+    this.game = game;
+    this.text = TWITCH_GAMES[game];
+    this.saved = saved;
+    this.save = save;
+    this.max = max;
+    this.isTaken = isTaken;
     this.pendingLink = null; // { userCode, uri, error, cancelled }
     this.live = [];
     this.all = [];
     this.started = false;
-    this.enabled = true; // Pokeidle ligado em Configurações → Jogos
+    this.enabled = true; // jogo ligado em Configurações → Jogos
     this.channelNames = new Map(); // id do canal -> nome
-    this.accounts = pointsAccounts.map((a) => this.makeAccount(a));
+    this.accounts = saved.map((a) => this.makeAccount(a));
   }
 
   makeAccount(account) {
-    return new PointsAccount(account, { log: this.log, channelNames: this.channelNames });
+    return new PointsAccount(account, { log: this.log, channelNames: this.channelNames, game: this.game, save: this.save });
+  }
+
+  has(userId) {
+    return this.accounts.some((a) => a.account.userId === userId);
   }
 
   start() {
     this.started = true;
-    if (!PubSub.supported) this.log('Pontos: este Node.js não tem WebSocket (precisa da versão 22 ou mais nova), então Momentos e raids ficam desligados');
+    if (!PubSub.supported && this.game === 'pokeidle') this.log('Pontos: este Node.js não tem WebSocket (precisa da versão 22 ou mais nova), então Momentos e raids ficam desligados');
     if (this.enabled) for (const a of this.accounts) a.start();
   }
 
@@ -870,7 +898,7 @@ export class PointsMiner {
       return fresh;
     });
     for (const a of this.accounts) a.setLive(this.live, this.all);
-    this.log('Pontos: Pokeidle desligado, contas da Twitch paradas');
+    this.log(`${this.text.log}: ${this.text.name} desligado, contas da Twitch paradas`);
   }
 
   setLive(list, all) {
@@ -905,7 +933,10 @@ export class PointsMiner {
           existing.updateTokens(tokens, info.login);
           existing.log('vinculada de novo');
         } else {
-          if (this.accounts.length >= MAX_ACCOUNTS) throw new Error(`Limite de ${MAX_ACCOUNTS} contas atingido`);
+          // A Twitch só conta 2 lives por conta: a mesma conta nos dois jogos dividiria esse limite.
+          const other = this.isTaken(info.user_id);
+          if (other) throw new Error(`A conta ${info.login} já está em ${other}. Use outra conta da Twitch aqui.`);
+          if (this.accounts.length >= this.max) throw new Error(`Limite de ${this.max} contas atingido`);
           const account = {
             login: info.login,
             userId: info.user_id,
@@ -913,8 +944,8 @@ export class PointsMiner {
             refreshToken: tokens.refresh_token,
             deviceId: crypto.randomBytes(16).toString('hex'),
           };
-          pointsAccounts.push(account);
-          savePoints();
+          this.saved.push(account);
+          this.save();
           const miner = this.makeAccount(account);
           this.accounts.push(miner);
           miner.setLive(this.live, this.all);
@@ -939,14 +970,14 @@ export class PointsMiner {
     if (miner.account.accessToken) revoke(CLIENT_ID, miner.account.accessToken);
     miner.log('desvinculada');
     this.accounts.splice(this.accounts.indexOf(miner), 1);
-    pointsAccounts.splice(pointsAccounts.indexOf(miner.account), 1);
-    savePoints();
+    this.saved.splice(this.saved.indexOf(miner.account), 1);
+    this.save();
   }
 
   // Perfil do navegador logado nesta conta da Twitch, usado pelo botão ▶ (null = navegador padrão).
   setProfile(login, profile) {
     this.find(login).account.profile = profile || null;
-    savePoints();
+    this.save();
   }
 
   profileOf(login) {
@@ -959,7 +990,7 @@ export class PointsMiner {
 
   alerts(options) {
     const list = this.accounts.flatMap((a) => a.alerts(options));
-    if (this.accounts.length && !PubSub.supported) {
+    if (this.accounts.length && !PubSub.supported && this.game === 'pokeidle') {
       list.push({ variant: 'warning', text: 'Atualize o Node.js para a versão 22 ou mais nova para pegar Momentos, entrar nas raids e ver o motivo dos pontos no histórico.' });
     }
     return list;
@@ -967,7 +998,7 @@ export class PointsMiner {
 
   state() {
     return {
-      max: MAX_ACCOUNTS,
+      max: this.max,
       pendingLink: this.pendingLink && { userCode: this.pendingLink.userCode, uri: this.pendingLink.uri, error: this.pendingLink.error },
       accounts: this.accounts.map((a) => a.state()),
     };

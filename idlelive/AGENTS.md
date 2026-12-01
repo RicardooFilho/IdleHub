@@ -23,15 +23,19 @@ Aqui ele aparece como **Painel**. Valem as regras do [AGENTS.md do IdleHub](../A
 IdleLive é um painel local (Node.js) para jogadores de jogos idle que dão bônus por assistir lives de parceiros:
 - **Twitch:** mostra quem está ao vivo e até 4 contas juntam **pontos do canal** nas lives dos parceiros (`src/points.js`, baseado no Twitch Channel Points Miner v2). O jogo dá o bônus de XP para quem resgata com esses pontos;
 - **Kick:** lista as lives dos parceiros e até 4 contas juntam **pontos do canal** em segundo plano (`src/kickpoints.js`, baseado no Kick Channel Points Miner de Baillora). O login é o token da conta, colado no painel;
-- **LoLdle:** até 5 contas da Twitch ficam em silêncio no **chat** (IRC) dos parceiros que estão ao vivo (`src/lolidle.js` e `src/chat.js`). É a presença no chat que dá o bônus desse jogo na Twitch; não assistem a live nem juntam pontos. Na Kick, até 5 contas próprias (`kick.lolidleAccounts`) juntam pontos nos canais de `config.lolidleKickChannels`, com o mesmo `KickMiner` do Pokeidle (`game: 'lolidle'`).
+- **LoLdle:** até 5 contas da Twitch ficam em silêncio no **chat** (IRC) dos parceiros que estão ao vivo (`src/lolidle.js` e `src/chat.js`). É a presença no chat que dá o bônus desse jogo na Twitch; não assistem a live nem juntam pontos. Na Kick, até 5 contas próprias (`kick.lolidleAccounts`) juntam pontos nos canais de `config.lolidleKickChannels`, com o mesmo `KickMiner` do Pokeidle (`game: 'lolidle'`). Só aqui existe o **resgate automático** (`autoRedeem` no `KickMiner`, `account.auto` em `kick.json`): desligado por padrão, pede a recompensa escolhida pelo título; resgata no canal escolhido (ao vivo) ou nas lives assistidas, uma vez por live ou a cada `every` minutos.
+- **One Piece:** igual ao Pokeidle, com até 2 contas em cada plataforma: Twitch com o mesmo `PointsMiner` (`game: 'onepieceidle'`, contas em `onepiece.json`, canais em `config.onepieceChannels`) e Kick com o `KickMiner` (`kick.onepieceAccounts`, `config.onepieceKickChannels`).
+- **DigiIdle:** igual ao LoLdle na Twitch, só o chat, com até 4 contas: o mesmo `LolIdleMiner` (`game: 'digiidle'`, contas em `digiidle.json`, canais em `config.digiidleChannels`).
 
-Cada jogo (Pokeidle e LoLdle) pode ser desligado em Configurações → Jogos (`gameEnabled` em `src/store.js`).
+Os acontecimentos de cada jogo começam com o nome dele (`LoLdle:`, `One Piece:`, `DigiIdle:`; os do Pokeidle sem prefixo): é assim que o painel separa os jogos. Uma conta não fica em dois jogos de pontos na mesma plataforma (`isTaken`), porque cada uma só conta 2 lives.
+
+Cada jogo pode ser desligado em Configurações → Jogos (`gameEnabled` em `src/store.js`).
 
 O público é de jogadores, não programadores. Veja o [README.md](README.md).
 
 ## Segurança e dados
 
-- **Nunca** leia em voz alta, copie, faça commit ou envie `accounts.json`, `kick.json`, `points.json`, `lolidle.json`, `stats.json` ou `.token.json`. Eles têm tokens, segredos e dados das contas e estão no `.gitignore`. Antes de cada commit, confira com `git status` que nenhum deles entrou.
+- **Nunca** leia em voz alta, copie, faça commit ou envie `accounts.json`, `kick.json`, `points.json`, `lolidle.json`, `onepiece.json`, `digiidle.json`, `stats.json` ou `.token.json`. Eles têm tokens, segredos e dados das contas e estão no `.gitignore`. Antes de cada commit, confira com `git status` que nenhum deles entrou.
 - Não peça para o usuário colar segredos (Client Secret, tokens) no chat. Eles são colados só no painel local.
 - O servidor escuta só em `127.0.0.1`. Não mude para `0.0.0.0`.
 - O servidor só atende o próprio painel: confere o `Host` (tem de ser `localhost` ou `127.0.0.1`) e, na API, o `Origin` (`server.js`). Sem isso, qualquer site aberto no navegador mandaria pedidos para o painel. Não tire essas checagens nem adicione cabeçalhos de CORS.
@@ -56,7 +60,7 @@ O público é de jogadores, não programadores. Veja o [README.md](README.md).
 - Erro de rede ao renovar **não** pode marcar a conta como `needsRelink`. Só respostas 400/401 marcam.
 - Tudo da Twitch usa o Client ID do app de TV (`TV_CLIENT_ID` em `src/twitch.js`), porque a API interna (GQL) só aceita os apps da própria Twitch. O status das lives vem da GQL **sem login**, em lotes. As consultas usam hashes fixos (em `src/twitch.js` e `HASHES` em `src/points.js`); se a Twitch trocar algum, o log mostra `PersistedQueryNotFound`.
 - Momentos, baús na hora e o motivo dos pontos chegam pelo PubSub da Twitch (`wss://pubsub-edge.twitch.tv/v1`), com **uma conexão por conta**, como um navegador logado. Não junte contas numa conexão só. Raids só são seguidas de um canal oficial para outro, e só pelas contas que assistiam a origem. Sem ele, o histórico anota a diferença de saldo como `OTHER`.
-- O farm imita uma pessoa para diminuir o risco de punição: descanso diário (`REST`, 5h–8h de Brasília, com variação por conta e por dia), esperas aleatórias antes de pegar baú/Momento e de trocar de live, intervalos com variação e poucas leituras de saldo (`CHECK_*`). Não volte para tempos exatos nem consultas a cada minuto.
+- O farm imita uma pessoa para diminuir o risco de punição: descanso diário (`REST`, 5h–8h de Brasília, com variação por conta e por dia; o jogador pode desligar em Configurações → Geral, `config.rest` e `setRestEnabled` em `src/human.js`), esperas aleatórias antes de pegar baú/Momento e de trocar de live, intervalos com variação e poucas leituras de saldo (`CHECK_*`). Não volte para tempos exatos nem consultas a cada minuto.
 - A Twitch só conta tempo assistido em 2 lives ao mesmo tempo, por conta.
 
 ## Cuidados com a Kick

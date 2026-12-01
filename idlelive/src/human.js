@@ -43,7 +43,13 @@ export function restWindow(seed) {
   };
 }
 
+// Descanso ligado em Configurações → Geral (config.rest). Desligado, as contas farmam as 24 h.
+let restEnabled = true;
+export const setRestEnabled = (on) => (restEnabled = !!on);
+export const restOn = () => restEnabled;
+
 export function isResting(seed) {
+  if (!restEnabled) return false;
   const { minutes } = brasiliaNow();
   const { start, end } = restWindow(seed);
   return minutes >= start && minutes < end;

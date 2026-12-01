@@ -14,7 +14,7 @@ const PORT = Number(process.env.IDLEHUB_IDLELIVE_PORT) || 3000;
 const RESTART_CODE = 75; // "Reiniciar servidor" do painel
 const RETRY_BUSY_MS = 10000;
 // Arquivos de dados do IdleLive (contas, tokens, canais, histórico). Nunca vão para o git.
-const DATA_FILES = ['config.json', 'kick.json', 'points.json', 'lolidle.json', 'stats.json', 'votes.json', 'eventos.jsonl'];
+const DATA_FILES = ['config.json', 'kick.json', 'points.json', 'lolidle.json', 'onepiece.json', 'digiidle.json', 'stats.json', 'eventos.jsonl'];
 
 // Empacotado, a pasta fica fora do .asar (asarUnpack), porque o IdleLive lê e grava arquivos nela.
 const ROOT = path.join(__dirname, '..', '..', 'idlelive').replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`);
@@ -53,7 +53,7 @@ class IdleLive {
   }
 
   hasData() {
-    return ['points.json', 'kick.json', 'lolidle.json'].some((f) => fs.existsSync(path.join(this.dataDir(), f)));
+    return ['points.json', 'kick.json', 'lolidle.json', 'onepiece.json', 'digiidle.json'].some((f) => fs.existsSync(path.join(this.dataDir(), f)));
   }
 
   setStatus(s) {

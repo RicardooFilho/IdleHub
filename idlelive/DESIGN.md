@@ -137,7 +137,7 @@ Font Awesome grátis (`<wa-icon name="…">`), sempre com o mesmo significado:
 | `user` / `users` | espectadores, contas |
 | `moon` | descanso diário |
 | `bug` | erros |
-| `check-to-slot` | votos |
+| `bolt` | resgate automático (LoLdle → Kick) |
 | `chart-column` | histórico |
 | `gear` / `sliders` | configurações |
 | `circle-info` | ajuda e dica |
