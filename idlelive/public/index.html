@@ -274,6 +274,22 @@
   .calc-win .big { font-size: 18px; font-weight: 800; }
   .calc-win ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: var(--wa-space-2xs); }
   .calc-win .num { font-variant-numeric: tabular-nums; }
+  /* Calculadora: uma ferramenta por vez (Comparar, Captura, XP, Sacrifício, Taxas). */
+  .calc-tools { max-width: 100%; }
+  .calc-tools::part(form-control-input) { flex-wrap: wrap; }
+  .calc-pane { display: flex; flex-direction: column; gap: var(--wa-space-l); }
+  .calc-pane[hidden] { display: none; }
+  .calc-form { display: flex; flex-direction: column; gap: var(--wa-space-m); }
+  .calc-group { display: flex; flex-direction: column; gap: var(--wa-space-xs); }
+  .calc-group > .label { font-size: 13px; font-weight: 600; }
+  .calc-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: var(--wa-space-s); }
+  .calc-out { display: flex; flex-direction: column; gap: var(--wa-space-s); }
+  .calc-out .big { font-size: 18px; font-weight: 800; }
+  .calc-line { display: flex; align-items: baseline; gap: var(--wa-space-s); padding: var(--wa-space-xs) 0; border-bottom: 1px solid var(--wa-color-surface-border); }
+  .calc-line:last-child { border-bottom: none; }
+  .calc-line .name { flex: 1; min-width: 0; }
+  .calc-line .num { font-variant-numeric: tabular-nums; font-weight: 700; text-align: right; }
+  .calc-line.hl .num { color: var(--brand-text); font-size: 18px; }
 
   /* Visão geral: títulos das listas dos cards dos jogos. */
   .ov-label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--wa-color-text-quiet); margin-bottom: var(--wa-space-2xs); }
@@ -733,6 +749,14 @@
           <a href="#kick" class="brand-kick"><svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z"/></svg>Kick <wa-badge class="count" variant="success" pill data-count="kick" hidden></wa-badge></a>
           <a href="#pokeidle-calc" class="brand-orange active"><wa-icon name="calculator"></wa-icon>Calculadora</a>
         </nav>
+        <wa-radio-group orientation="horizontal" size="small" value="compare" id="calc-tool" class="calc-tools">
+          <wa-radio appearance="button" value="compare">Comparar pokémons</wa-radio>
+          <wa-radio appearance="button" value="capture">Captura e Shiny</wa-radio>
+          <wa-radio appearance="button" value="xp">Bônus de XP</wa-radio>
+          <wa-radio appearance="button" value="sacrifice">Sacrifício</wa-radio>
+          <wa-radio appearance="button" value="fees">Taxas</wa-radio>
+        </wa-radio-group>
+        <div class="calc-pane" data-calc-pane="compare">
         <div>
           <h2><wa-icon name="calculator"></wa-icon>Qual pokémon manter no time?
             <wa-button class="help-btn" appearance="plain" size="small" data-action="calc-help" title="Como a calculadora lê as fichas e compara"><wa-icon name="circle-info" label="Como funciona"></wa-icon></wa-button></h2>
@@ -771,6 +795,163 @@
         <div>
           <h2><wa-icon name="trophy"></wa-icon>Resultado</h2>
           <div id="calc-result"></div>
+        </div>
+        </div>
+
+        <!-- Captura e Shiny: chances do guia "Captura e Pokébolas" e do guia "Shiny" -->
+        <div class="calc-pane" data-calc-pane="capture" hidden>
+          <div>
+            <h2><wa-icon name="bullseye"></wa-icon>Captura e Shiny</h2>
+            <p class="meta" style="margin:0">Escolha a bola, o estágio do pokémon e os bônus ligados. As chances são as dos guias <b>Captura e Pokébolas</b> e <b>Shiny</b>, do pokeidleguide.io.</p>
+          </div>
+          <div class="calc-grid">
+            <wa-card>
+              <div slot="header" class="game-head"><h2>O que você usa</h2></div>
+              <div class="calc-form">
+                <wa-select label="Bola" size="small" value="beast" data-tool="cap.ball">
+                  <wa-option value="beast">Beast Ball</wa-option>
+                  <wa-option value="ultra">Ultra Ball (130 Gold)</wa-option>
+                  <wa-option value="super">Super Ball (50 Gold)</wa-option>
+                  <wa-option value="great">Great Ball (20 Gold)</wa-option>
+                  <wa-option value="poke">Poke Ball (5 Gold)</wa-option>
+                </wa-select>
+                <wa-select label="Estágio do pokémon" size="small" value="0" data-tool="cap.stage">
+                  <wa-option value="0">1º de uma cadeia de três (Bulbasaur)</wa-option>
+                  <wa-option value="1">Do meio, ou 1º de uma cadeia de dois (Ivysaur, Eevee)</wa-option>
+                  <wa-option value="2">Última evolução, ou não evolui (Venusaur, Tauros)</wa-option>
+                </wa-select>
+                <div class="calc-group"><span class="label">Bônus de captura</span>
+                  <wa-checkbox size="small" data-tool="cap.boost">Capture Boost da Loja (×2)</wa-checkbox>
+                  <wa-checkbox size="small" data-tool="cap.tw">Capture Boost da live na Twitch (+15%)</wa-checkbox>
+                  <wa-checkbox size="small" data-tool="cap.kick">Capture Boost da live na Kick (+15%)</wa-checkbox>
+                  <wa-select label="Prey de captura na espécie" size="small" value="0" data-tool="cap.prey">
+                    <wa-option value="0">Sem Prey de captura</wa-option>
+                    <wa-option value="1">1★ (+2%)</wa-option>
+                    <wa-option value="2">2★ (+4%)</wa-option>
+                    <wa-option value="3">3★ (+6%)</wa-option>
+                    <wa-option value="4">4★ (+8%)</wa-option>
+                    <wa-option value="5">5★ (+10%)</wa-option>
+                  </wa-select>
+                </div>
+                <div class="calc-group"><span class="label">Bônus de Shiny</span>
+                  <wa-checkbox size="small" data-tool="cap.lure">Shiny Secret Lure da Loja (×2)</wa-checkbox>
+                  <wa-checkbox size="small" data-tool="cap.lureTw">Secret Lure da live na Twitch (+15%)</wa-checkbox>
+                  <wa-checkbox size="small" data-tool="cap.lureKick">Secret Lure da live na Kick (+15%)</wa-checkbox>
+                </div>
+                <wa-checkbox size="small" data-tool="cap.safari" hint="+15% na captura e +15% no Shiny. O Prey não vale lá dentro.">Dentro do Safari</wa-checkbox>
+              </div>
+            </wa-card>
+            <wa-card>
+              <div slot="header" class="game-head"><h2>Resultado</h2></div>
+              <div id="calc-capture"></div>
+            </wa-card>
+          </div>
+        </div>
+
+        <!-- Bônus de XP: tabela do guia "Todos os bônus de XP" -->
+        <div class="calc-pane" data-calc-pane="xp" hidden>
+          <div>
+            <h2><wa-icon name="arrow-trend-up"></wa-icon>Bônus de XP</h2>
+            <p class="meta" style="margin:0">Marque o que está ligado na conta. Os bônus se <b>multiplicam</b>, não se somam, como no guia <b>Todos os bônus de XP</b>. No jogo, a faixa <b>Bônus de XP</b>, ao lado da Sessão, mostra a mesma conta.</p>
+          </div>
+          <div class="calc-grid">
+            <wa-card>
+              <div slot="header" class="game-head"><h2>Bônus ligados</h2></div>
+              <div class="calc-form">
+                <div class="calc-group"><span class="label">Loja</span>
+                  <wa-checkbox size="small" data-tool="xp.vip">VIP (+50%)</wa-checkbox>
+                  <wa-checkbox size="small" data-tool="xp.trainer">XP Boost Trainer (+50%, só o treinador)</wa-checkbox>
+                  <wa-checkbox size="small" data-tool="xp.pokemon">XP Boost Pokemon (+50%, só o pokémon)</wa-checkbox>
+                  <wa-checkbox size="small" data-tool="xp.late" hint="Só até o nível dos veteranos. O abate que passa do alvo leva o ×10 só até ele.">Boost dos Atrasados (×10)</wa-checkbox>
+                </div>
+                <div class="calc-group"><span class="label">Guild</span>
+                  <wa-checkbox size="small" data-tool="xp.guild">Boost da Guild (+10%)</wa-checkbox>
+                  <div class="calc-pair">
+                    <wa-select label="Ranking do Guild Diário" size="small" value="0" data-tool="xp.rank" hint="Só para quem foi escalado.">
+                      <wa-option value="0">Nenhum</wa-option>
+                      <wa-option value="10">1º lugar (+10%)</wa-option>
+                      <wa-option value="9">2º lugar (+9%)</wa-option>
+                      <wa-option value="8">3º lugar (+8%)</wa-option>
+                      <wa-option value="7">4º lugar (+7%)</wa-option>
+                      <wa-option value="6">5º lugar (+6%)</wa-option>
+                      <wa-option value="5">6º lugar (+5%)</wa-option>
+                      <wa-option value="4">7º lugar (+4%)</wa-option>
+                      <wa-option value="3">8º lugar (+3%)</wa-option>
+                      <wa-option value="2">9º lugar (+2%)</wa-option>
+                      <wa-option value="1">10º para baixo (+1%)</wa-option>
+                    </wa-select>
+                    <wa-input label="Boss Raid (%)" type="number" size="small" min="0" max="5" step="0.5" placeholder="0" data-tool="xp.raid" hint="Até +5%. Derrubado: 5. Sobrou 30%: 3,5."></wa-input>
+                  </div>
+                </div>
+                <div class="calc-group"><span class="label">Jogo e lives</span>
+                  <wa-checkbox size="small" data-tool="xp.sac">Boost do Sacrifício (+20%)</wa-checkbox>
+                  <wa-checkbox size="small" data-tool="xp.tw">Bônus de XP da live na Twitch (+15%)</wa-checkbox>
+                  <wa-checkbox size="small" data-tool="xp.kick">Bônus de XP da live na Kick (+15%)</wa-checkbox>
+                  <wa-input label="Raid Gigantamax (%)" type="number" size="small" min="0" max="20" placeholder="0" data-tool="xp.gmax" hint="Até +20%. Derrubado: 20. Metade da vida: 12."></wa-input>
+                </div>
+                <wa-input label="XP por abate da hunt (opcional)" type="number" size="small" min="0" placeholder="ex.: 19342" data-tool="xp.base" hint="Com ele, a conta mostra o XP de cada abate. A hunt de nível 200 paga 19.342."></wa-input>
+              </div>
+            </wa-card>
+            <wa-card>
+              <div slot="header" class="game-head"><h2>Resultado</h2></div>
+              <div id="calc-xp"></div>
+            </wa-card>
+          </div>
+        </div>
+
+        <!-- Sacrifício: pontos por Nota e níveis do guia "Sacrifício" -->
+        <div class="calc-pane" data-calc-pane="sacrifice" hidden>
+          <div>
+            <h2><wa-icon name="bone"></wa-icon>Sacrifício</h2>
+            <p class="meta" style="margin:0">O resgate paga só o maior nível que a barra alcançou e zera o resto. Veja quanto você perde resgatando agora e quanto falta para o próximo nível, como no guia <b>Sacrifício</b>.</p>
+          </div>
+          <div class="calc-grid">
+            <wa-card>
+              <div slot="header" class="game-head"><h2>A barra</h2></div>
+              <div class="calc-form">
+                <wa-input label="Pontos na barra agora" type="number" size="small" min="0" max="1000" placeholder="0" data-tool="sac.now"></wa-input>
+                <wa-input label="Notas dos pokémons que vão ao altar (opcional)" size="small" placeholder="ex.: 4,2  3,8  5,1" data-tool="sac.notas" hint="Separe por espaço. Conta o décimo de baixo: 3,59 vale como 3,5. Abaixo de 3,5 não entra."></wa-input>
+                <wa-input label="Ossos do Sacrifício (opcional)" type="number" size="small" min="0" placeholder="0" data-tool="sac.bones" hint="Cada Osso põe 100 pontos."></wa-input>
+              </div>
+            </wa-card>
+            <wa-card>
+              <div slot="header" class="game-head"><h2>Resultado</h2></div>
+              <div id="calc-sacrifice"></div>
+            </wa-card>
+          </div>
+        </div>
+
+        <!-- Taxas: Mercado da Comunidade (guia "Mercado da Comunidade") e Banco (guia "Gold") -->
+        <div class="calc-pane" data-calc-pane="fees" hidden>
+          <div>
+            <h2><wa-icon name="coins"></wa-icon>Taxas</h2>
+            <p class="meta" style="margin:0">Quanto cai para você numa venda no Mercado da Comunidade (RMT) e quanto o Banco queima ao mandar Coins. A comissão sai de quem vende, só quando a venda acontece.</p>
+          </div>
+          <div class="calc-grid">
+            <wa-card>
+              <div slot="header" class="game-head"><h2>Mercado da Comunidade</h2></div>
+              <div class="calc-form">
+                <wa-select label="O que você vende" size="small" value="pokeGems" data-tool="tax.kind">
+                  <wa-option value="itemCoins">Item em Coins (15%)</wa-option>
+                  <wa-option value="pokeCoins">Pokémon em Coins (15%)</wa-option>
+                  <wa-option value="itemGems">Item em Gemas (15%)</wa-option>
+                  <wa-option value="pokeGems">Pokémon em Gemas (13%, 10% e 7,5% por faixa)</wa-option>
+                </wa-select>
+                <div class="calc-pair">
+                  <wa-input label="Preço" type="number" size="small" min="0" placeholder="0" data-tool="tax.price" hint="O preço é por unidade."></wa-input>
+                  <wa-input label="Dias de vitrine" type="number" size="small" min="1" max="30" placeholder="1" data-tool="tax.days" hint="Só pokémon: 100.000 Coins por dia, pagos na hora."></wa-input>
+                </div>
+                <div id="calc-fees"></div>
+              </div>
+            </wa-card>
+            <wa-card>
+              <div slot="header" class="game-head"><h2>Banco</h2></div>
+              <div class="calc-form">
+                <wa-input label="Coins para mandar a outro treinador" type="number" size="small" min="0" placeholder="0" data-tool="tax.bank" hint="O Banco fica na Mochila."></wa-input>
+                <div id="calc-bank"></div>
+              </div>
+            </wa-card>
+          </div>
         </div>
       </section>
 
@@ -3129,11 +3310,183 @@
   });
   renderCalc();
 
+  // ---------- Calculadora: Captura, XP, Sacrifício e Taxas (números dos guias do pokeidleguide.io, 17 a 20/11/2026) ----------
+
+  // Chance por corpo caído, do guia "Captura e Pokébolas", na ordem 1º de três · meio · última (já com o piso de 0,30%).
+  const CAPTURE_BALLS = {
+    beast: { name: 'Beast Ball', rates: [2.93, 2.35, 1.88], gold: 0 },
+    ultra: { name: 'Ultra Ball', rates: [1.46, 1.17, 0.94], gold: 130 },
+    super: { name: 'Super Ball', rates: [1.10, 0.88, 0.70], gold: 50 },
+    great: { name: 'Great Ball', rates: [0.73, 0.59, 0.47], gold: 20 },
+    poke: { name: 'Poke Ball', rates: [0.37, 0.30, 0.30], gold: 5 },
+  };
+  const CAPTURE_CAP = 10; // teto da chance, por cima de todos os bônus
+  const SHINY_ODDS = 24000; // 1 em 24.000 por arremesso, em toda hunt fora da Outland
+  const LIVE = 1.15; // cada bônus de live (Twitch ou Kick) e o Safari: +15%, multiplicando
+  // Pontos de cada Nota no altar, de 3,5 a 6,9 (guia "Sacrifício"); 7,0 ou mais enche a barra.
+  const SAC_POINTS = [10, 12, 14, 17, 20, 25, 30, 35, 42, 50, 60, 70, 80, 90, 100, 110, 125, 140, 155, 170,
+    190, 210, 235, 260, 290, 320, 360, 400, 450, 500, 560, 620, 700, 780, 870];
+  const SAC_LEVELS = [{ points: 50, hours: 8 }, { points: 125, hours: 24 }, { points: 250, hours: 60 }, { points: 500, hours: 144 }, { points: 1000, hours: 336 }];
+  const SAC_MAX = 1000;
+
+  const calcPct = (n) => `${fmtDec(n, n < 1 ? 3 : 2)}%`;
+  const calcX = (n) => `×${fmtDec(n, 2)}`;
+  const calcLine = (name, value, hl = false) => `<div class="calc-line${hl ? ' hl' : ''}"><span class="name">${name}</span><span class="num">${value}</span></div>`;
+  const calcHours = (h) => {
+    const d = Math.floor(h / 24), r = h % 24;
+    return [d && `${d} ${d === 1 ? 'dia' : 'dias'}`, r && `${r} h`].filter(Boolean).join(' e ');
+  };
+  // Nota no altar: conta o décimo de baixo (3,59 vale como 3,5). O 1e-9 evita 4,2 virar 4,1 pela conta em ponto flutuante.
+  function sacPoints(note) {
+    const tenth = Math.floor(note * 10 + 1e-9);
+    if (tenth < 35) return 0;
+    return tenth >= 70 ? SAC_MAX : SAC_POINTS[tenth - 35];
+  }
+
+  // O que foi escolhido em cada ferramenta fica guardado neste navegador, como as fichas.
+  const tools = {};
+  try { Object.assign(tools, JSON.parse(localStorage.getItem('calc.tools') || '{}')); } catch {}
+  let calcTool = 'compare';
+  try { calcTool = localStorage.getItem('calc.tool') || 'compare'; } catch {}
+  const toolNum = (key, max = Infinity) => Math.min(max, Math.max(0, Number(tools[key]) || 0));
+
+  function renderCapture() {
+    const ball = CAPTURE_BALLS[tools['cap.ball']] ?? CAPTURE_BALLS.beast;
+    const stage = Number(tools['cap.stage']) || 0;
+    const safari = !!tools['cap.safari'];
+    const prey = safari ? 0 : toolNum('cap.prey', 5); // o Prey não vale no Safari
+    const capMult = (tools['cap.boost'] ? 2 : 1) * (tools['cap.tw'] ? LIVE : 1) * (tools['cap.kick'] ? LIVE : 1) * (safari ? LIVE : 1) * (1 + prey * 0.02);
+    const base = ball.rates[stage];
+    const chance = Math.min(CAPTURE_CAP, base * capMult);
+    const bodies = 100 / chance;
+    const shinyMult = (tools['cap.lure'] ? 2 : 1) * (tools['cap.lureTw'] ? LIVE : 1) * (tools['cap.lureKick'] ? LIVE : 1) * (safari ? LIVE : 1);
+    const shinyOdds = SHINY_ODDS / shinyMult;
+    // O brilho sai no arremesso, mas só fica se a bola fechar: um Shiny capturado a cada (1 em N) ÷ chance.
+    const perShiny = shinyOdds / (chance / 100);
+    const notes = [
+      safari && tools['cap.prey'] > 0 && 'O Prey não vale dentro do Safari, então ficou de fora.',
+      chance >= CAPTURE_CAP && 'Bateu no teto de 10% por corpo.',
+      'Na Outland não sai Shiny.',
+    ].filter(Boolean);
+    setHTML($('calc-capture'), `<div class="calc-out">
+      <span class="big">${calcPct(chance)} por corpo · 1 Shiny a cada ~${fmt(Math.round(perShiny))} corpos</span>
+      <div>
+        ${calcLine('Chance de captura', calcPct(chance), true)}
+        ${calcLine(`Sem bônus, a ${ball.name} tem ${calcPct(base)}. Os bônus multiplicam por`, calcX(capMult))}
+        ${calcLine('Corpos por captura, em média', fmt(Math.round(bodies)))}
+        ${ball.gold ? calcLine('Gold em bolas por captura, em média', fmt(Math.round(bodies * ball.gold))) : calcLine('Gold por captura', 'só na Loja de Diamantes')}
+        ${calcLine('Shiny por arremesso', `1 em ${fmt(Math.round(shinyOdds))}`)}
+        ${calcLine('Corpos por Shiny capturado, em média', fmt(Math.round(perShiny)), true)}
+      </div>
+      <span class="meta">${notes.join(' ')}</span></div>`);
+  }
+
+  function renderXp() {
+    const guildPct = toolNum('xp.rank', 10) + toolNum('xp.raid', 5); // ranking e Boss Raid somam num percentual só
+    const shared = (tools['xp.vip'] ? 1.5 : 1) * (tools['xp.guild'] ? 1.1 : 1) * (1 + guildPct / 100) * (tools['xp.sac'] ? 1.2 : 1)
+      * (1 + toolNum('xp.gmax', 20) / 100) * (tools['xp.tw'] ? LIVE : 1) * (tools['xp.kick'] ? LIVE : 1) * (tools['xp.late'] ? 10 : 1);
+    const trainer = shared * (tools['xp.trainer'] ? 1.5 : 1);
+    const pokemon = shared * (tools['xp.pokemon'] ? 1.5 : 1);
+    const base = toolNum('xp.base');
+    const perKill = (m) => (base ? ` · ${fmt(Math.round(base * m))} por abate` : '');
+    setHTML($('calc-xp'), `<div class="calc-out">
+      <span class="big">Treinador ${calcX(trainer)} · Pokémon ${calcX(pokemon)}</span>
+      <div>
+        ${calcLine('Treinador', `${calcX(trainer)}${perKill(trainer)}`, true)}
+        ${calcLine('Pokémon de batalha', `${calcX(pokemon)}${perKill(pokemon)}`, true)}
+        ${guildPct ? calcLine('Ranking e Boss Raid da guild, somados', `+${fmtDec(guildPct, 1)}%`) : ''}
+      </div>
+      <span class="meta">${tools['xp.late'] ? 'O Boost dos Atrasados para no nível dos veteranos. ' : ''}A Casa e o Exp. Share não entram aqui: eles dão XP a mais para outro pokémon, sem mudar estes números.</span></div>`);
+  }
+
+  function renderSacrifice() {
+    const now = toolNum('sac.now', SAC_MAX);
+    const notes = (String(tools['sac.notas'] ?? '').match(/\d+(?:[.,]\d+)?/g) ?? []).map((s) => Number(s.replace(',', '.')));
+    const added = notes.reduce((t, n) => t + sacPoints(n), 0) + Math.floor(toolNum('sac.bones')) * 100;
+    const raw = now + added;
+    const bar = Math.min(SAC_MAX, raw);
+    const level = SAC_LEVELS.findLastIndex((l) => bar >= l.points);
+    const next = SAC_LEVELS[level + 1];
+    const got = SAC_LEVELS[level];
+    const list = notes.length
+      ? `<span class="meta">${notes.map((n) => { const p = sacPoints(n); return `${fmtDec(n, 2)} → ${p ? fmt(p) : 'não entra'}`; }).join(' · ')}</span>` : '';
+    setHTML($('calc-sacrifice'), `<div class="calc-out">
+      <span class="big">${got ? `Nível ${level + 1}: ${calcHours(got.hours)} de +20% de XP` : `Ainda não dá para resgatar (o Nível 1 pede ${SAC_LEVELS[0].points} pontos)`}</span>
+      <div>
+        ${calcLine('Pontos na barra', `${fmt(bar)} de ${fmt(SAC_MAX)}`, true)}
+        ${raw > SAC_MAX ? calcLine('Passam do topo e se perdem no altar', fmt(raw - SAC_MAX)) : ''}
+        ${got ? calcLine('Resgatando agora, você perde', bar > got.points ? `${fmt(bar - got.points)} pontos` : 'nada') : ''}
+        ${next ? calcLine(`Falta para o Nível ${level + 2} (${calcHours(next.hours)})`, `${fmt(next.points - bar)} pontos`) : ''}
+      </div>
+      ${list}
+      <span class="meta">Esperar compensa: o Nível 5 rende 33,6 h a cada 100 pontos, o Nível 1 só 16 h. O resgate soma ao boost que estiver valendo, até 30 dias.</span></div>`);
+  }
+
+  // Comissão do Pokémon em Gemas, por faixa como imposto de renda: 13% até 500, 10% de 500 a 5.000 e 7,5% acima.
+  const pokeGemsFee = (p) => 0.13 * Math.min(p, 500) + 0.10 * Math.min(Math.max(p - 500, 0), 4500) + 0.075 * Math.max(p - 5000, 0);
+
+  function renderFees() {
+    const kind = tools['tax.kind'] || 'pokeGems';
+    const price = toolNum('tax.price');
+    const isPoke = kind.startsWith('poke'), inGems = kind.endsWith('Gems');
+    const coin = inGems ? 'Gemas' : 'Coins';
+    const fee = Math.round(kind === 'pokeGems' ? pokeGemsFee(price) : price * 0.15);
+    const days = isPoke ? Math.min(30, Math.max(1, Math.floor(toolNum('tax.days')) || 1)) : 0;
+    const stay = days * 100000;
+    setHTML($('calc-fees'), price ? `<div>
+      ${calcLine('Comissão', `${fmt(fee)} ${coin} (${fmtDec(fee / price * 100, 1)}%)`)}
+      ${calcLine('Você recebe', `${fmt(price - fee)} ${coin}`, true)}
+      ${isPoke ? calcLine(`Vitrine de ${days} ${days === 1 ? 'dia' : 'dias'}, paga na hora`, `${fmt(stay)} Coins`) : ''}
+      ${isPoke && !inGems ? calcLine('Sobra, tirando a vitrine', `${fmt(price - fee - stay)} Coins`) : ''}
+    </div>${isPoke ? '<span class="meta">Os dias de vitrine não voltam se ele vender antes.</span>' : ''}` : '<div class="empty">Digite o preço para ver quanto cai para você.</div>');
+    const sent = toolNum('tax.bank');
+    setHTML($('calc-bank'), sent
+      ? `<div>${calcLine('O Banco queima (15%)', `${fmt(Math.round(sent * 0.15))} Coins`, true)}</div><span class="meta">O guia diz que o envio queima 15%, com mínimo de 1.000 Coins.</span>`
+      : '<div class="empty">Digite quantos Coins vai mandar.</div>');
+  }
+
+  const TOOL_RENDER = { capture: renderCapture, xp: renderXp, sacrifice: renderSacrifice, fees: renderFees };
+  function showCalcTool(tool) {
+    calcTool = (TOOL_RENDER[tool] || tool === 'compare') ? tool : 'compare';
+    $$('[data-calc-pane]').forEach((p) => (p.hidden = p.dataset.calcPane !== calcTool));
+    TOOL_RENDER[calcTool]?.();
+  }
+  // Põe nos campos o que estava guardado (atributo e propriedade: o componente pode ainda não ter carregado).
+  $$('[data-tool]').forEach((el) => {
+    const v = tools[el.dataset.tool];
+    if (el.localName === 'wa-checkbox') {
+      el.checked = !!v;
+      el.toggleAttribute('checked', !!v);
+    } else if (v !== undefined && v !== '') {
+      el.setAttribute('value', v);
+      el.value = v;
+    }
+  });
+  const toolGroup = $('calc-tool');
+  toolGroup.setAttribute('value', calcTool);
+  toolGroup.value = calcTool;
+  for (const type of ['input', 'change']) {
+    document.addEventListener(type, (e) => {
+      const t = e.target;
+      if (t === toolGroup && type === 'change') {
+        showCalcTool(t.value);
+        try { localStorage.setItem('calc.tool', calcTool); } catch {}
+        return;
+      }
+      const key = t.dataset?.tool;
+      if (!key) return;
+      tools[key] = t.localName === 'wa-checkbox' ? t.checked : t.value;
+      try { localStorage.setItem('calc.tools', JSON.stringify(tools)); } catch {}
+      TOOL_RENDER[calcTool]?.();
+    });
+  }
+  showCalcTool(calcTool);
+
   const titles = {
     visao:['Visão geral', 'Como estão as contas e quanto rendeu hoje'],
     twitch: ['Pokeidle', 'Pontos do canal nas lives dos parceiros da Twitch'],
     kick: ['Pokeidle', 'Pontos do canal nas lives dos parceiros da Kick'],
-    'pokeidle-calc': ['Pokeidle', 'Calculadora: qual dos dois pokémons rende mais no time'],
+    'pokeidle-calc': ['Pokeidle', 'Calculadora: comparar pokémons, captura e Shiny, XP, Sacrifício e taxas'],
     lolidle: ['LoLdle', 'Contas da Twitch no chat das lives dos parceiros'],
     'lolidle-kick': ['LoLdle', 'Pontos do canal nas lives dos parceiros da Kick'],
     onepiece: ['One Piece', 'Pontos do canal nas lives dos parceiros da Twitch'],
