@@ -2,6 +2,11 @@
 
 Tudo que muda para quem usa o IdleHub. O histórico do IdleLive avulso, de antes de entrar no IdleHub, está em [idlelive/CHANGELOG.md](idlelive/CHANGELOG.md).
 
+## 30/11/2026
+
+### Mudanças
+- O botão **Reiniciar servidor** saiu do topo do Painel, para ninguém parar os pontos das contas com um clique por engano. Ele continua em **Configurações → Geral** do Painel (**Reiniciar**).
+
 ## 29/11/2026
 
 ### Novidades
@@ -11,9 +16,10 @@ Tudo que muda para quem usa o IdleHub. O histórico do IdleLive avulso, de antes
 
 - **Ícone nas subpáginas**: ao criar ou editar uma subpágina (na janela do jogo, botão **Subpáginas** da conta), escolha um ícone para ela (votação, wiki, loja, ranking, eventos…). Ele aparece na aba, ao lado do nome. Subpáginas que já existiam ficam com o globo.
 - **Aviso de voto liberado**: se uma subpágina mostra quanto falta para votar de novo (ex.: "O próximo voto libera em 12 h 26 min"), o IdleHub guarda essa hora. Quando ela chega, a aba da subpágina fica amarela, com uma bolinha piscando, até você votar, e sai um aviso no Windows e na Atividade. Parando o mouse na aba, aparece quando é o próximo voto. Basta abrir a subpágina uma vez depois de votar: o IdleHub lembra mesmo fechando a aba ou o app.
-- **Calculadora do Pokeidle** (Painel → Pokeidle → **Calculadora**): cole a ficha de dois pokémons (botão **Copiar p/ ChatGPT** da ficha, no jogo) e veja qual vale mais a pena manter no time. A conta compara o ataque dos dois no mesmo nível, com potência, qualidade e IV, como no guia do pokeidleguide.io, e diz em que nível o melhor passa o que você já tem upado. Em cada pokémon, escolha se os golpes dele são **Físicos (ATK)** ou **Especiais (SP.ATK)**; no **Automático**, vale o maior dos dois. O que você colou e a escolha ficam guardados.
+- **Calculadora do Pokeidle** (Painel → Pokeidle → **Calculadora**): cole a ficha de dois pokémons (botão **Copiar p/ ChatGPT** da ficha, no jogo) e veja qual vale mais a pena manter no time. A conta compara o ataque dos dois no mesmo nível, com potência, qualidade e IV, como no guia do pokeidleguide.io, e diz em que nível o melhor passa o que você já tem upado. Em cada pokémon, escolha se os golpes dele são **Físicos (ATK)** ou **Especiais (SP.ATK)**; no **Automático**, vale o maior dos dois. O que você colou e a escolha ficam guardados. O ⓘ ao lado do título explica como a ficha é lida e como a conta é feita.
 
 ### Mudanças
+- No Painel, as barras de rolagem ficaram finas e discretas, sem as setas, com a cara do resto do app.
 - O **Cofre de logins** e o botão **Preencher login** saíram do app. Os logins que estavam guardados no cofre são apagados deste PC ao abrir esta versão; o login de cada conta continua salvo na sessão dela, como sempre. Se o jogo pedir login de novo, digite à mão.
 - As abas da conta (**Jogo** e as subpáginas) ficaram com cara de botão: cada uma com o ícone dela, mais espaço, cantos arredondados e o **×** de fechar mais fácil de ver ao passar o mouse.
 - Clicar num jogo na barra lateral agora mostra as contas dele lado a lado (o mosaico do jogo) e, ao mesmo tempo, abre a lista das contas dele na barra. Clicar de novo fecha a lista e continua no mosaico.
@@ -25,7 +31,7 @@ Tudo que muda para quem usa o IdleHub. O histórico do IdleLive avulso, de antes
 - Nas janelas (Configurações, Adicionar jogo, Extensões…), as explicações embaixo dos campos viraram um ícone de informação ao lado do nome: pare o mouse em cima para ler. As janelas ficaram mais curtas e os campos lado a lado, alinhados.
 - Na janela **Configurações**, uma linha fina separa cada seção (Watchdog, Desempenho, Comportamento…) e o título de cada uma ficou maior e laranja, para ficar mais fácil achar cada ajuste.
 - A lista de **Atalhos de teclado** saiu das Configurações. Os atalhos continuam funcionando.
-- O topo das telas ficou mais limpo: saíram os selos **rodando**, **dormindo**, **com problema** e **pesadas** (isso já aparece em cada conta e na barra lateral). Ficam só **RAM**, **App** e **CPU**, como texto simples, sem as bolhas. No Painel, o título agora é **IdleLive**, com uma bolinha verde ao lado quando ele está rodando (pare o mouse em cima para ler o status), e o topo mostra **Contas** e **App** no mesmo formato. Os botões **Recarregar página** e **Abrir no navegador** saíram do topo do Painel.
+- O topo das telas ficou mais limpo: saíram os selos **rodando**, **dormindo**, **com problema** e **pesadas** (isso já aparece em cada conta e na barra lateral). Ficam só **RAM**, **App** e **CPU**, como texto simples, sem as bolhas. No Painel, o título agora é **IdleLive**, com uma bolinha verde ao lado quando ele está rodando (pare o mouse em cima para ler o status), e o topo mostra **Contas** e **App** no mesmo formato. Os botões **Recarregar página**, **Abrir no navegador** e **Hub** (link para o pokeidleguide.io) saíram do topo do Painel.
 
 ### Correções
 - **Para quem mexe no código:** o IdleHub aberto junto com o Windows (rodando da pasta do código) abria fora do modo `npm run dev`, e o atalho de dev só mostrava essa janela, sem recarregar nada. Agora ele abre no modo dev, e abrir o atalho de dev com o app já aberto liga o modo na hora.

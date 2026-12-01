@@ -16,6 +16,8 @@
     --kick: #53fc18;
     --orange: #fc5e03;
     --live: #3ecf6e;
+    /* Barra de rolagem: fina, sem setas, com o "puxador" claro e discreto sobre o fundo escuro. */
+    --scrollbar-thumb: rgba(255, 255, 255, .16);
     /* Vermelho de erro: texto e ícones (--error-text), fundo de contador e aviso (--error-fill). */
     --error-text: #ff6b6b;
     --error-fill: #c62828;
@@ -236,6 +238,21 @@
   .game-head > wa-button { margin-left: auto; }
   .game-head .nav-svg { display: block; }
 
+  /* Rolagem fina em todo o painel. São propriedades herdadas, então valem também dentro dos componentes (ex.: o wa-textarea). */
+  html { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }
+
+  /* Ícone ⓘ com explicação no hover (wa-tooltip), igual ao .info-tip do IdleHub. */
+  .info-tip { font-size: 13px; color: var(--wa-color-text-quiet); cursor: help; }
+  .info-tip:hover, .info-tip:focus-visible { color: var(--brand-text); outline: none; }
+  /* Balão escuro como os cards (o padrão do Web Awesome é claro), com borda, sombra e destaques na cor da seção. */
+  wa-tooltip { --max-width: 280px; --background-color: var(--wa-color-surface-raised); --border-radius: 10px; }
+  wa-tooltip::part(body) {
+    background: var(--wa-color-surface-raised); color: var(--wa-color-text-normal);
+    border: 1px solid var(--wa-color-surface-border); border-radius: 10px; box-shadow: var(--wa-shadow-l);
+    padding: var(--wa-space-xs) var(--wa-space-s); font-size: 12px; line-height: 1.5;
+  }
+  wa-tooltip b { color: var(--brand-text); }
+
   /* Calculadora do Pokeidle: as duas fichas lado a lado (uma embaixo da outra no celular). */
   .calc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: var(--wa-space-m); }
   .calc-poke::part(body) { display: flex; flex-direction: column; gap: var(--wa-space-m); }
@@ -245,6 +262,8 @@
   .calc-sum { display: flex; flex-direction: column; gap: var(--wa-space-xs); }
   .calc-sum .who { font-weight: 700; }
   .calc-moves { display: flex; align-items: center; flex-wrap: wrap; gap: var(--wa-space-xs); }
+  .calc-moves .label { display: flex; align-items: center; gap: var(--wa-space-2xs); font-size: 13px; font-weight: 600; }
+  .calc-moves wa-select { width: min(100%, 220px); }
   .calc-stat { display: flex; align-items: baseline; gap: var(--wa-space-s); padding: var(--wa-space-xs) 0; border-bottom: 1px solid var(--wa-color-surface-border); }
   .calc-stat:last-child { border-bottom: none; }
   .calc-stat .name { font-weight: 600; width: 64px; flex: none; }
@@ -330,7 +349,7 @@
   .streak { color: var(--live); font-size: 11px; margin-left: var(--wa-space-2xs); vertical-align: 1px; }
   .help-btn::part(base) { padding: 0 var(--wa-space-2xs); height: 24px; color: var(--wa-color-text-quiet); }
   .help-btn:hover::part(base) { color: var(--brand-text); }
-  #farm-help { --width: min(680px, 94vw); }
+  #farm-help, #calc-help { --width: min(680px, 94vw); }
   .farm-help { font-size: 14px; line-height: 1.55; display: flex; flex-direction: column; gap: var(--wa-space-l); }
   .farm-help section { display: flex; flex-direction: column; gap: var(--wa-space-xs); }
   .farm-help h3 { margin: 0; font-size: 14px; display: flex; align-items: center; gap: var(--wa-space-xs); color: var(--brand-text); }
@@ -603,8 +622,6 @@
         <wa-button class="events-btn good" appearance="plain" size="small" data-action="events" data-kind="good" title="Baús, Momentos, raids, follows e resgates">
           <wa-icon name="gift" label="Baús, Momentos, raids, follows e resgates"></wa-icon><span class="events-count" data-events-count="good" hidden></span></wa-button>
         <wa-switch size="small" data-autostart>Iniciar com o Windows</wa-switch>
-        <wa-button variant="brand" appearance="outlined" size="small" data-restart hidden><wa-icon slot="start" name="rotate-right"></wa-icon>Reiniciar servidor</wa-button>
-        <wa-button variant="brand" size="small" href="https://pokeidleguide.io/#hunt" target="_blank"><wa-icon slot="end" name="arrow-up-right-from-square"></wa-icon>Hub</wa-button>
       </div>
     </header>
 
@@ -709,7 +726,8 @@
           <a href="#pokeidle-calc" class="brand-orange active"><wa-icon name="calculator"></wa-icon>Calculadora</a>
         </nav>
         <div>
-          <h2><wa-icon name="calculator"></wa-icon>Qual pokémon manter no time?</h2>
+          <h2><wa-icon name="calculator"></wa-icon>Qual pokémon manter no time?
+            <wa-button class="help-btn" appearance="plain" size="small" data-action="calc-help" title="Como a calculadora lê as fichas e compara"><wa-icon name="circle-info" label="Como funciona"></wa-icon></wa-button></h2>
           <p class="meta" style="margin:0">No jogo, abra a ficha de cada pokémon, clique em <b>Copiar p/ ChatGPT</b> e cole aqui. A conta compara o ataque dos dois como se estivessem no mesmo nível, como no guia do pokeidleguide.io.</p>
         </div>
         <div class="calc-grid">
@@ -717,24 +735,28 @@
             <div slot="header" class="game-head"><span class="calc-tag">A</span><h2>Pokémon A</h2>
               <wa-button size="small" appearance="plain" data-action="calc-clear" data-calc="a">Limpar</wa-button></div>
             <wa-textarea rows="5" resize="vertical" size="small" data-calc-input="a" placeholder="Cole aqui a ficha do pokémon A"></wa-textarea>
-            <div class="calc-moves"><span class="meta">Golpes que ele usa</span>
-              <wa-radio-group orientation="horizontal" value="best" size="small" data-calc-stat="a">
-                <wa-radio appearance="button" value="best">Automático</wa-radio>
-                <wa-radio appearance="button" value="ATK">Físicos (ATK)</wa-radio>
-                <wa-radio appearance="button" value="SP.ATK">Especiais (SP.ATK)</wa-radio>
-              </wa-radio-group></div>
+            <div class="calc-moves"><span class="label">Golpes que ele usa
+                <wa-icon class="info-tip" id="calc-tip-a" name="circle-info" label="Mais informações" tabindex="0"></wa-icon></span>
+              <wa-select size="small" value="best" data-calc-stat="a">
+                <wa-option value="best">Automático</wa-option>
+                <wa-option value="ATK">Físicos (ATK)</wa-option>
+                <wa-option value="SP.ATK">Especiais (SP.ATK)</wa-option>
+              </wa-select></div>
+            <wa-tooltip for="calc-tip-a">Escolha pelos golpes que ele tem no jogo. <b>Físicos</b> usam o ATK, <b>Especiais</b> usam o SP.ATK. No <b>Automático</b>, vale o maior dos dois, que aparece em laranja.</wa-tooltip>
             <div id="calc-a"></div>
           </wa-card>
           <wa-card class="calc-poke">
             <div slot="header" class="game-head"><span class="calc-tag">B</span><h2>Pokémon B</h2>
               <wa-button size="small" appearance="plain" data-action="calc-clear" data-calc="b">Limpar</wa-button></div>
             <wa-textarea rows="5" resize="vertical" size="small" data-calc-input="b" placeholder="Cole aqui a ficha do pokémon B"></wa-textarea>
-            <div class="calc-moves"><span class="meta">Golpes que ele usa</span>
-              <wa-radio-group orientation="horizontal" value="best" size="small" data-calc-stat="b">
-                <wa-radio appearance="button" value="best">Automático</wa-radio>
-                <wa-radio appearance="button" value="ATK">Físicos (ATK)</wa-radio>
-                <wa-radio appearance="button" value="SP.ATK">Especiais (SP.ATK)</wa-radio>
-              </wa-radio-group></div>
+            <div class="calc-moves"><span class="label">Golpes que ele usa
+                <wa-icon class="info-tip" id="calc-tip-b" name="circle-info" label="Mais informações" tabindex="0"></wa-icon></span>
+              <wa-select size="small" value="best" data-calc-stat="b">
+                <wa-option value="best">Automático</wa-option>
+                <wa-option value="ATK">Físicos (ATK)</wa-option>
+                <wa-option value="SP.ATK">Especiais (SP.ATK)</wa-option>
+              </wa-select></div>
+            <wa-tooltip for="calc-tip-b">Escolha pelos golpes que ele tem no jogo. <b>Físicos</b> usam o ATK, <b>Especiais</b> usam o SP.ATK. No <b>Automático</b>, vale o maior dos dois, que aparece em laranja.</wa-tooltip>
             <div id="calc-b"></div>
           </wa-card>
         </div>
@@ -916,6 +938,50 @@
     <section>
       <h3><wa-icon name="clock"></wa-icon>A cada 24 h</h3>
       <p>O idlehub aceita um voto por conta a cada 24 h. O painel avisa quando cada nick libera de novo, contando da última vez que você abriu a página de voto.</p>
+    </section>
+  </div>
+</wa-dialog>
+
+<wa-dialog id="calc-help" label="Como funciona a calculadora" class="brand-orange" light-dismiss>
+  <div class="farm-help">
+    <section>
+      <h3><wa-icon name="file-lines"></wa-icon>O que ela lê da ficha</h3>
+      <p>A ficha é o texto do botão <b>Copiar p/ ChatGPT</b>, no jogo. Dela saem:</p>
+      <table>
+        <tr><td>Espécie</td><td>o nome do pokémon</td></tr>
+        <tr><td>Nível</td><td>usado só para comparar com o stat de hoje</td></tr>
+        <tr><td>Potência</td><td>P1 ×1 · P2 ×1,05 · P3 ×1,1 · P4 ×1,25 · P5 ×2</td></tr>
+        <tr><td>Qualidade</td><td>de 0,8 a 1,8</td></tr>
+        <tr><td>Shiny</td><td>×3 se for</td></tr>
+        <tr><td>Tabela de stats</td><td>base, refino (se tiver), IV e stat atual do ATK e do SP.ATK</td></tr>
+      </table>
+      <p>Se faltar alguma coisa, aparece um aviso amarelo com a linha que ela não entendeu.</p>
+    </section>
+    <section>
+      <h3><wa-icon name="calculator"></wa-icon>O ataque no mesmo nível</h3>
+      <p>Para comparar pokémons de níveis diferentes, a conta tira o nível, como no guia do pokeidleguide.io. O número é o stat que ele teria no nível 100:</p>
+      <p><b>(base + refino + 2 × IV) × potência × qualidade<sup>0,8</sup> × shiny</b></p>
+      <p>A ficha não diz se o pokémon é lendário (×4) e às vezes não mostra o refino. Por isso a conta também confere o stat de hoje: se ele não bate com a fórmula, vale o valor do jogo e o card avisa "com refino ou lendário".</p>
+    </section>
+    <section>
+      <h3><wa-icon name="hand-fist"></wa-icon>Qual ataque entra</h3>
+      <ul>
+        <li><b>Físicos (ATK):</b> para quem só tem golpes físicos.</li>
+        <li><b>Especiais (SP.ATK):</b> para quem só tem golpes especiais.</li>
+        <li><b>Automático:</b> o maior dos dois. Pode errar quando o IV deixa o outro ataque maior que o dos golpes dele.</li>
+      </ul>
+      <p>O ataque usado aparece em laranja no card.</p>
+    </section>
+    <section>
+      <h3><wa-icon name="trophy"></wa-icon>O resultado</h3>
+      <ul>
+        <li>Ganha quem tem mais ataque no mesmo nível. Diferença menor que 2% é empate: fique com o que já está mais upado.</li>
+        <li>Se o vencedor ainda bate mais fraco hoje, ela mostra o nível em que ele alcança o outro: o stat de hoje do outro ÷ (o ataque do vencedor ÷ 100). Esse nível conta o outro parado onde está.</li>
+      </ul>
+    </section>
+    <section>
+      <h3><wa-icon name="circle-exclamation"></wa-icon>O que fica de fora</h3>
+      <p>O poder e o tipo dos golpes, a vantagem de tipo contra o inimigo, HP, defesa e velocidade. Para farm, o guia só olha o ataque.</p>
     </section>
   </div>
 </wa-dialog>
@@ -2541,6 +2607,7 @@
     }
     if (action === 'add-channel') addChannel(platform);
     if (action === 'farm-help') $('farm-help').open = true;
+    if (action === 'calc-help') $('calc-help').open = true;
     if (action === 'vote-help') $('vote-help').open = true;
     if (action === 'points-expand') {
       dialogAccount = { platform, key };
@@ -2792,9 +2859,6 @@
       return `<wa-callout variant="warning" size="small"><wa-icon slot="icon" name="circle-exclamation"></wa-icon><div>${esc(p.error)}${odd}</div></wa-callout>`;
     }
     const used = calcPick(p, mode);
-    const why = mode === 'best'
-      ? `Automático: usando o ${used}, o maior dos dois. Se os golpes dele forem do outro tipo, escolha acima.`
-      : `Usando o ${used}, dos golpes ${mode === 'ATK' ? 'físicos' : 'especiais'}.`;
     const info = [`Nv ${fmt(p.level)}`, `P${p.potency}`, `Qualidade ${fmtDec(p.quality, 3)}`, p.shiny && 'Shiny ✨', `multiplicador ${fmtDec(p.mult, 2)}x`].filter(Boolean).join(' · ');
     const rows = CALC_ATTACKS.map((s) => {
       const a = p.attack[s];
@@ -2802,7 +2866,7 @@
         <span class="num"><b>${fmt(Math.round(a.power))}</b> <span class="meta">no nível 100</span></span>
         <span class="meta num" style="margin-left:auto">hoje ${fmt(a.now)}${a.extra ? ' · com refino ou lendário' : ''}</span></div>`;
     }).join('');
-    return `<div class="calc-sum"><span class="who">${esc(p.name)}</span><span class="meta">${info}</span><div>${rows}</div><span class="meta">${why}</span></div>`;
+    return `<div class="calc-sum"><span class="who">${esc(p.name)}</span><span class="meta">${info}</span><div>${rows}</div></div>`;
   }
 
   function calcVerdict(a, b, modeA, modeB) {
@@ -2811,12 +2875,10 @@
     const pa = a.attack[sa].power, pb = b.attack[sb].power;
     const pct = Math.round((Math.max(pa, pb) / Math.min(pa, pb) - 1) * 100);
     const label = (p, key) => `<b>${esc(p.name)} (${key})</b>`;
-    const foot = '<span class="meta">Conta: (base + 2×IV) × potência × qualidade^0,8 × shiny, sem o nível, pelo ataque que os golpes de cada um usam. Não entram o poder e o tipo dos golpes, HP e defesa.</span>';
     if (pct < 2) {
       return `<wa-callout variant="neutral"><wa-icon slot="icon" name="scale-balanced"></wa-icon><div class="calc-win">
         <span class="big">Empate</span>
-        <span>${label(a, 'A')} e ${label(b, 'B')} têm praticamente o mesmo ataque no mesmo nível (<span class="num">${fmt(Math.round(pa))}</span> e <span class="num">${fmt(Math.round(pb))}</span>). Fique com o que já está mais upado.</span>
-        ${foot}</div></wa-callout>`;
+        <span>${label(a, 'A')} e ${label(b, 'B')} têm praticamente o mesmo ataque no mesmo nível (<span class="num">${fmt(Math.round(pa))}</span> e <span class="num">${fmt(Math.round(pb))}</span>). Fique com o que já está mais upado.</span></div></wa-callout>`;
     }
     const aWins = pa > pb;
     const [win, lose, kw, kl, sw, sl, pw, pl] = aWins ? [a, b, 'A', 'B', sa, sb, pa, pb] : [b, a, 'B', 'A', sb, sa, pb, pa];
@@ -2831,8 +2893,7 @@
       <ul>
         <li>No mesmo nível, o ${label(win, kw)} tem <b>${pct}% mais ataque</b>: <span class="num">${fmt(Math.round(pw))}</span> de ${sw} contra <span class="num">${fmt(Math.round(pl))}</span> de ${sl} do ${label(lose, kl)}.</li>
         <li>${today}</li>
-      </ul>
-      ${foot}</div></wa-callout>`;
+      </ul></div></wa-callout>`;
   }
 
   // O que foi colado e o tipo de golpe de cada um ficam guardados neste navegador, para não sumir ao trocar de página ou recarregar.

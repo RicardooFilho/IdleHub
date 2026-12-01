@@ -191,7 +191,7 @@ Ao passar de `maxAccounts`, o IdleHub avisa com o `banWarning` e pede confirmaç
 
 - Roda num processo separado (`utilityProcess`), na porta **3000**, com
   `IDLELIVE_EMBEDDED=1`: a atualização própria e o "Iniciar com o Windows" do IdleLive
-  ficam desligados, porque o IdleHub cuida disso. "Reiniciar servidor" funciona.
+  ficam desligados, porque o IdleHub cuida disso. O "Reiniciar" (em Configurações → Geral do Painel) funciona.
 - Se ele cair, o IdleHub abre de novo sozinho. Os jogos não são afetados.
 - Os dados (tokens da Twitch/Kick, canais, histórico) ficam em `%APPDATA%/IdleHub/idlelive`,
   **nunca** na pasta do projeto nem no git.

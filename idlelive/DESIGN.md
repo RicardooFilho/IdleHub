@@ -6,6 +6,7 @@ Como o painel (`public/index.html`) é desenhado. Estas regras descrevem o que o
 
 - Tema escuro fixo (`<html class="wa-dark">`). Fundo da página: `--wa-color-surface-lowered`; cards e menu: `--wa-color-surface-default`; bordas: `--wa-color-surface-border`.
 - Texto secundário (dicas, datas, rótulos) usa `--wa-color-text-quiet`, de preferência pela classe `.meta` (12px).
+- Barra de rolagem fina e sem setas em todo o painel (`scrollbar-width: thin` e `scrollbar-color: var(--scrollbar-thumb) transparent` no `html`). Como são herdadas, valem também dentro dos componentes (ex.: `wa-textarea`). Não use `::-webkit-scrollbar` para isso: ele é ignorado quando essas propriedades existem. Listas que rolam escondidas (`.scroll-list`) continuam sem barra.
 - Números que mudam (pontos, saldos, contagens) usam `font-variant-numeric: tabular-nums` e `fmt()` (separador de milhar do pt-BR).
 - Cantos: 8px em itens de menu e botões próprios, 10px em caixas de destaque, 16px na sidebar. Os componentes do Web Awesome ficam com o padrão deles.
 - Títulos: `h1` do cabeçalho em 20px; `h2` dos cards em 15px, com ícone ou logo à esquerda (`display: flex; gap: 8px`). Rótulos de grupo (`.nav-label`, `.ov-label`, `.event-day`) são 11px, maiúsculos e espaçados (`letter-spacing: .08em`).
@@ -112,6 +113,7 @@ Todo espaço (`gap`, `padding`, `margin`) vem da escala do Web Awesome, que anda
 
 - Confirmação: sempre `ask({ title, text, ok, danger, brand, summary, alt })`, nunca `confirm()` ou `alert()` do navegador. O título é uma pergunta curta ("Remover fulano?"); o texto diz o que acontece e se dá para voltar atrás ("Dá para adicionar de novo depois."); o botão repete o verbo ("Remover", não "OK").
 - Ajuda "Como funciona": `wa-dialog` com `light-dismiss`, largura `min(680px, 94vw)`, aberta por um `.help-btn` ⓘ ao lado do título. O conteúdo usa `.farm-help`: blocos `<section>` com `<h3>` (ícone + frase) e parágrafos curtos.
+- Explicação curta de um campo (o que cada opção de um seletor faz): ícone `circle-info` com a classe `.info-tip` ao lado do nome do campo e o texto num `<wa-tooltip for="…">`, como no IdleHub. O balão é escuro como os cards (`--wa-color-surface-raised`, borda, cantos de 10px, 12px de texto), e o que estiver em `<b>` fica na cor da seção. Explicação longa vai na janela "Como funciona".
 - Toda janela tem `light-dismiss` (fecha clicando fora). Se ela precisar ser mais larga que o padrão, use `--width: min(<px>, 94vw)`, para caber no celular.
 
 ### Estados
