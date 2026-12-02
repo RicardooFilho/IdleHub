@@ -8,7 +8,7 @@ import { config, partnerChanges, kick, pointsAccounts, onepiece, digiidle, saveC
 import { fetchLive, fetchRewards, isNetworkError } from './src/twitch.js';
 import { fetchKickLive, fetchKickChannel, fetchKickRewards, resetKickToken } from './src/kick.js';
 import { installedBrowsers, browserName, listProfiles, openInProfile } from './src/browser.js';
-import { saveStats, pointsHistory } from './src/stats.js';
+import { saveStats, saveStatsAndExit, pointsHistory } from './src/stats.js';
 import { autostartEnabled, setAutostart } from './src/autostart.js';
 import { PointsMiner } from './src/points.js';
 import { KickMiner } from './src/kickpoints.js';
@@ -422,7 +422,7 @@ async function handleApi(req, res, url) {
     send(res, 200, { restarting: true });
     log('Reiniciando o servidor…');
     // O iniciar.bat abre o servidor de novo quando ele sai com esse código.
-    setTimeout(() => process.exit(RESTART_CODE), 300);
+    setTimeout(() => saveStatsAndExit(RESTART_CODE), 300);
     return;
   }
 
@@ -444,7 +444,7 @@ async function handleApi(req, res, url) {
     send(res, 200, { ...state(), updated: { ...result, restart } });
     if (restart) {
       log('Reiniciando para usar a versão nova…');
-      setTimeout(() => process.exit(RESTART_CODE), 300);
+      setTimeout(() => saveStatsAndExit(RESTART_CODE), 300);
     }
     return;
   }

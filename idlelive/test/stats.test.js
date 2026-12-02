@@ -19,7 +19,7 @@ fs.writeFileSync(statsFile, JSON.stringify({
   points: { '2026-01-01': { ana: { WATCH: { points: 7, count: 1 } } } },
 }));
 
-const { recordPoints, pointsHistory, saveStats } = await import('../src/stats.js');
+const { recordPoints, pointsHistory, saveStats, saveStatsAndExit } = await import('../src/stats.js');
 
 const RealDate = Date;
 
@@ -92,4 +92,32 @@ test('guarda só os últimos 30 dias', () => {
   assert.equal(days.length, 30);
   assert.equal(days[0], new RealDate(2026, 1, 1 + 69).toLocaleDateString('sv-SE'));
   assert.equal(pointsHistory().length, 30); // sem limite pedido, manda tudo o que guarda
+});
+
+test('saveStatsAndExit grava os pontos anotados antes de sair', () => {
+  fs.rmSync(statsFile, { force: true });
+  fixDay('2027-01-08');
+  recordPoints('ana', 'WATCH', 4);
+  const exits = [];
+  saveStatsAndExit(75, (code) => exits.push(code));
+  assert.deepEqual(exits, [75]);
+  assert.deepEqual(readSaved().points['2027-01-08'], { ana: { WATCH: { points: 4, count: 1 } } });
+});
+
+test('saveStatsAndExit sai mesmo se a gravação falhar', () => {
+  fixDay('2027-01-09');
+  recordPoints('ana', 'WATCH', 1);
+  // Uma pasta no lugar do .tmp faz a gravação falhar.
+  fs.rmSync(statsFile, { force: true });
+  fs.mkdirSync(`${statsFile}.tmp`);
+  const realError = console.error;
+  console.error = () => {};
+  const exits = [];
+  try {
+    saveStatsAndExit(75, (code) => exits.push(code));
+  } finally {
+    console.error = realError;
+    fs.rmdirSync(`${statsFile}.tmp`);
+  }
+  assert.deepEqual(exits, [75]);
 });

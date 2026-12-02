@@ -23,6 +23,17 @@ export function saveStats() {
   dirty = false;
 }
 
+// Reinício do painel: grava o que ainda está só na memória (até 1 minuto de pontos) antes de sair.
+// Se a gravação falhar, sai do mesmo jeito: o reinício não pode ficar preso.
+export function saveStatsAndExit(code, exit = process.exit) {
+  try {
+    saveStats();
+  } catch (err) {
+    console.error(`Erro ao salvar estatísticas antes de sair: ${err.message}`);
+  }
+  exit(code);
+}
+
 // Pontos ganhos por uma conta. Fica na memória e vai para o arquivo na gravação de cada minuto.
 export function recordPoints(login, reason, points) {
   const day = (stats.points[dayKey(new Date())] ??= {});

@@ -1,20 +1,22 @@
 // Chamadas à Twitch: login por código (Device Code Flow), tokens e status das lives.
 // Tudo usa o Client ID do app de TV da Twitch, porque a API interna (GQL) só aceita os apps da própria Twitch.
 import { sleep } from './human.js';
+import { fetchWithTimeout } from './http.js';
 
 const ID_URL = 'https://id.twitch.tv/oauth2';
 export const GQL_URL = 'https://gql.twitch.tv/gql';
 
 // Falha de rede (sem internet, DNS, conexão recusada…), e não uma resposta da Twitch.
-// O fetch do Node lança TypeError("fetch failed") com o motivo em `cause`.
-export const isNetworkError = (err) => err instanceof TypeError && /fetch failed/i.test(err.message);
+// O fetch do Node lança TypeError("fetch failed") com o motivo em `cause`. O prazo estourado (http.js) vale o mesmo,
+// inclusive quando estoura no meio da leitura da resposta (TimeoutError).
+export const isNetworkError = (err) => err?.name === 'TimeoutError' || (err instanceof TypeError && /fetch failed/i.test(err.message));
 export const TV_CLIENT_ID = 'ue6666qo983tsx6so1t0vnawi233wa';
 const STREAM_INFO_HASH = '198492e0857f6aedead9665c81c5a06d67b25b58034649687124083ff288597d';
 // Saldo e recompensas de um canal. Usado aqui sem login (só a loja) e em points.js com login (saldo e baú).
 export const CHANNEL_POINTS_HASH = '7fe050e3761eb2cf258d70ee1a21cbd76fa8cf3d7e7b12fc437e7029d446b5e3';
 
 async function postForm(url, params) {
-  const res = await fetch(url, { method: 'POST', body: new URLSearchParams(params) });
+  const res = await fetchWithTimeout(url, { method: 'POST', body: new URLSearchParams(params) });
   const text = await res.text();
   return { ok: res.ok, data: text ? JSON.parse(text) : {} };
 }
@@ -47,7 +49,7 @@ export async function waitDeviceToken(clientId, flow, isCancelled, scopes) {
 // Retorna os tokens novos, ou null se o refresh token foi recusado (aí só vinculando de novo).
 // Falhas de rede/servidor lançam erro, para não confundir uma queda de internet com token inválido.
 export async function refreshToken(clientId, token) {
-  const res = await fetch(`${ID_URL}/token`, {
+  const res = await fetchWithTimeout(`${ID_URL}/token`, {
     method: 'POST',
     body: new URLSearchParams({ client_id: clientId, grant_type: 'refresh_token', refresh_token: token }),
   });
@@ -58,7 +60,7 @@ export async function refreshToken(clientId, token) {
 
 // Retorna { login, user_id, expires_in } ou null se o token não vale mais.
 export async function validate(accessToken) {
-  const res = await fetch(`${ID_URL}/validate`, { headers: { Authorization: `OAuth ${accessToken}` } });
+  const res = await fetchWithTimeout(`${ID_URL}/validate`, { headers: { Authorization: `OAuth ${accessToken}` } });
   return res.ok ? res.json() : null;
 }
 
@@ -76,7 +78,7 @@ export async function fetchLive(logins) {
       variables: { channel },
       extensions: { persistedQuery: { version: 1, sha256Hash: STREAM_INFO_HASH } },
     }));
-    const res = await fetch(GQL_URL, { method: 'POST', headers: { 'Client-Id': TV_CLIENT_ID }, body: JSON.stringify(batch) });
+    const res = await fetchWithTimeout(GQL_URL, { method: 'POST', headers: { 'Client-Id': TV_CLIENT_ID }, body: JSON.stringify(batch) });
     if (!res.ok) throw new Error(`Twitch respondeu ${res.status}`);
     const results = await res.json();
     if (!Array.isArray(results)) throw new Error('resposta inesperada da Twitch');
@@ -107,7 +109,7 @@ export const toReward = (r) => ({
 // Loja de um canal: as recompensas que dão para resgatar com pontos, da mais barata para a mais cara.
 // Sem login, como a lista de lives: abrir a loja não usa nenhuma conta.
 export async function fetchRewards(login) {
-  const res = await fetch(GQL_URL, {
+  const res = await fetchWithTimeout(GQL_URL, {
     method: 'POST',
     headers: { 'Client-Id': TV_CLIENT_ID },
     body: JSON.stringify({ operationName: 'ChannelPointsContext', variables: { channelLogin: login }, extensions: { persistedQuery: { version: 1, sha256Hash: CHANNEL_POINTS_HASH } } }),

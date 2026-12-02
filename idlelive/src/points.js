@@ -3,6 +3,7 @@
 // Baseado no Twitch Channel Points Miner v2 (github.com/rdavydov/Twitch-Channel-Points-Miner-v2).
 // Usa a API interna (GQL) da Twitch, que só aceita tokens dos apps da própria Twitch, por isso o login é o do app de TV.
 import crypto from 'node:crypto';
+import { fetchWithTimeout } from './http.js';
 import { startDeviceFlow, waitDeviceToken, refreshToken, validate, revoke, isNetworkError, toReward, GQL_URL, CHANNEL_POINTS_HASH, TV_CLIENT_ID as CLIENT_ID } from './twitch.js';
 import { pointsAccounts, savePoints, MAX_ACCOUNTS } from './store.js';
 import { recordPoints } from './stats.js';
@@ -98,12 +99,12 @@ const site = { at: 0, spadeUrl: 'https://spade.twitch.tv/track', clientVersion: 
 async function updateSite() {
   if (Date.now() - site.at < SITE_INTERVAL) return;
   site.at = Date.now();
-  const page = await (await fetch('https://www.twitch.tv/', { headers: { 'User-Agent': PAGE_UA } })).text();
+  const page = await (await fetchWithTimeout('https://www.twitch.tv/', { headers: { 'User-Agent': PAGE_UA } })).text();
   const version = page.match(/window\.__twilightBuildID\s*=\s*"([0-9a-fA-F-]{36})"/)?.[1];
   if (version) site.clientVersion = version;
   const settingsUrl = page.match(/https:\/\/(?:static\.twitchcdn\.net|assets\.twitch\.tv)\/config\/settings.*?\.js/)?.[0];
   if (!settingsUrl) return;
-  const settings = await (await fetch(settingsUrl, { headers: { 'User-Agent': PAGE_UA } })).text();
+  const settings = await (await fetchWithTimeout(settingsUrl, { headers: { 'User-Agent': PAGE_UA } })).text();
   const spade = settings.match(/"spade_url":"(.*?)"/)?.[1];
   if (spade) site.spadeUrl = spade;
 }
@@ -435,7 +436,7 @@ export class PointsAccount {
   }
 
   async rawGql(operationName, variables, retry) {
-    const res = await fetch(GQL_URL, {
+    const res = await fetchWithTimeout(GQL_URL, {
       method: 'POST',
       headers: {
         Authorization: `OAuth ${this.account.accessToken}`,
@@ -468,21 +469,21 @@ export class PointsAccount {
     if (!signature || !value) throw new Error('a Twitch não liberou o vídeo');
 
     const headers = { 'User-Agent': TV_UA };
-    const master = await fetch(`https://usher.ttvnw.net/api/channel/hls/${live.name}.m3u8?${new URLSearchParams({ sig: signature, token: value })}`, { headers });
+    const master = await fetchWithTimeout(`https://usher.ttvnw.net/api/channel/hls/${live.name}.m3u8?${new URLSearchParams({ sig: signature, token: value })}`, { headers });
     // 404 = a live acabou e a lista de lives (lida a cada minuto) ainda não sabe. Não é erro: vem marcado para não ir ao painel.
     if (master.status === 404) throw Object.assign(new Error('a live acabou'), { ended: true });
     if (!master.ok) throw new Error(`lista de qualidades respondeu ${master.status}`);
     const playlistUrl = lastUrl(await master.text());
-    const playlist = await fetch(playlistUrl, { headers });
+    const playlist = await fetchWithTimeout(playlistUrl, { headers });
     if (!playlist.ok) throw new Error(`lista de vídeo respondeu ${playlist.status}`);
-    const segment = await fetch(lastUrl(await playlist.text()), { method: 'HEAD', headers });
+    const segment = await fetchWithTimeout(lastUrl(await playlist.text()), { method: 'HEAD', headers });
     if (!segment.ok) throw new Error(`pedaço do vídeo respondeu ${segment.status}`);
 
     const event = [{
       event: 'minute-watched',
       properties: { channel_id: live.channelId, broadcast_id: live.broadcastId, player: 'site', user_id: this.account.userId, live: true, channel: live.name },
     }];
-    const res = await fetch(site.spadeUrl, {
+    const res = await fetchWithTimeout(site.spadeUrl, {
       method: 'POST',
       headers,
       body: new URLSearchParams({ data: Buffer.from(JSON.stringify(event)).toString('base64') }),

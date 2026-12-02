@@ -1,6 +1,7 @@
 // Kick: a API oficial diz quais canais estão ao vivo (token de app, sem login de usuário);
 // a API do site (kick.com/api) dá os números do canal e da live, a conta e o saldo de pontos.
 import crypto from 'node:crypto';
+import { fetchWithTimeout } from './http.js';
 const TOKEN_URL = 'https://id.kick.com/oauth/token';
 const API_URL = 'https://api.kick.com/public/v1';
 
@@ -8,7 +9,7 @@ let appToken = null; // { token, expiresAt, clientId }
 
 async function getAppToken(clientId, clientSecret) {
   if (appToken && appToken.clientId === clientId && appToken.expiresAt > Date.now() + 60000) return appToken.token;
-  const res = await fetch(TOKEN_URL, {
+  const res = await fetchWithTimeout(TOKEN_URL, {
     method: 'POST',
     body: new URLSearchParams({ grant_type: 'client_credentials', client_id: clientId, client_secret: clientSecret }),
   });
@@ -28,7 +29,7 @@ export async function fetchKickLive({ clientId, clientSecret }, slugs) {
   for (let i = 0; i < slugs.length; i += 50) {
     const query = slugs.slice(i, i + 50).map((s) => `slug=${encodeURIComponent(s)}`).join('&');
     const request = async () =>
-      fetch(`${API_URL}/channels?${query}`, {
+      fetchWithTimeout(`${API_URL}/channels?${query}`, {
         headers: { Authorization: `Bearer ${await getAppToken(clientId, clientSecret)}` },
       });
     let res = await request();
@@ -59,7 +60,7 @@ class KickError extends Error {
 }
 
 async function siteGet(path, token) {
-  const res = await fetch(`${SITE_URL}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  const res = await fetchWithTimeout(`${SITE_URL}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
   if (res.status === 401) throw new KickError('token da Kick recusado', 401);
   if (res.status === 403) throw new KickError('a Kick bloqueou o pedido', 403);
   if (!res.ok) throw new KickError(`a Kick respondeu ${res.status}`, res.status);
@@ -99,7 +100,7 @@ export async function followKickChannel(slug, token) {
     return null; // sem a resposta, tenta seguir mesmo assim
   });
   if (me?.is_following) return false;
-  const res = await fetch(`${SITE_URL}${path}/follow`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+  const res = await fetchWithTimeout(`${SITE_URL}${path}/follow`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
   if (res.status === 401) throw new KickError('token da Kick recusado', 401);
   if (!res.ok) throw new KickError(`a Kick respondeu ${res.status}`, res.status);
   return true;
@@ -147,7 +148,7 @@ export function ulid(now = Date.now()) {
 // Resgata uma recompensa com a conta, com o mesmo corpo que o site manda: { transaction_id, message }.
 // A Kick explica a recusa no corpo da resposta ("message" e, na validação, "errors"); ela aparece como veio.
 export async function redeemKickReward(slug, rewardId, token, text = '') {
-  const res = await fetch(`${SITE_URL}/v2/channels/${encodeURIComponent(slug)}/rewards/${encodeURIComponent(rewardId)}/redeem`, {
+  const res = await fetchWithTimeout(`${SITE_URL}/v2/channels/${encodeURIComponent(slug)}/rewards/${encodeURIComponent(rewardId)}/redeem`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ transaction_id: ulid(), message: text }),
@@ -164,7 +165,7 @@ export async function redeemKickReward(slug, rewardId, token, text = '') {
 
 // Token da conexão de espectador (websockets.kick.com), ligado à conta e ao canal.
 export async function fetchViewerToken(token, { channelId, userId }) {
-  const res = await fetch('https://websockets.kick.com/viewer/v1/token', {
+  const res = await fetchWithTimeout('https://websockets.kick.com/viewer/v1/token', {
     headers: {
       Authorization: `Bearer ${token}`,
       'X-Client-Token': CLIENT_TOKEN,
