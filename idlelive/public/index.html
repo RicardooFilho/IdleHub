@@ -2386,7 +2386,7 @@
         ? `<wa-input class="qty" type="number" size="small" min="1" max="${most}" value="${canBuy ? qty : 1}" data-shop-qty="${esc(r.id)}"
             title="${canBuy ? (most > 1 ? `Quantas vezes resgatar (até ${most} com este saldo)` : 'O saldo desta conta paga só uma') : 'Não dá para resgatar agora'}" ${canBuy && most > 1 && !shop.busy ? '' : 'disabled'}></wa-input>` : '';
       return `<div class="reward ${r.paused || !r.inStock || onCooldown(r) ? 'unavailable' : ''}">
-        <div class="pic" ${r.color ? `style="background:${esc(r.color)}"` : ''}>${r.image ? `<img src="${esc(r.image)}" alt="">` : '<wa-icon name="gift"></wa-icon>'}</div>
+        <div class="pic" ${/^#[0-9a-f]{3,8}$/i.test(r.color || '') ? `style="background:${r.color}"` : ''}>${r.image ? `<img src="${esc(r.image)}" alt="">` : '<wa-icon name="gift"></wa-icon>'}</div>
         <div class="info">
           <span class="title">${esc(r.title)}</span>
           ${r.prompt ? `<span class="desc">${esc(r.prompt)}</span>` : ''}

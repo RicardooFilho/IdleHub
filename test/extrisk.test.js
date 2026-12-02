@@ -74,15 +74,18 @@ test('permissão desconhecida aparece com nível baixo', () => {
 
 test('compatibilidade: testada, comum, com popup e sem os recursos do Electron', () => {
   const id = 'mhnplloljgchpfpcpbhmcokmnefodjnh';
-  assert.equal(risk.compatibility(manifest(), id).level, 'tested');
-  assert.equal(risk.compatibility(manifest(), 'a'.repeat(32)).level, 'ok');
+  assert.equal(risk.compatibility(manifest(), id, 'store').level, 'tested');
+  // A key é pública: o mesmo id vindo de uma pasta não ganha o selo.
+  assert.equal(risk.compatibility(manifest(), id, 'folder').level, 'ok');
+  assert.equal(risk.compatibility(manifest(), id).level, 'ok');
+  assert.equal(risk.compatibility(manifest(), 'a'.repeat(32), 'store').level, 'ok');
   const popup = risk.compatibility({ manifest_version: 3, action: { default_popup: 'p.html' } }, 'x');
   // O popup abre numa janela própria (botão na conta aberta): não limita mais a extensão.
   assert.equal(popup.level, 'ok');
   assert.ok(popup.notes.some((n) => n.includes('botão da extensão')));
   assert.equal(risk.compatibility({ manifest_version: 3, options_page: 'o.html' }, 'x').level, 'limited');
   // Sem notificações a extensão costuma funcionar em parte; o painel lateral abre numa janela.
-  const notif = risk.compatibility(manifest({ permissions: ['notifications', 'storage'], background: { service_worker: 'sw.js' } }), id);
+  const notif = risk.compatibility(manifest({ permissions: ['notifications', 'storage'], background: { service_worker: 'sw.js' } }), id, 'store');
   assert.equal(notif.level, 'limited');
   const panel = risk.compatibility({ manifest_version: 3, permissions: ['sidePanel', 'storage'], side_panel: { default_path: 'p.html' } }, 'x');
   assert.equal(panel.level, 'ok');
@@ -158,4 +161,23 @@ test('diferença entre versões: permissão ou site novo pede confirmação', ()
   assert.deepEqual(d.files, { added: ['novo.js'], removed: ['content.js'], changed: [] });
   assert.equal(d.from, '1.0.0');
   assert.equal(d.to, '2.0.0');
+});
+
+test('o resumo só dá o selo de testada para extensão da loja', () => {
+  const id = risk.TESTED && Object.keys(risk.TESTED)[0];
+  const m = manifest();
+  const analysis = risk.analyzeManifest(m, { gameHosts: HOSTS });
+  const code = { hosts: [], net: {}, auto: {} };
+  const sum = (source) => risk.buildSummary({ manifest: m, id, analysis, code, gameHosts: HOSTS, source }).compat.level;
+  assert.equal(sum('store'), 'tested');
+  assert.equal(sum('folder'), 'ok');
+});
+
+test('recusa caminho com ".." no popup (MV2 e MV3) e no painel lateral', () => {
+  for (const over of [
+    { side_panel: { default_path: '../x.html' } },
+    { browser_action: { default_popup: '../x.html' } },
+    { action: { default_popup: '../x.html' } },
+  ]) assert.ok(analyze(over).errors.some((e) => e.includes('caminho de arquivo inválido')), JSON.stringify(over));
+  assert.deepEqual(analyze({ side_panel: { default_path: 'p.html' }, browser_action: { default_popup: 'p.html' } }).errors, []);
 });

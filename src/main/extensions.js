@@ -214,13 +214,13 @@ class ExtensionStore {
       const id = idFromKey(Buffer.from(key, 'base64'));
       if (forId && id !== forId) throw new Error('Essa não é a mesma extensão que está instalada.');
       const fileMap = fileHashes(dir);
-      const summary = this.inspect(dir, manifest, id, fileMap);
+      const summary = this.inspect(dir, manifest, id, fileMap, source);
       const p = { token, dir, id, manifest, key, source, crxSha256: crxSha256 || null, hash: treeHash(fileMap), fileMap, summary, forId: forId || null };
       if (forId) {
         const rec = this.items()[forId];
         const cur = this.dirOf(rec);
         const oldMap = fileHashes(cur);
-        const oldSum = this.inspect(cur, readManifest(cur), forId, oldMap);
+        const oldSum = this.inspect(cur, readManifest(cur), forId, oldMap, rec.source);
         p.diff = risk.diffVersions(oldSum, summary, oldMap, fileMap);
         p.same = p.hash === rec.current.hash;
       }
@@ -233,10 +233,10 @@ class ExtensionStore {
     }
   }
 
-  inspect(dir, manifest, id, fileMap) {
+  inspect(dir, manifest, id, fileMap, source) {
     const hosts = this.gameHosts();
     const analysis = risk.analyzeManifest(manifest, { gameHosts: hosts, files: [...fileMap.keys()] });
-    return risk.buildSummary({ manifest, id, analysis, code: scanDir(dir, fileMap.keys()), gameHosts: hosts });
+    return risk.buildSummary({ manifest, id, analysis, code: scanDir(dir, fileMap.keys()), gameHosts: hosts, source });
   }
 
   reply(p) {
@@ -458,7 +458,7 @@ class ExtensionStore {
         } catch {}
         return {
           id: r.id, name: r.name, source: r.source, version: r.current.version, hash: r.current.hash, installedAt: r.installedAt,
-          risk: r.risk, compat: manifest ? risk.compatibility(manifest, r.id).level : r.compat, page: (manifest && risk.extensionPage(manifest, (rel) => this.readExtFile(r, rel))?.kind) || null,
+          risk: r.risk, compat: manifest ? risk.compatibility(manifest, r.id, r.source).level : r.compat, page: (manifest && risk.extensionPage(manifest, (rel) => this.readExtFile(r, rel))?.kind) || null,
           accounts: [...r.accounts], previousVersion: r.previous?.version || null,
         };
       })

@@ -133,7 +133,7 @@ function analyzeManifest(manifest, { gameHosts = [], files = null } = {}) {
   for (const h of hostsOptional) if (!patternAllowed(h, gameHosts)) warnings.push(`Pode pedir acesso depois a outros sites (${h}).`);
 
   // Caminhos dos arquivos citados no manifest: sem "..", e têm de existir quando a lista de arquivos é conhecida.
-  const refs = [...scriptFiles, m.background?.service_worker, m.action?.default_popup, m.options_page, m.options_ui?.page].filter(Boolean);
+  const refs = [...scriptFiles, m.background?.service_worker, m.action?.default_popup, m.browser_action?.default_popup, m.side_panel?.default_path, m.options_page, m.options_ui?.page].filter(Boolean);
   for (const r of refs) if (badPath(r)) errors.push(`O manifest cita um caminho de arquivo inválido (${String(r).slice(0, 60)}).`);
   if (files) {
     const have = new Set(files);
@@ -184,7 +184,9 @@ function extensionPage(manifest, readText) {
 
 // level: 'tested' (testada no IdleHub), 'ok' (nada de estranho), 'limited' (parte só funciona por popup/opções),
 // 'incompatible' (usa o que o IdleHub não tem).
-function compatibility(manifest, id) {
+// A key do manifest é pública: quem instala por pasta pode copiar a de uma extensão testada e ganhar o mesmo id.
+// Por isso o selo só vale para o que veio da loja (source === 'store').
+function compatibility(manifest, id, source) {
   const m = manifest || {};
   const perms = [...(Array.isArray(m.permissions) ? m.permissions : []), ...(Array.isArray(m.optional_permissions) ? m.optional_permissions : [])];
   const missing = UNSUPPORTED.filter((p) => perms.includes(p));
@@ -200,7 +202,7 @@ function compatibility(manifest, id) {
   let level = 'ok';
   if (missing.length || (m.commands && Object.keys(m.commands).length)) level = 'incompatible';
   else if (options || partial.length) level = 'limited';
-  else if (TESTED[id]) level = 'tested';
+  else if (source === 'store' && TESTED[id]) level = 'tested';
   return { level, notes };
 }
 
@@ -232,7 +234,7 @@ function scanCode(files) {
 
 // ---------- resumo para a tela de risco ----------
 // `code` vem de scanCode. Devolve tudo que a tela precisa, em texto simples.
-function buildSummary({ manifest, id, analysis, code, gameHosts = [] }) {
+function buildSummary({ manifest, id, analysis, code, gameHosts = [], source }) {
   const sites = new Set(gameHosts.map(siteOf));
   const codeHosts = (code?.hosts || []).filter((h) => !sites.has(siteOf(h)));
   const automation = [];
@@ -266,7 +268,7 @@ function buildSummary({ manifest, id, analysis, code, gameHosts = [] }) {
     codeSites: codeHosts.slice(0, 15),
     network,
     automation,
-    compat: compatibility(manifest, id),
+    compat: compatibility(manifest, id, source),
     blocked: analysis.errors.length > 0,
   };
 }
