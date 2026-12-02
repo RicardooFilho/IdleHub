@@ -2,6 +2,20 @@
 
 Tudo que muda para quem usa o IdleHub. O histórico do IdleLive avulso, de antes de entrar no IdleHub, está em [idlelive/CHANGELOG.md](idlelive/CHANGELOG.md).
 
+## 02/12/2026
+
+### Correções
+- **Janelas e avisos**: ao cancelar e reabrir **Configurações** ou **Editar jogo**, os campos não guardam mais o que você tinha digitado e descartado. Avisos longos não ficam mais escondidos atrás das contas, as contas só reaparecem depois que a janela termina de fechar, e o menu do botão direito fecha quando você troca de conta pelo atalho. Fechar a janela no meio de um teste do Telegram ou do Discord não dá mais erro, e um erro inesperado mostra um aviso em vez de deixar o botão girando.
+- **Extensões e scripts**: o selo **Testada** só aparece para extensões instaladas pela loja. Se uma atualização de extensão ou script falhar na hora de gravar, a versão atual e a opção de voltar para a anterior continuam funcionando. Remover uma extensão agora a desliga das contas antes de apagar os arquivos, e um arquivo em uso não atrapalha mais a remoção. Scripts que pedem permissões com maiúsculas diferentes (ex.: `GM_getvalue`) passam a funcionar.
+- **Segurança**: scripts de usuário não conseguem mais falar com programas do seu próprio computador, como o Painel; um `@connect localhost` ou `127.0.0.1` bloqueia a instalação. O app só abre no navegador links da web (http e https), e a interface só carrega os arquivos dela.
+- **Painel (IdleLive)**:
+  - Importar os dados do IdleLive escolhendo a própria pasta do IdleHub agora é recusado com um aviso. Se a importação falhar no meio, tudo volta como estava e o Painel religa sozinho.
+  - O resgate automático da Kick não dá mais a live como resgatada quando a Kick está com problema temporário: ele tenta de novo mais tarde.
+  - Se a Twitch ou a Kick travarem sem responder, o Painel desiste depois de 30 segundos e tenta de novo, em vez de ficar parado. Ao reiniciar o Painel, os pontos do último minuto entram no histórico.
+  - Se a conta entrar em descanso ou perder o login enquanto espera para trocar de live, ela não abre mais a live escolhida antes.
+  - A Loja não perde mais o campo em que você está digitando a cada atualização, e o Painel volta a se atualizar sozinho se o servidor demorar para voltar depois de reiniciar.
+  - Os avisos dentro do IdleHub não falam mais em "janela preta" nem em `iniciar.bat`.
+
 ## 01/12/2026
 
 ### Novidades

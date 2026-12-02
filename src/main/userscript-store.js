@@ -550,7 +550,7 @@ class UserScriptStore {
     const refuse = (u) => (isLoopbackHost(u.hostname) ? { error: 'O IdleHub não deixa scripts falarem com programas do seu próprio computador. Pedido recusado.' } : this.connectAllowed(a.meta, u.hostname, page.hostname) ? null : { error: `O endereço ${u.hostname} não está no @connect do script. Pedido recusado.` });
     const refused = refuse(target);
     if (refused) {
-      this.problem(key, id, a.rec.name, `tentou falar com ${target.hostname}, que não está no @connect. Recusei.`);
+      this.problem(key, id, a.rec.name, isLoopbackHost(target.hostname) ? `tentou falar com ${target.hostname}, um endereço do seu próprio computador. Recusei.` : `tentou falar com ${target.hostname}, que não está no @connect. Recusei.`);
       return refused;
     }
     const base = `${key}|${id}|`;
@@ -582,7 +582,7 @@ class UserScriptStore {
           cur = new URL(res.headers.get('location'), cur);
           if (cur.protocol !== 'https:' && cur.protocol !== 'http:') return { error: 'O pedido foi redirecionado para um endereço que o IdleHub não aceita.' };
           const bad = refuse(cur);
-          if (bad) return bad; // a resposta nem é lida: o destino não está no @connect
+          if (bad) return bad; // a resposta nem é lida: o destino não está no @connect (ou é o próprio PC)
           if (res.status === 303 || ((res.status === 301 || res.status === 302) && m === 'POST')) {
             m = m === 'HEAD' ? 'HEAD' : 'GET';
             body = undefined;
