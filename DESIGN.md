@@ -61,7 +61,7 @@ Fora da escala só: bordas, tamanhos (larguras, alturas, ícones, fontes), a alt
 
 | O quê | Como |
 |---|---|
-| Dica ou informação numa janela | `<wa-callout variant="neutral" size="small">` com `<wa-icon slot="icon" name="circle-info">` |
+| Dica ou informação numa janela | `<wa-callout variant="neutral" size="s">` com `<wa-icon slot="icon" name="circle-info">` |
 | Resposta rápida de uma ação (salvo, erro) | `toast(msg)` (erro) ou `toast(msg, 'info')` |
 | O que aconteceu com as contas (recargas, logouts, alertas) | Lista de **Atividade** (sino), alimentada pelo `log()` do `AccountManager`, e notificação do Windows. Não crie outra lista. |
 

@@ -879,6 +879,8 @@ dlg().addEventListener('wa-hide', (e) => {
 });
 dlg().addEventListener('wa-after-hide', (e) => {
   if (e.target !== e.currentTarget) return;
+  // Esquece o HTML desenhado: reabrir a mesma janela redesenha os campos a partir do rascunho, sem sobras do que foi descartado.
+  dlg()._html = '';
   scheduleLayout();
   showAwayPending();
   // Veio das Configurações ver o resumo do dia: volta para elas, com o que já tinha sido digitado.
@@ -1101,7 +1103,7 @@ function pickNoteHtml(d, i) {
   if (!p || p.i !== i) return '';
   const w = d.watchers[i];
   const read = p.text ? `<b class="num">${esc(p.number != null && w.kind === 'number' ? fmt(p.number) : p.text)}</b>` : '<b>nada (vazio)</b>';
-  return `<wa-callout variant="${p.fragile ? 'warning' : 'success'}" size="small" class="pick-note"><wa-icon slot="icon" name="${p.fragile ? 'triangle-exclamation' : 'circle-check'}"></wa-icon>
+  return `<wa-callout variant="${p.fragile ? 'warning' : 'success'}" size="s" class="pick-note"><wa-icon slot="icon" name="${p.fragile ? 'triangle-exclamation' : 'circle-check'}"></wa-icon>
       O IdleHub leu ${read} na tela.
       ${w.kind === 'number' ? 'Ajuste a condição e o valor para o que você quer ser avisado.' : 'O alerta avisa quando este texto aparecer. Troque pelo texto que você espera ver.'}
       ${p.fragile ? 'Esse seletor depende da posição na página e pode parar de funcionar se o jogo mudar.' : ''}</wa-callout>`;
@@ -1251,12 +1253,12 @@ function discordHtml(d) {
         <span class="form-label">Avisos no celular</span>
         <p class="meta">Receba no celular os mesmos avisos do Windows: conta que caiu, alerta que disparou, sem internet. Escolha o Discord ou o Telegram (ou os dois).
           Não precisa de servidor: o IdleHub fala direto com eles. Aqui é o <b>Discord</b>.</p>
-        <wa-callout variant="neutral" size="small">
+        <wa-callout variant="neutral" size="s">
           <wa-icon slot="icon" name="circle-info"></wa-icon>
           Como pegar o link: no Discord, abra o canal e vá em <b>Configurações do canal → Integrações → Webhooks → Novo webhook</b>, depois clique em <b>Copiar URL do webhook</b> e cole abaixo.
           Quem tem esse link pode escrever no seu canal, então não mostre para ninguém. O IdleHub guarda o link criptografado neste PC.
         </wa-callout>
-        ${noCrypto ? `<wa-callout variant="warning" size="small"><wa-icon slot="icon" name="triangle-exclamation"></wa-icon>Este Windows não deixa o IdleHub guardar o link com segurança, então esse recurso não funciona aqui.</wa-callout>` : ''}
+        ${noCrypto ? `<wa-callout variant="warning" size="s"><wa-icon slot="icon" name="triangle-exclamation"></wa-icon>Este Windows não deixa o IdleHub guardar o link com segurança, então esse recurso não funciona aqui.</wa-callout>` : ''}
         <wa-input size="s" type="password" label="Link do webhook do Discord" data-remote-input="discord" autocomplete="off"
           placeholder="${dc.configured ? 'Link salvo (escondido). Cole outro para trocar.' : 'https://discord.com/api/webhooks/…'}"
           data-hint-keep hint="${dc.configured ? 'Configurado.' : 'Ainda não configurado.'}"></wa-input>
@@ -1281,14 +1283,14 @@ function telegramHtml(d) {
   return `<div class="form-block">
         <span class="form-label">Avisos no Telegram</span>
         <p class="meta">Os mesmos avisos numa conversa sua com um bot do Telegram, que só você usa.</p>
-        <wa-callout variant="neutral" size="small">
+        <wa-callout variant="neutral" size="s">
           <wa-icon slot="icon" name="circle-info"></wa-icon>
           <b>1.</b> No Telegram, abra o <b>@BotFather</b>, mande <b>/newbot</b> e escolha um nome para o bot.
           <b>2.</b> Copie o <b>token</b> que ele mostrar, cole abaixo e clique em <b>Salvar token</b>.
           <b>3.</b> Abra o seu bot no Telegram, mande <b>/start</b> e clique em <b>Procurar conversa</b>.
           Quem tem o token controla o bot, então não mostre para ninguém. O IdleHub guarda o token criptografado neste PC.
         </wa-callout>
-        ${noCrypto ? `<wa-callout variant="warning" size="small"><wa-icon slot="icon" name="triangle-exclamation"></wa-icon>Este Windows não deixa o IdleHub guardar o token com segurança, então esse recurso não funciona aqui.</wa-callout>` : ''}
+        ${noCrypto ? `<wa-callout variant="warning" size="s"><wa-icon slot="icon" name="triangle-exclamation"></wa-icon>Este Windows não deixa o IdleHub guardar o token com segurança, então esse recurso não funciona aqui.</wa-callout>` : ''}
         <wa-input size="s" type="password" label="Token do bot do Telegram" data-remote-input="telegram" autocomplete="off"
           placeholder="${tg.configured ? 'Token salvo (escondido). Cole outro para trocar.' : '123456789:AAH…'}"
           data-hint-keep hint="${hint}"></wa-input>
@@ -1372,7 +1374,7 @@ function awayHtml(s) {
   const intro = daily ? `Resumo das últimas ${esc(fmtDur(s.durationMs))} (${esc(since)}).` : `Você ficou fora por ${esc(fmtDur(s.durationMs))} (${esc(since)}).`;
   return `<div class="form">
       <p class="meta" style="margin:0">${intro}</p>
-      ${calm ? `<wa-callout variant="success" size="small"><wa-icon slot="icon" name="circle-check"></wa-icon>Tudo certo: nenhuma conta caiu nem pediu atenção ${daily ? 'nesse período' : 'nesse tempo'}.</wa-callout>` : ''}
+      ${calm ? `<wa-callout variant="success" size="s"><wa-icon slot="icon" name="circle-check"></wa-icon>Tudo certo: nenhuma conta caiu nem pediu atenção ${daily ? 'nesse período' : 'nesse tempo'}.</wa-callout>` : ''}
       <div class="away-stats">${stats.join('')}</div>
       ${attention}${detail}
     </div>
@@ -1736,7 +1738,19 @@ function perfHtml(d) {
 }
 
 // ---------------------------------------------------------------- ações
+// Qualquer erro inesperado vira um aviso (em vez de falhar calado) e o botão nunca fica preso carregando.
 async function onAction(act, el) {
+  try {
+    await runAction(act, el);
+  } catch (err) {
+    console.error(err);
+    toast('Algo deu errado. Tente de novo.');
+  } finally {
+    if (el.loading) el.loading = false;
+  }
+}
+
+async function runAction(act, el) {
   const key = el.dataset.key || el.closest('[data-key]')?.dataset.key;
   const id = el.dataset.id;
   switch (act) {
@@ -1822,10 +1836,12 @@ async function onAction(act, el) {
         return toast(tg ? 'Cole o token do bot do Telegram.' : 'Cole o link do webhook do Discord.');
       }
       collectSettings();
+      const m = S.modal;
       el.loading = true;
       const r = await api.remoteSet(ch, input.value);
       el.loading = false;
       if (!r.ok) return toast(r.error);
+      if (S.modal !== m) return; // a janela foi fechada enquanto salvava
       S.remote = r.status;
       S.config.settings = r.settings;
       S.modal.draft[tg ? 'notifyTelegram' : 'notifyDiscord'] = true;
@@ -1834,10 +1850,12 @@ async function onAction(act, el) {
     }
     case 'remote-find': {
       collectSettings();
+      const m = S.modal;
       el.loading = true;
       const r = await api.remoteFind('telegram');
       el.loading = false;
       if (!r.ok) return toast(r.error);
+      if (S.modal !== m) return; // a janela foi fechada enquanto procurava
       S.remote = r.status;
       S.config.settings = r.settings;
       S.modal.draft.notifyTelegram = !!r.settings.notifyTelegram;
@@ -1847,14 +1865,17 @@ async function onAction(act, el) {
     case 'remote-test': {
       const tg = el.dataset.channel === 'telegram';
       collectSettings();
+      const m = S.modal;
       el.loading = true;
       const r = await api.remoteTest(tg ? 'telegram' : 'discord');
       el.loading = false;
       if (tg && r.status) {
         S.remote = r.status; // o teste pode ter achado a conversa sozinho
         S.config.settings = r.settings;
-        S.modal.draft.notifyTelegram = !!r.settings.notifyTelegram;
-        renderModalBody();
+        if (S.modal === m) { // se a janela fechou no meio do teste, só o aviso abaixo
+          S.modal.draft.notifyTelegram = !!r.settings.notifyTelegram;
+          renderModalBody();
+        }
       }
       return r.ok ? toast(`Teste enviado! Veja ${tg ? 'a conversa com o bot no Telegram' : 'o canal no Discord'}.`, 'info') : toast(r.error);
     }
@@ -2265,15 +2286,23 @@ async function init() {
     if (head && !e.target.closest('wa-button') && S.view.kind !== 'focus') focusAccount(head.closest('[data-key]').dataset.key);
   });
   document.addEventListener('change', async (e) => {
+    try {
+      await onChange(e);
+    } catch (err) {
+      console.error(err);
+      toast('Algo deu errado. Tente de novo.');
+    }
+  });
+  async function onChange(e) {
     // Ícone da subpágina: o escolhido aparece no próprio seletor.
     const si = e.target.closest?.('[data-f="sub-icon"]');
     if (si) return si.querySelector('wa-icon[slot="start"]')?.setAttribute('name', si.value || 'globe');
     const sw = e.target.closest?.('[data-ext-account]');
     if (sw) {
-      const r = await api.extSetAccount(sw.dataset.extAccount, sw.dataset.key, sw.checked);
-      if (!r.ok) {
+      const r = await api.extSetAccount(sw.dataset.extAccount, sw.dataset.key, sw.checked).catch(() => null);
+      if (!r?.ok) {
         sw.checked = !sw.checked;
-        return toast(r.error);
+        return toast(r?.error || 'Algo deu errado. Tente de novo.');
       }
       S.ext = await api.extensionsList();
       updateAccCount(sw, S.ext);
@@ -2283,10 +2312,10 @@ async function init() {
     }
     const usw = e.target.closest?.('[data-us-account]');
     if (usw) {
-      const r = await api.usSetAccount(usw.dataset.usAccount, usw.dataset.key, usw.checked);
-      if (!r.ok) {
+      const r = await api.usSetAccount(usw.dataset.usAccount, usw.dataset.key, usw.checked).catch(() => null);
+      if (!r?.ok) {
         usw.checked = !usw.checked;
-        return toast(r.error);
+        return toast(r?.error || 'Algo deu errado. Tente de novo.');
       }
       S.us = await api.userscriptsList();
       updateAccCount(usw, S.us);
@@ -2301,7 +2330,7 @@ async function init() {
       renderModalBody();
     }
     if (S.modal?.kind === 'onboard' && f === 'on') e.target.closest('.pick').classList.toggle('off', !e.target.checked);
-  });
+  }
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && S.picking) return api.pickCancel(); // com o foco na interface; dentro do jogo quem trata é a página
     if (e.key === 'Escape' && !S.modal && !S.asking && S.view.kind === 'focus') onAction('back', document.body);
