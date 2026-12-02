@@ -147,6 +147,7 @@ class ExtensionStore {
     this.fetch = fetch;
     this.chromeVersion = chromeVersion;
     this.pending = new Map(); // token -> extensão analisada, esperando a confirmação da pessoa
+    this.trash = new Set(); // pastas de extensões removidas que ainda precisam ser apagadas
     rmDir(path.join(root, '.staging')); // sobras de uma análise que não foi confirmada
   }
 
@@ -359,8 +360,9 @@ class ExtensionStore {
     if (p.summary.blocked) return fail('A versão nova pede coisas que o IdleHub não aceita. Continuei na versão que você já tem.');
     try {
       const old = rec.previous;
+      const next = this.place(p); // se falhar, o registro continua como estava (a versão antiga e o "voltar" ficam intactos)
       rec.previous = rec.current;
-      rec.current = this.place(p);
+      rec.current = next;
       rec.name = p.summary.name;
       rec.risk = p.summary.risk;
       rec.compat = p.summary.compat.level;
@@ -388,9 +390,21 @@ class ExtensionStore {
     if (!rec) return fail('Extensão não encontrada.');
     const accounts = [...rec.accounts];
     delete items[rec.id];
-    rmDir(path.join(this.root, rec.id));
+    this.trash.add(path.join(this.root, rec.id)); // a pasta só some depois de descarregar a extensão das contas (purgeRemoved)
     this.saveConfig();
     return { ok: true, accounts };
+  }
+
+  // Apaga as pastas das extensões removidas. Chamar depois de descarregá-las das sessões (senão o Electron ainda
+  // está lendo os arquivos). Se não der para apagar (arquivo em uso), a extensão já saiu do app: fica na lista
+  // para tentar de novo na próxima remoção, sem quebrar nada.
+  purgeRemoved() {
+    for (const dir of [...this.trash]) {
+      try {
+        rmDir(dir);
+        this.trash.delete(dir);
+      } catch {}
+    }
   }
 
   // ----- por conta

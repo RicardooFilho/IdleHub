@@ -283,8 +283,9 @@ class UserScriptStore {
     if (p.summary.blocked) return fail('A versão nova pede coisas que o IdleHub não aceita. Continuei na versão que você já tem.');
     try {
       const old = rec.previous;
+      const next = this.place(p); // se falhar, o registro continua como estava (a versão antiga e o "voltar" ficam intactos)
       rec.previous = rec.current;
-      rec.current = this.place(p);
+      rec.current = next;
       rec.name = p.summary.name;
       rec.risk = p.summary.risk;
       rec.compat = p.summary.compat.level;

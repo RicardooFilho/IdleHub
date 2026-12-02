@@ -286,6 +286,11 @@ test('só existe o que o @grant pediu; o resto fica undefined', () => {
   assert.deepEqual(win.__r, ['function', 'undefined', 'undefined', 'undefined', 'undefined', 'object', 'object', 'undefined']);
 });
 
+test('@grant sem diferenciar maiúsculas: GM_getvalue libera GM_getValue (e GM.getvalue libera GM.getValue)', () => {
+  const { win } = gmPage(['@grant GM_getvalue', '@grant GM.SETVALUE'], 'window.__r = [typeof GM_getValue, typeof GM_setValue, typeof GM.setValue, typeof GM.getValue, typeof GM_xmlhttpRequest];');
+  assert.deepEqual(win.__r, ['function', 'undefined', 'function', 'undefined', 'undefined']);
+});
+
 test('GM.* devolve promessas', async () => {
   const { win, calls } = gmPage(['@grant GM.setValue', '@grant GM.getValue', '@grant GM.listValues'], `window.__p = GM.setValue('k', 'v').then(() => GM.getValue('k')).then((v) => [v, GM.listValues]);`);
   const [v] = await win.__p;

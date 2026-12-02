@@ -281,7 +281,7 @@ const sourceUrl = (name) => `idlehub-userscript/${String(name).replace(/[^\w.-]+
 // Fábrica autocontida (o texto dela vai para a página, como em selector.js): monta GM_* e GM.* sobre a ponte
 // `bridge` (só existe no mundo isolado do script). Os valores já vêm de fora; guardar é pedir ao processo principal.
 function createGmRuntime(bridge, init) {
-  const granted = new Set(init.grants);
+  const granted = new Set(init.grants.map((g) => String(g).toLowerCase())); // sem diferenciar maiúsculas, como o grantKey
   const values = new Map(Object.entries(init.values || {}));
   const listeners = new Map();
   let seq = 0;
@@ -422,9 +422,9 @@ function createGmRuntime(bridge, init) {
     registerMenuCommand: later(noop), unregisterMenuCommand: later(noop),
   };
   const api = { GM_info: init.info };
-  for (const k of Object.keys(legacy)) if (granted.has(k)) api[k] = legacy[k];
+  for (const k of Object.keys(legacy)) if (granted.has(k.toLowerCase())) api[k] = legacy[k];
   const GM = { info: init.info };
-  for (const k of Object.keys(modern)) if (granted.has(`GM.${k}`) || (k === 'xmlhttpRequest' && granted.has('GM.xmlHttpRequest'))) GM[k] = modern[k];
+  for (const k of Object.keys(modern)) if (granted.has(`gm.${k.toLowerCase()}`)) GM[k] = modern[k];
   api.GM = GM;
   return { api };
 }

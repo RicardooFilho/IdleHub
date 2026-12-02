@@ -317,6 +317,7 @@ class AccountManager {
         clearTimeout(rt.retryTimer);
         rt.retryTimer = setTimeout(() => {
           rt.retryTimer = null;
+          if (rt.status !== 'server-down' || !rt.view) return; // já recuperou, dormiu ou mudou: não faz nada
           this.loadFailed(rt);
         }, rt.pausedUntil - Date.now());
         return;
