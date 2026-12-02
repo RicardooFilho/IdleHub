@@ -255,6 +255,7 @@ export class PointsAccount {
     this.watching = [];
     this.refreshing = null;
     this.stopped = false;
+    this.sleep = sleep; // os testes trocam para não esperar de verdade no laço
     this.gqlFails = 0;
     this.gqlError = null;
     this.netFails = 0; // falhas seguidas por falta de internet (separadas das recusas da Twitch)
@@ -542,8 +543,10 @@ export class PointsAccount {
       if (!sameLives) {
         // Antes de trocar de live, espera um pouco, como alguém que demora para clicar.
         if (this.watching.length && names.length) {
-          await sleep(random(SWITCH_DELAY));
+          await this.sleep(random(SWITCH_DELAY));
           if (this.stopped) return;
+          // Na espera a conta pode ter entrado em descanso ou perdido o login: reavalia em vez de assistir a escolha antiga.
+          if (!this.farming) continue;
         }
         if (names.length) this.log(`assistindo ${names.map((n) => `#${n}`).join(' e ')}`);
         else if (this.watching.length && !this.wasResting) this.log('nenhuma live oficial para assistir agora');
@@ -554,7 +557,7 @@ export class PointsAccount {
       for (const name of names) if (!this.watching.includes(name)) this.channel(name).nextCheck = 0;
       this.watching = names;
       if (!targets.length) {
-        await sleep(WATCH_CYCLE);
+        await this.sleep(WATCH_CYCLE);
         continue;
       }
       await updateSite().catch((err) => this.report('bad', `erro ao ler a página da Twitch (${err.message})`));
@@ -568,7 +571,7 @@ export class PointsAccount {
           this.minuteFailed(live, err);
         }
         // Intervalo com uma variação aleatória de até 15%, para não ser sempre exato.
-        await sleep(Math.max(0, started + (WATCH_CYCLE / targets.length) * random([0.85, 1.15]) - Date.now()));
+        await this.sleep(Math.max(0, started + (WATCH_CYCLE / targets.length) * random([0.85, 1.15]) - Date.now()));
       }
     }
   }

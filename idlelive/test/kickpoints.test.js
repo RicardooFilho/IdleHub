@@ -500,6 +500,59 @@ test('autoRedeemNext: recusa da Kick fica no card e não insiste na mesma live; 
   assert.throws(() => acc.setAuto({ enabled: true, reward: '' }), /Escolha a recompensa/);
 });
 
+test('autoRedeemNext: erro temporário da Kick (5xx, 429) não gasta o resgate da live e tenta de novo; recusa real gasta', async () => {
+  for (const status of [500, 502, 429]) {
+    const { acc, redeemed } = autoSetup({ redeemStatus: status });
+    await acc.autoRedeemNext();
+    assert.equal(redeemed.length, 1, `status ${status}`);
+    assert.equal(acc.account.autoDone, undefined, `status ${status}`); // a live continua valendo
+    assert.ok(acc.nextAuto >= Date.now() + 10 * 60 * 1000 - 1000, `status ${status}`); // espera AUTO_RETRY, sem martelar a Kick
+    assert.ok(acc.state().auto.error, `status ${status}`);
+    acc.nextAuto = 0;
+    await acc.autoRedeemNext();
+    assert.equal(redeemed.length, 2, `status ${status}`); // tentou de novo
+  }
+  const { acc, redeemed } = autoSetup({ redeemStatus: 400 });
+  await acc.autoRedeemNext();
+  assert.deepEqual(acc.account.autoDone, ['55:auto1']);
+  acc.nextAuto = 0;
+  await acc.autoRedeemNext();
+  assert.equal(redeemed.length, 1);
+});
+
+// ---------- laço: alvo depois da espera de trocar de live ----------
+
+// Conta com um `resting` que muda e uma espera falsa: a 1ª espera (SWITCH_DELAY) roda `during`, a 2ª encerra o laço.
+const loopSetup = () => {
+  const acc = new KickAccount({ id: 11, username: 'kloop', token: 'tok' }, { log: () => {} });
+  const state = { resting: false };
+  Object.defineProperty(acc, 'resting', { get: () => state.resting });
+  acc.live = [{ slug: 'novo', channelId: 1, userId: 1, livestreamId: 1 }];
+  acc.all = ['novo'];
+  acc.lastWatched = ['antigo']; // já assistia outra live: a troca espera
+  const waits = [];
+  acc.sleep = async (ms) => {
+    waits.push(ms);
+    if (waits.length === 1) acc.during?.();
+    else acc.stopped = true;
+  };
+  return { acc, state, waits };
+};
+
+test('laço: descanso que começa durante a espera da troca não abre a live escolhida antes', async () => {
+  const { acc, state } = loopSetup();
+  acc.during = () => { state.resting = true; };
+  await acc.loop();
+  assert.equal(acc.watches.size, 0);
+});
+
+test('laço: conta que precisa vincular de novo durante a espera da troca não abre a live', async () => {
+  const { acc } = loopSetup();
+  acc.during = () => { acc.account.needsRelink = true; };
+  await acc.loop();
+  assert.equal(acc.watches.size, 0);
+});
+
 test('One Piece: até 2 contas da Kick, com acontecimentos marcados "One Piece:"', async () => {
   const { KickMiner } = await import('../src/kickpoints.js');
   const { kick } = await import('../src/store.js');

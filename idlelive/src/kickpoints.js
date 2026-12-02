@@ -219,6 +219,7 @@ export class KickAccount {
     this.nextAuto = 0;
     this.autoError = null;
     this.autoDelay = AUTO_DELAY; // os testes trocam por [0, 0]
+    this.sleep = sleep; // os testes trocam para não esperar de verdade no laço
   }
 
   log(msg) {
@@ -343,8 +344,10 @@ export class KickAccount {
       const added = targets.filter((t) => !this.watches.has(t.slug));
       if (added.length) {
         // Antes de trocar de live, espera um pouco, como alguém que demora para clicar.
-        if (this.watches.size || this.lastWatched) await sleep(random(SWITCH_DELAY));
+        if (this.watches.size || this.lastWatched) await this.sleep(random(SWITCH_DELAY));
         if (this.stopped) return;
+        // Na espera a conta pode ter entrado em descanso ou perdido o login: reavalia em vez de abrir a live escolhida antes.
+        if (!this.farming) continue;
         for (const live of added) {
           const watch = new KickWatch({ token: () => this.account.token, live, log: (m) => this.log(m), report: (...a) => this.report(...a), onAuthError: (err) => this.checkAuth(err).catch((e) => this.report('bad', `erro ao conferir o token (${e.message})`)) });
           this.watches.set(live.slug, watch);
@@ -358,7 +361,7 @@ export class KickAccount {
         else if (this.lastWatched?.length && !this.wasResting) this.log('nenhuma live parceira para assistir agora');
         this.lastWatched = names;
       }
-      await sleep(LOOP * random([0.85, 1.15]));
+      await this.sleep(LOOP * random([0.85, 1.15]));
     }
   }
 
@@ -487,8 +490,9 @@ export class KickAccount {
           this.autoError = err.message;
           gap = AUTO_RETRY;
           // Só uma recusa da própria Kick (limite por live, por exemplo) encerra esta live no modo "uma vez por live".
-          // Sem internet, token recusado ou saldo que mudou: tenta de novo mais tarde.
-          if (interval || !err.status || err.status === 401) return;
+          // Sem internet, token recusado, saldo que mudou ou erro temporário da Kick (5xx, 429): tenta de novo mais tarde
+          // (AUTO_RETRY, 10–15 min), sem gastar o resgate desta live.
+          if (interval || !err.status || err.status === 401 || err.status >= 500 || err.status === 429) return;
         }
         if (!interval) this.account.autoDone = [...(this.account.autoDone ?? []), mark].slice(-100);
         saveKick();
