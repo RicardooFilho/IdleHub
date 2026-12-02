@@ -166,6 +166,22 @@ const hasGrant = (meta, key) => meta.grants.some((g) => grantKey(g) === key);
 // ---------- análise antes de instalar ----------
 const HOST_RE = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$/;
 
+// Endereço da própria máquina. O IdleLive escuta em 127.0.0.1:3000 e os pedidos dos scripts saem do processo
+// principal (sem CORS nem checagem de Origin), então um script não pode nem tentar falar com ele.
+// Aceita o hostname como a URL o entrega ("[::1]", "127.1" já vira 127.0.0.1, "::ffff:127.0.0.1" vira "[::ffff:7f00:1]").
+function isLoopbackHost(host) {
+  const h = String(host || '').toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (h === 'localhost' || h.endsWith('.localhost')) return true;
+  const v4 = (a) => /^\d+\.\d+\.\d+\.\d+$/.test(a) && (a.startsWith('127.') || a === '0.0.0.0');
+  if (v4(h)) return true;
+  if (h === '::1' || h === '::') return true;
+  const mapped = /^::ffff:(?:(\d+\.\d+\.\d+\.\d+)|([0-9a-f]{1,4}):([0-9a-f]{1,4}))$/.exec(h);
+  if (!mapped) return false;
+  if (mapped[1]) return v4(mapped[1]);
+  const hi = parseInt(mapped[2], 16);
+  return hi >> 8 === 127 || (hi === 0 && parseInt(mapped[3], 16) === 0);
+}
+
 function analyze(meta, { gameHosts = [] } = {}) {
   const errors = [];
   const warnings = [];
@@ -190,6 +206,7 @@ function analyze(meta, { gameHosts = [] } = {}) {
   for (const c of meta.connects) {
     const h = c.toLowerCase();
     if (h === '*') errors.push('Pede para falar com qualquer site (@connect *). O IdleHub só aceita uma lista de endereços.');
+    else if (isLoopbackHost(h)) errors.push(`O @connect "${c.slice(0, 40)}" é um endereço do seu próprio computador. O IdleHub não deixa scripts falarem com programas locais (como o Painel).`);
     else if (h === 'self' || HOST_RE.test(h)) connects.push(h);
     else errors.push(`O @connect "${c.slice(0, 40)}" não é um endereço válido.`);
   }
@@ -447,6 +464,6 @@ function buildRun({ meta, code, values = {}, appVersion = '' }) {
 }
 
 module.exports = {
-  LIMITS, PARAMS, sha256, normalizeCode, parseMetadata, scriptId, parseMatch, matchesPattern, matchesGlob, isRegexInclude, includeAllowed,
+  LIMITS, PARAMS, sha256, normalizeCode, parseMetadata, scriptId, parseMatch, matchesPattern, matchesGlob, isRegexInclude, includeAllowed, isLoopbackHost,
   scriptMatches, isGoogleHost, grantKey, hasGrant, modeOf, analyze, buildSummary, lineDiff, createGmRuntime, buildRun, GRANTS, SUPPORTED,
 };
