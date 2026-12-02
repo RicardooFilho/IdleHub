@@ -19,6 +19,7 @@ const daily = require('./daily');
 const { ExtensionStore } = require('./extensions');
 const { UserScriptStore } = require('./userscript-store');
 const { createManualFetch } = require('./netfetch');
+const { resolveUiPath } = require('./uipath');
 
 // Pasta de dados alternativa (útil para testar sem mexer na sua config real).
 if (process.env.IDLEHUB_DATA) app.setPath('userData', process.env.IDLEHUB_DATA);
@@ -54,9 +55,9 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'idlehub', privileges: { standar
 
 function serveUi() {
   protocol.handle('idlehub', (req) => {
-    const rel = path.posix.normalize(decodeURIComponent(new URL(req.url).pathname).replace(/^\/+/, ''));
-    if (rel.startsWith('..') || !UI_ALLOWED.some((p) => rel.startsWith(p))) return new Response('Não encontrado', { status: 404 });
-    return net.fetch(pathToFileURL(path.join(APP_ROOT, rel)).toString());
+    const abs = resolveUiPath(new URL(req.url).pathname, APP_ROOT, UI_ALLOWED);
+    if (!abs) return new Response('Não encontrado', { status: 404 });
+    return net.fetch(pathToFileURL(abs).toString());
   });
 }
 
@@ -267,7 +268,8 @@ function createWindow() {
     }
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    // Só http(s) vai para o navegador: outros esquemas (file:, ms-…) poderiam abrir programas.
+    if (/^https?:/i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
 
