@@ -28,8 +28,21 @@ function portFree(port) {
   });
 }
 
+// Mesma pasta? No Windows, maiúsculas e minúsculas não diferenciam.
+function sameFolder(a, b) {
+  const norm = (p) => {
+    const r = path.resolve(p);
+    return process.platform === 'win32' ? r.toLowerCase() : r;
+  };
+  return norm(a) === norm(b);
+}
+
 class IdleLive {
-  constructor({ onChange = () => {}, onReady = () => {} } = {}) {
+  // fork e portFree podem ser trocados (só nos testes); o app usa o utilityProcess e a checagem real.
+  constructor({ onChange = () => {}, onReady = () => {}, fork = (...a) => utilityProcess.fork(...a), portFree: checkPort = portFree } = {}) {
+    this.fork = fork;
+    this.portFree = checkPort;
+    this.gen = 0; // sobe a cada stop(): um start() que ainda espera a porta percebe e desiste
     this.onChange = onChange;
     this.onReady = onReady;
     this.proc = null;
@@ -84,14 +97,16 @@ class IdleLive {
   async start() {
     clearTimeout(this.timer);
     if (this.proc || this.stopping) return;
+    const gen = this.gen;
     // Logo depois de reiniciar, o processo antigo ainda pode estar soltando a porta: espera um pouco antes
     // de concluir que é outro IdleLive aberto.
-    let free = await portFree(PORT);
-    for (let i = 0; !free && i < 10; i++) {
+    let free = await this.portFree(PORT);
+    for (let i = 0; !free && i < 10 && this.gen === gen; i++) {
       await new Promise((r) => setTimeout(r, 500));
-      free = await portFree(PORT);
+      free = await this.portFree(PORT);
     }
-    if (this.proc || this.stopping) return;
+    // stop() chamado enquanto esperava a porta vence: não sobe o processo.
+    if (this.proc || this.stopping || this.gen !== gen) return;
     if (!free) {
       // Normalmente é o IdleLive avulso (janela preta do iniciar.bat) aberto. Tenta de novo sozinho.
       this.setStatus('port-busy');
@@ -99,7 +114,7 @@ class IdleLive {
     }
     fs.mkdirSync(this.dataDir(), { recursive: true });
     this.setStatus('starting');
-    const proc = utilityProcess.fork(path.join(ROOT, 'server.js'), [], {
+    const proc = this.fork(path.join(ROOT, 'server.js'), [], {
       cwd: ROOT,
       stdio: 'pipe',
       serviceName: 'IdleLive',
@@ -127,6 +142,7 @@ class IdleLive {
 
   stop() {
     clearTimeout(this.timer);
+    this.gen++;
     const proc = this.proc;
     if (!proc) {
       this.setStatus('stopped');
@@ -134,13 +150,18 @@ class IdleLive {
     }
     this.stopping = true;
     return new Promise((resolve) => {
+      let finished = false;
+      let giveUp = null;
       const done = () => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(giveUp);
         this.stopping = false;
         resolve();
       };
       proc.once('exit', done);
       proc.kill();
-      setTimeout(done, 5000);
+      giveUp = setTimeout(done, 5000);
     });
   }
 
@@ -152,22 +173,45 @@ class IdleLive {
   // Copia os dados de uma pasta do IdleLive avulso (contas, tokens, canais, histórico).
   // O avulso precisa estar fechado: os dois renovando o mesmo token derrubariam as contas.
   async importFrom(folder) {
+    const dir = this.dataDir();
+    // Importar da própria pasta renomearia os arquivos e depois não teria o que copiar.
+    if (sameFolder(folder, dir)) return { ok: false, error: 'Essa já é a pasta do IdleLive no IdleHub. Escolha a pasta do IdleLive avulso.' };
     const found = DATA_FILES.filter((f) => fs.existsSync(path.join(folder, f)));
     if (!found.length) return { ok: false, error: 'Essa pasta não tem dados do IdleLive (points.json, kick.json…).' };
     await this.stop();
-    if (!(await portFree(PORT))) {
+    if (!(await this.portFree(PORT))) {
       await this.start();
       return { ok: false, error: 'O IdleLive avulso ainda está aberto. Feche a janela preta dele e tente de novo.' };
     }
-    const dir = this.dataDir();
-    fs.mkdirSync(dir, { recursive: true });
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    for (const f of DATA_FILES) {
-      const dest = path.join(dir, f);
-      // Guarda o que já existia, por segurança.
-      if (fs.existsSync(dest)) fs.renameSync(dest, `${dest}.antes-da-importacao-${stamp}`);
+    const renamed = []; // [original, cópia de segurança]
+    const copied = [];
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      for (const f of DATA_FILES) {
+        const dest = path.join(dir, f);
+        // Guarda o que já existia, por segurança.
+        if (!fs.existsSync(dest)) continue;
+        const backup = `${dest}.antes-da-importacao-${stamp}`;
+        fs.renameSync(dest, backup);
+        renamed.push([dest, backup]);
+      }
+      for (const f of found) {
+        const dest = path.join(dir, f);
+        copied.push(dest);
+        fs.copyFileSync(path.join(folder, f), dest);
+      }
+    } catch (e) {
+      // Desfaz tudo: o que já foi copiado sai e os dados antigos voltam, e o IdleLive religa com eles.
+      for (const dest of copied) {
+        try { fs.rmSync(dest, { force: true }); } catch {}
+      }
+      for (const [dest, backup] of renamed.reverse()) {
+        try { fs.renameSync(backup, dest); } catch {}
+      }
+      await this.start();
+      return { ok: false, error: `Não consegui importar (${e.code || e.message}). Seus dados do IdleHub continuam como estavam.` };
     }
-    for (const f of found) fs.copyFileSync(path.join(folder, f), path.join(dir, f));
     this.logs = [];
     await this.start();
     return { ok: true, files: found };
@@ -178,4 +222,4 @@ class IdleLive {
   }
 }
 
-module.exports = { IdleLive, DATA_FILES };
+module.exports = { IdleLive, DATA_FILES, sameFolder };
