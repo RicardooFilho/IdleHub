@@ -122,7 +122,7 @@ function onSecondInstance(_e, argv) {
 }
 
 function showWindow() {
-  if (!win) return;
+  if (!win || win.isDestroyed()) return;
   if (win.isMinimized()) win.restore();
   win.show();
   win.focus();
@@ -134,6 +134,7 @@ function notify(title, body, key, { phone = true, onClick } = {}) {
   if (!cfg.settings.notifyWindows || !Notification.isSupported()) return;
   const n = new Notification({ title, body, icon: ICON });
   n.on('click', () => {
+    if (!win || win.isDestroyed()) return; // janela já fechada: não há o que mostrar
     showWindow();
     if (onClick) onClick();
     else if (key) win.webContents.send('focus-account', key);
@@ -159,6 +160,7 @@ function onBack({ from, to }) {
 // Resumo do dia: o texto vai para os canais ligados; no app, o cartão abre na hora se a janela estiver à vista,
 // senão a notificação do Windows (curta) abre o resumo ao clicar.
 function showDailyInApp(summary) {
+  if (!win || win.isDestroyed()) return;
   showWindow();
   win.webContents.send('daily-summary', { ...summary, kind: 'daily' });
 }
@@ -518,7 +520,11 @@ function registerIpc() {
   ipcMain.handle('ext:confirm-update', async (_e, token) => applied(extensions.confirmUpdate(String(token))));
   ipcMain.handle('ext:discard', (_e, token) => extensions.discard(String(token)));
   ipcMain.handle('ext:rollback', async (_e, id) => applied(extensions.rollback(String(id))));
-  ipcMain.handle('ext:remove', async (_e, id) => applied(extensions.remove(String(id))));
+  ipcMain.handle('ext:remove', async (_e, id) => {
+    const r = await applied(extensions.remove(String(id))); // descarrega das contas primeiro
+    extensions.purgeRemoved(); // e só então apaga os arquivos
+    return r;
+  });
   ipcMain.handle('ext:set-account', async (_e, id, key, on) => {
     const r = extensions.setAccount(String(id), String(key), !!on);
     if (r.ok) await mgr.applyExtensions([String(key)]);

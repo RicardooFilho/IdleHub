@@ -491,6 +491,24 @@ test('procurar atualização: baixa, compara e só troca com o "sim"; dá para v
   assert.equal(fs.readdirSync(path.join(root, id)).filter((f) => f.endsWith('.user.js')).length, 2);
 });
 
+test('atualização que falha ao gravar mantém a versão atual e a anterior como estavam', async () => {
+  let serve = V('1.0.0');
+  const { store } = setup({ fetch: () => reply(serve) });
+  const r0 = await store.prepareUrl('https://raw.githubusercontent.com/u/r/main/x.user.js');
+  const id = store.confirmInstall(r0.token, ['g1:a1']).id;
+  serve = V('1.1.0', [], 'window.__v = 2;');
+  assert.equal(store.confirmUpdate((await store.prepareUpdate(id)).token).ok, true);
+  serve = V('1.2.0', [], 'window.__v = 3;');
+  const up = await store.prepareUpdate(id);
+  store.place = () => { throw new Error('disco cheio'); };
+  assert.equal(store.confirmUpdate(up.token).ok, false);
+  assert.equal(store.list()[0].version, '1.1.0');
+  assert.equal(store.list()[0].previousVersion, '1.0.0');
+  delete store.place;
+  assert.equal(store.rollback(id).ok, true, 'o "voltar" continua valendo');
+  assert.equal(store.list()[0].version, '1.0.0');
+});
+
 test('atualização que ganha acesso exige confirmação e aparece na diferença', async () => {
   let serve = V('1.0.0');
   const { store } = setup({ fetch: () => reply(serve) });

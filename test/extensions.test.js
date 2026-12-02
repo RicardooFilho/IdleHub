@@ -254,13 +254,45 @@ test('análise abandonada pode ser descartada, e a pasta de espera é limpa ao a
   assert.ok(!fs.existsSync(path.join(root, '.staging', r2.token)));
 });
 
-test('remover apaga os arquivos e a lista', async () => {
+test('remover tira da lista; os arquivos só saem em purgeRemoved (depois de descarregar das contas)', async () => {
   const { root, store } = setup({ crx: crxOf(simpleExtension()) });
   store.confirmInstall((await store.prepareStore(ID)).token, ['g1:a2']);
   assert.deepEqual(store.remove(ID), { ok: true, accounts: ['g1:a2'] });
   assert.deepEqual(store.list(), []);
+  assert.ok(fs.existsSync(path.join(root, ID)), 'os arquivos ainda estão lá até descarregar a extensão');
+  store.purgeRemoved();
   assert.ok(!fs.existsSync(path.join(root, ID)));
   assert.equal(store.remove(ID).ok, false);
+});
+
+test('se não der para apagar a pasta, a remoção não quebra e a próxima tentativa limpa', async (t) => {
+  const { root, store } = setup({ crx: crxOf(simpleExtension()) });
+  store.confirmInstall((await store.prepareStore(ID)).token, []);
+  assert.equal(store.remove(ID).ok, true);
+  const mock = t.mock.method(fs, 'rmSync', () => { throw Object.assign(new Error('em uso'), { code: 'EBUSY' }); });
+  assert.doesNotThrow(() => store.purgeRemoved());
+  assert.deepEqual(store.list(), [], 'a extensão já saiu da lista');
+  assert.ok(fs.existsSync(path.join(root, ID)));
+  mock.mock.restore();
+  store.purgeRemoved();
+  assert.ok(!fs.existsSync(path.join(root, ID)), 'tenta de novo e apaga');
+});
+
+test('atualização que falha ao gravar mantém a versão atual e a anterior como estavam', async () => {
+  const serve = { crx: crxOf(simpleExtension()) };
+  const { store } = setup(serve);
+  store.confirmInstall((await store.prepareStore(ID)).token, ['g1:a1']);
+  serve.crx = crxOf(simpleExtension({ version: '2.0.0' }));
+  store.confirmUpdate((await store.prepareUpdate(ID)).token);
+  serve.crx = crxOf(simpleExtension({ version: '3.0.0' }));
+  const up = await store.prepareUpdate(ID);
+  store.place = () => { throw new Error('disco cheio'); };
+  assert.equal(store.confirmUpdate(up.token).ok, false);
+  assert.equal(store.list()[0].version, '2.0.0');
+  assert.equal(store.list()[0].previousVersion, '1.0.0');
+  delete store.place;
+  assert.equal(store.rollback(ID).ok, true, 'o "voltar" continua valendo');
+  assert.equal(store.list()[0].version, '1.0.0');
 });
 
 // ----- pasta local
