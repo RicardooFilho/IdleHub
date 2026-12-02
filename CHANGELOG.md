@@ -4,6 +4,9 @@ Tudo que muda para quem usa o IdleHub. O histórico do IdleLive avulso, de antes
 
 ## 02/12/2026
 
+### Mudanças
+- **Menos trabalho em segundo plano**: o Painel (IdleLive) para de se atualizar enquanto você está nos jogos ou com o IdleHub na bandeja, e se atualiza na hora em que você volta para ele. Os pontos e o chat continuam contando do mesmo jeito. Com a janela na bandeja ou minimizada, a interface também não se redesenha à toa, e o watchdog lê as contas uma de cada vez em vez de todas no mesmo segundo.
+
 ### Correções
 - **Janelas e avisos**: ao cancelar e reabrir **Configurações** ou **Editar jogo**, os campos não guardam mais o que você tinha digitado e descartado. Avisos longos não ficam mais escondidos atrás das contas, as contas só reaparecem depois que a janela termina de fechar, e o menu do botão direito fecha quando você troca de conta pelo atalho. Fechar a janela no meio de um teste do Telegram ou do Discord não dá mais erro, e um erro inesperado mostra um aviso em vez de deixar o botão girando.
 - **Extensões e scripts**: o selo **Testada** só aparece para extensões instaladas pela loja. Se uma atualização de extensão ou script falhar na hora de gravar, a versão atual e a opção de voltar para a anterior continuam funcionando. Remover uma extensão agora a desliga das contas antes de apagar os arquivos, e um arquivo em uso não atrapalha mais a remoção. Scripts que pedem permissões com maiúsculas diferentes (ex.: `GM_getvalue`) passam a funcionar.

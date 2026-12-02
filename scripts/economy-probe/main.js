@@ -7,7 +7,7 @@
 // Quem monta os cenários é o run.js. Só abre páginas de teste locais, com pasta de dados temporária.
 //
 // Uso (pelo run.js): electron scripts/economy-probe/main.js   (cenário em IDLEHUB_ECON_CFG, JSON)
-const { app, BrowserWindow, WebContentsView, screen } = require('electron');
+const { app, BrowserWindow, WebContentsView, screen, ipcMain } = require('electron');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -25,6 +25,8 @@ app.setPath('userData', tmp);
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+// O preload pede a lista de scripts de usuário (sendSync, como em src/main/main.js): sem resposta, a página não abre.
+ipcMain.on('us:plan', (e) => (e.returnValue = []));
 
 const emit = (r) => {
   const f = process.env.IDLEHUB_PROBE_OUT;

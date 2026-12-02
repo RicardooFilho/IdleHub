@@ -181,6 +181,27 @@ modos "limitar" dão o mesmo atraso nos temporizadores e param o rAF de vez).
 3. Se o modo econômico voltar: por jogo (opt-in), desligado por padrão, com aviso de que "jogos que contam por
    quadro ou por `setTimeout` andam mais devagar", usando `setVisible(false)` + `capturePage` a cada 15 s.
 
+## Limitador de FPS esperando num temporizador (testado em 02/12/2026, descartado)
+
+Ideia: o limitador de `src/preload/game.js` pula os quadros a mais pedindo o próximo `requestAnimationFrame`. Num
+monitor de 239 Hz a página da conta acorda ~239 vezes por segundo para desenhar só 30. A troca testada esperava num
+`setTimeout` até perto da hora do próximo quadro e só então pedia o quadro (~60 pedidos por segundo em vez de 239).
+
+Mesma sonda, 60 s por cenário, monitor de 239 Hz (a sonda precisou responder o `us:plan` do preload, senão as
+páginas não abriam):
+
+| Cenário | `setTimeout` encadeado | rAF | CPU das contas | CPU total |
+| --- | --- | --- | --- | --- |
+| 4 contas na tela, limitador de hoje | 98,6% | 29,9 | 3,6% | 6,8% |
+| 4 contas na tela, com temporizador | **88,1%** | 29,9 | 2,9% | 6,3% |
+| 8 contas na tela, limitador de hoje | 98,3% | 29,9 | 7,3% | 11,6% |
+| 8 contas na tela, com temporizador | **88,0%** | 29,8 | 5,9% | 10,4% |
+
+**Descartado:** a CPU cai pouco (~0,7 ponto com 4 contas), e o `setTimeout` dos jogos fica **12% mais lento**. A
+explicação provável (inferência, não confirmada): pedindo quadro a cada atualização da tela, a página mantém os
+temporizadores precisos; sem isso, o Windows volta à resolução de ~15,6 ms e um `setTimeout` de 50 ms vira ~56 ms.
+Ou seja, os pedidos "inúteis" do limitador de hoje estão ajudando os jogos. Não mexa nele sem medir esse efeito.
+
 ## Limites da medição
 
 - **Página sintética**, não jogos reais: sem login, sem áudio, sem Worker/WebGL. Jogos de verdade podem pesar mais
