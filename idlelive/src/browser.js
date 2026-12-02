@@ -16,9 +16,21 @@ const BROWSERS = {
 const findExe = ({ dir, exe }) =>
   INSTALL_DIRS.map((base) => path.join(base, ...dir, 'Application', exe)).find((p) => fs.existsSync(p)) ?? null;
 
+// O painel pede o estado a cada 5 s e cada pedido procuraria os navegadores no disco e leria o "Local State"
+// inteiro (centenas de KB). Guarda o resultado por um minuto: navegador ou perfil novo aparece em até 1 min.
+const CACHE_MS = 60 * 1000;
+const cache = new Map();
+const cached = (key, fn) => {
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
+  const value = fn();
+  cache.set(key, { at: Date.now(), value });
+  return value;
+};
+
 // Navegadores instalados, na ordem de preferência: [{ id: 'chrome', name: 'Chrome' }].
 export const installedBrowsers = () =>
-  Object.entries(BROWSERS).filter(([, b]) => findExe(b)).map(([id, b]) => ({ id, name: b.name }));
+  cached('browsers', () => Object.entries(BROWSERS).filter(([, b]) => findExe(b)).map(([id, b]) => ({ id, name: b.name })));
 
 export const browserName = (id) => BROWSERS[id]?.name ?? id;
 
@@ -26,6 +38,10 @@ export const browserName = (id) => BROWSERS[id]?.name ?? id;
 export function listProfiles(browserId) {
   const browser = BROWSERS[browserId];
   if (!browser) return [];
+  return cached(`profiles:${browserId}`, () => readProfiles(browser));
+}
+
+function readProfiles(browser) {
   try {
     const localState = JSON.parse(fs.readFileSync(path.join(LOCALAPPDATA, ...browser.dir, 'User Data', 'Local State'), 'utf8'));
     return Object.entries(localState.profile?.info_cache ?? {})

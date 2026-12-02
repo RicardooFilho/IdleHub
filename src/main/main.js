@@ -183,7 +183,11 @@ function emitState() {
   mgr.updateMetrics(metrics, tracker);
   const totalMem = Math.round(metrics.reduce((s, m) => s + (m.memory?.workingSetSize || 0), 0) / 1024);
   const snap = mgr.snapshot();
-  win.webContents.send('state', { runtime: snap, sleeping: mgr.sleepingKeys(), rev, totalMem, totalCpu: tracker.latest.app.cpu, idlelive: idlelive.snapshot() });
+  // As métricas acima continuam sendo guardadas (Desempenho, contas pesadas). Só a interface, que ninguém está vendo
+  // na bandeja ou minimizada, não é redesenhada; 'show' e 'restore' chamam emitState na hora.
+  if (win.isVisible() && !win.isMinimized()) {
+    win.webContents.send('state', { runtime: snap, sleeping: mgr.sleepingKeys(), rev, totalMem, totalCpu: tracker.latest.app.cpu, idlelive: idlelive.snapshot() });
+  }
   updateTrayMenu();
   if (process.env.IDLEHUB_DEBUG) {
     const line = Object.entries(snap.accounts).map(([k, a]) => `${k.split(':')[1]}=${a.status}${a.conn ? `+${a.conn.state}` : ''}/${a.mem}MB`).join(' ');
@@ -269,6 +273,16 @@ function createWindow() {
       }
     }
   });
+  // Na bandeja ou minimizada, a interface e o Painel não recebem atualização (emitState); ao voltar, recebem na hora.
+  const onShown = () => {
+    panel?.setWindowShown(true);
+    if (mgr) emitState();
+  };
+  const onHidden = () => panel?.setWindowShown(false);
+  win.on('show', onShown);
+  win.on('restore', onShown);
+  win.on('hide', onHidden);
+  win.on('minimize', onHidden);
   win.webContents.setWindowOpenHandler(({ url }) => {
     // Só http(s) vai para o navegador: outros esquemas (file:, ms-…) poderiam abrir programas.
     if (/^https?:/i.test(url)) shell.openExternal(url);

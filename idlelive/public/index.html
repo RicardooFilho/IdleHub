@@ -2839,7 +2839,7 @@
     } catch (err) {
       toast(err.message || 'Não deu para atualizar. Tente de novo em alguns minutos.');
       $$('[data-action="update-install"]').forEach((b) => (b.loading = false));
-      poller = setInterval(() => api('GET', 'state'), 5000);
+      poller = setInterval(poll, 5000);
       return;
     }
     if (data.updated.restart) {
@@ -2848,7 +2848,7 @@
     }
     state = data;
     render();
-    poller = setInterval(() => api('GET', 'state'), 5000);
+    poller = setInterval(poll, 5000);
   }
 
   // Botão do meio (scroll) no ▶ também abre a live, para abrir várias seguidas como links em abas novas.
@@ -3606,11 +3606,26 @@
 
   $('server-host').textContent = location.host;
   api('GET', 'state').then(() => bookmarkToken && addKickFromBookmark(bookmarkToken));
-  let poller = setInterval(() => api('GET', 'state'), 5000);
+  // Painel fora da tela (aba em segundo plano, ou outra tela aberta no IdleHub, que avisa por idleLivePause):
+  // não pede o estado nem redesenha. Ao voltar, atualiza na hora.
+  let paused = false;
+  const isHidden = () => paused || document.hidden;
+  function poll() {
+    if (!isHidden()) api('GET', 'state');
+  }
+  window.idleLivePause = (p) => {
+    const wasHidden = isHidden();
+    paused = !!p;
+    if (wasHidden && !isHidden()) api('GET', 'state');
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (!isHidden()) api('GET', 'state');
+  });
+  let poller = setInterval(poll, 5000);
   // Religa a atualização a cada 5 s (sem deixar dois relógios rodando).
   function restartPoller() {
     clearInterval(poller);
-    poller = setInterval(() => api('GET', 'state'), 5000);
+    poller = setInterval(poll, 5000);
   }
 </script>
 </body>
