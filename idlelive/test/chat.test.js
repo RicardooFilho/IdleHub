@@ -110,3 +110,18 @@ test('fechada no meio da espera de reconexão, não abre conexão nova', async (
   conn.connect(); // nem se alguém chamar direto
   assert.equal(sockets.length, 1);
 });
+
+test('linha 366 malformada (curta demais) é ignorada, sem derrubar a conexão', () => {
+  const conn = makeConnection();
+  const [socket] = sockets;
+  receive(socket, ':tmi.twitch.tv 001 conta :Welcome, GLHF!');
+  conn.setChannels(new Set(['a']));
+  assert.doesNotThrow(() => {
+    receive(socket, ':tmi.twitch.tv 366');
+    receive(socket, ':tmi.twitch.tv 366 conta');
+  });
+  assert.equal(conn.joined.size, 0);
+  assert.ok(conn.pending.has('a')); // continua esperando o 366 de verdade
+  receive(socket, ':conta.tmi.twitch.tv 366 conta #a :End of /NAMES list');
+  assert.deepEqual([...conn.joined], ['a']);
+});

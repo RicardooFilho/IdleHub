@@ -78,8 +78,8 @@ export class ChatConnection {
       this.retryDelay = 1000;
       this.log(`${this.login}: conectado ao chat`);
       this.sync();
-    } else if (parts[1] === '366') {
-      // Fim da lista de nomes = entrou no canal.
+    } else if (parts[1] === '366' && parts.length > 3) {
+      // Fim da lista de nomes = entrou no canal. Linha curta demais (malformada) é ignorada.
       const channel = parts[3].slice(1);
       this.pending.delete(channel);
       this.joined.add(channel);

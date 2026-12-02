@@ -431,3 +431,40 @@ test('One Piece: textos, histórico e arquivo próprios; a mesma conta não entr
   assert.equal(JSON.parse(fs.readFileSync(path.join(dataDir, 'onepiece.json'), 'utf8')).accounts[0].needsRelink, true);
   assert.equal(op.isTaken('poke'), 'Pokeidle → Twitch');
 });
+
+// ---------- laço: alvo depois da espera de trocar de live ----------
+
+// Conta com um `resting` que muda e uma espera falsa: a 1ª espera (SWITCH_DELAY) roda `during`, a 2ª encerra o laço.
+const loopSetup = () => {
+  const acc = new PointsAccount({ login: 'laco', userId: '98', accessToken: 'tok' }, { log: () => {}, channelNames: new Map() });
+  const state = { resting: false };
+  Object.defineProperty(acc, 'resting', { get: () => state.resting });
+  acc.live = [live('novo')];
+  acc.watching = ['antigo']; // já assistia outra live: a troca espera
+  acc.sleep = async () => {
+    acc.waits = (acc.waits ?? 0) + 1;
+    if (acc.waits === 1) acc.during?.();
+    else acc.stopped = true;
+  };
+  return { acc, state };
+};
+
+test('laço: descanso que começa durante a espera da troca não assiste a live escolhida antes', async () => {
+  const { acc, state } = loopSetup();
+  let minutes = 0;
+  acc.sendMinute = async () => { minutes++; };
+  acc.during = () => { state.resting = true; };
+  await acc.watchLoop();
+  assert.equal(minutes, 0);
+  assert.deepEqual(acc.watching, []);
+});
+
+test('laço: conta que precisa vincular de novo durante a espera da troca não assiste a live', async () => {
+  const { acc } = loopSetup();
+  let minutes = 0;
+  acc.sendMinute = async () => { minutes++; };
+  acc.during = () => { acc.account.needsRelink = true; };
+  await acc.watchLoop();
+  assert.equal(minutes, 0);
+  assert.deepEqual(acc.watching, []);
+});
