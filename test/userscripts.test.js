@@ -166,6 +166,27 @@ test('recusa @require, @resource, @connect * e GM_cookie', () => {
   assert.ok(analyze(['@match https://pokeidle.io/*', '@connect nao é host']).errors.length);
 });
 
+test('isLoopbackHost: endereços do próprio PC, em todas as formas que a URL entrega', () => {
+  const host = (u) => new URL(u).hostname;
+  for (const u of ['http://localhost:3000', 'http://LOCALHOST./', 'http://a.localhost/', 'http://127.0.0.1/', 'http://127.255.0.9/', 'http://0.0.0.0/', 'http://[::1]/', 'http://[::]/',
+    'http://[::ffff:127.0.0.1]/', 'http://[::ffff:7f00:1]/', 'http://0x7f.1/', 'http://2130706433/', 'http://[0:0:0:0:0:0:0:1]/']) {
+    assert.equal(us.isLoopbackHost(host(u)), true, u);
+  }
+  for (const u of ['https://api.exemplo.com/', 'https://localhost.exemplo.com/', 'https://notlocalhost/', 'http://192.168.0.1/', 'http://10.0.0.1/', 'http://128.0.0.1/', 'http://[2001:db8::1]/', 'http://[::ffff:192.168.0.1]/']) {
+    assert.equal(us.isLoopbackHost(host(u)), false, u);
+  }
+  assert.equal(us.isLoopbackHost('::1'), true);
+  assert.equal(us.isLoopbackHost(''), false);
+});
+
+test('@connect para o próprio PC é recusado na análise (e não vira permissão)', () => {
+  for (const c of ['localhost', '127.0.0.1', '0.0.0.0', 'foo.localhost']) {
+    const a = analyze(['@match https://pokeidle.io/*', '@grant GM_xmlhttpRequest', `@connect ${c}`]);
+    assert.match(a.errors.join(' '), /próprio computador/, c);
+    assert.deepEqual(a.connects, [], c);
+  }
+});
+
 test('@grant: modo, permissões e avisos', () => {
   const none = analyze(['@match https://pokeidle.io/*', '@grant none']);
   assert.equal(none.mode, 'main');

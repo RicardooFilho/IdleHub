@@ -275,6 +275,26 @@ test('valores: por script e por conta, gravados no disco e relidos', () => {
   assert.equal(calls.problems.length, 0);
 });
 
+test('valores: nomes do protótipo (__proto__, constructor, toString) são nomes comuns', () => {
+  const { root, store, cfg } = setup();
+  const id = install(store, GM(), ['g1:a1']);
+  const k = 'g1:a1';
+  store.deleteValue(k, id, 'constructor');
+  store.deleteValue(k, id, 'toString');
+  assert.equal(store.entry(id, k).dirty, false, 'apagar o que não existe não marca mudança');
+  assert.deepEqual(store.valuesOf(id, k), {});
+
+  for (const n of ['__proto__', 'constructor', 'toString']) assert.equal(store.setValue(k, id, n, '1'), true, n);
+  assert.equal(Object.keys(store.valuesOf(id, k)).length, 3);
+  assert.equal(store.valuesOf(id, k).__proto__, '1');
+  assert.equal(Object.getPrototypeOf(store.valuesOf(id, k)), Object.prototype, 'o que vai para a página é um objeto comum');
+  store.flush();
+  const again = new UserScriptStore({ root, getConfig: () => cfg, saveConfig() {}, notify() {}, onProblem() {} });
+  assert.deepEqual(Object.keys(again.valuesOf(id, k)).sort(), ['__proto__', 'constructor', 'toString']);
+  again.deleteValue(k, id, '__proto__');
+  assert.deepEqual(Object.keys(again.valuesOf(id, k)).sort(), ['constructor', 'toString']);
+});
+
 test('valores: limites de nome, tamanho e quantidade', () => {
   const { store } = setup();
   const id = install(store, GM(), ['g1:a1']);
@@ -323,7 +343,7 @@ test('xmlhttpRequest só vai para o que está no @connect (e subdomínios), sem 
   assert.equal((await ask('https://v2.api.exemplo.com/x')).status, 200, 'subdomínio');
   assert.equal((await ask('https://pokeidle.io/api')).status, 200, '"self" é o site da página');
 
-  for (const bad of ['https://outro.com/', 'https://exemplo.com/', 'https://api.exemplo.com.evil.com/', 'https://evilapi.exemplo.com.br/', 'http://127.0.0.1:3000/x', 'https://api.pokeidle.io/x']) {
+  for (const bad of ['https://outro.com/', 'https://exemplo.com/', 'https://api.exemplo.com.evil.com/', 'https://evilapi.exemplo.com.br/', 'https://api.pokeidle.io/x']) {
     const x = await ask(bad);
     assert.match(x.error, /@connect/, bad);
   }
@@ -331,14 +351,57 @@ test('xmlhttpRequest só vai para o que está no @connect (e subdomínios), sem 
   assert.ok(calls.problems.some((p) => /@connect/.test(p[1])));
 });
 
-test('xmlhttpRequest: endereço local só se o @connect disser (e IP não vale para "subdomínio")', async () => {
-  const { store } = setup({ fetch: okFetch('ok') });
-  const id = install(store, GMX(['localhost', '127.0.0.1']), ['g1:a1']);
+test('xmlhttpRequest: endereço do próprio PC (IdleLive) é recusado, até em redirecionamento; rede local comum segue o @connect', async () => {
+  let redirectTo = null;
+  const { store, calls } = setup({ fetch: (url) => (redirectTo && url.includes('/vai') ? reply('', { status: 302, headers: { location: redirectTo } }) : reply('ok')) });
+  const id = install(store, GMX(['api.exemplo.com', '192.168.0.1']), ['g1:a1']);
   const ask = (url) => store.request('g1:a1', id, PAGE, 'r', { url });
-  assert.equal((await ask('http://localhost:3107/x')).status, 200);
-  assert.equal((await ask('http://127.0.0.1:3107/x')).status, 200);
-  assert.match((await ask('http://sub.localhost/x')).error, /@connect/);
-  assert.match((await ask('http://192.168.0.1/x')).error, /@connect/);
+
+  for (const bad of ['http://localhost:3000/api/x', 'http://127.0.0.1:3000/', 'http://[::1]/', 'http://sub.localhost/x', 'http://0.0.0.0:3000/', 'http://127.1:3000/', 'http://[::ffff:127.0.0.1]:3000/', 'http://2130706433:3000/']) {
+    assert.match((await ask(bad)).error, /próprio computador/, bad);
+  }
+  assert.equal(calls.fetches.length, 0, 'nada disso chegou na rede');
+
+  redirectTo = 'http://127.0.0.1:3000/api/x';
+  assert.match((await ask('https://api.exemplo.com/vai')).error, /próprio computador/);
+  assert.equal(calls.fetches.length, 1, 'o redirecionamento para o IdleLive não é seguido');
+
+  assert.equal((await ask('https://api.exemplo.com/x')).status, 200, 'host normal segue valendo');
+  assert.equal((await ask('http://192.168.0.1/x')).status, 200, 'rede local comum só precisa do @connect');
+  assert.match((await ask('http://192.168.0.2/x')).error, /@connect/);
+});
+
+test('instalar: @connect localhost e 127.0.0.1 são recusados com aviso simples', () => {
+  const { store } = setup();
+  for (const c of ['localhost', '127.0.0.1', '[::1]']) {
+    const r = store.prepareCode(GMX([c]));
+    assert.equal(r.ok, true, c);
+    assert.equal(r.summary.blocked, true, c);
+    assert.match(r.summary.errors.join(' '), /@connect/, c);
+    assert.equal(store.confirmInstall(r.token).ok, false, c);
+  }
+  assert.deepEqual(store.list(), []);
+});
+
+test('xmlhttpRequest: mesmo número de pedido em andamento é recusado e o primeiro continua cancelável', async () => {
+  const signals = [];
+  const { store } = setup({ fetch: (url, init) => new Promise((_, rej) => { signals.push(init.signal); init.signal.addEventListener('abort', () => rej(new Error('abort'))); }) });
+  const id = install(store, GMX(['api.exemplo.com']), ['g1:a1']);
+  const ask = (rid) => store.request('g1:a1', id, PAGE, rid, { url: 'https://api.exemplo.com/x' });
+
+  const first = ask('igual');
+  await new Promise((r) => setTimeout(r, 5));
+  assert.match((await ask('igual')).error, /mesmo número|esse número/);
+  assert.equal(store.requests.size, 1, 'o segundo não ocupa nem apaga a vaga do primeiro');
+  assert.equal(signals[0].aborted, false);
+  store.abort('g1:a1', id, 'igual');
+  assert.match((await first).error, /cancelado/);
+  assert.equal(store.requests.size, 0);
+  // terminado o primeiro, o número pode ser usado de novo
+  const again = ask('igual');
+  await new Promise((r) => setTimeout(r, 5));
+  store.abort('g1:a1', id, 'igual');
+  assert.match((await again).error, /cancelado/);
 });
 
 test('xmlhttpRequest: recusa sem @grant, em conta desligada, método ruim e protocolo ruim', async () => {

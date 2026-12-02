@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const risk = require('./extrisk');
 const us = require('./userscripts');
+const { isLoopbackHost } = us;
 
 const MAX_SCRIPTS = 30; // instalados
 const MAX_PER_PAGE = 12; // rodando na mesma página
@@ -405,7 +406,7 @@ class UserScriptStore {
         loaded = this.read(rec);
       } catch (e) {
         this.cache.delete(rec.id); // arquivo mexido: nem os pedidos de uma página já aberta valem mais
-        this.problem(key, rec.id, rec.name, `não rodei:${userMessage(e)}. Reinstale pela tela Extensões.`);
+        this.problem(key, rec.id, rec.name, `não rodei (${userMessage(e).replace(/\.$/, '')}). Reinstale pela tela Extensões.`);
         continue;
       }
       this.cache.set(rec.id, { hash: rec.current.hash, meta: loaded.meta });
@@ -444,7 +445,7 @@ class UserScriptStore {
     const k = `${id}|${key}`;
     let e = this.values.get(k);
     if (!e) {
-      let data = {};
+      const data = Object.create(null); // sem protótipo: "__proto__" e "constructor" são nomes comuns
       try {
         const raw = JSON.parse(fs.readFileSync(this.valuesFile(id, key), 'utf8'));
         if (raw && typeof raw === 'object') for (const [n, v] of Object.entries(raw)) if (typeof v === 'string') data[n] = v;
@@ -545,7 +546,7 @@ class UserScriptStore {
       return { error: 'Endereço inválido.' };
     }
     if (target.protocol !== 'https:' && target.protocol !== 'http:') return { error: 'O IdleHub só faz pedidos http e https.' };
-    const refuse = (u) => (this.connectAllowed(a.meta, u.hostname, page.hostname) ? null : { error: `O endereço ${u.hostname} não está no @connect do script. Pedido recusado.` });
+    const refuse = (u) => (isLoopbackHost(u.hostname) ? { error: 'O IdleHub não deixa scripts falarem com programas do seu próprio computador. Pedido recusado.' } : this.connectAllowed(a.meta, u.hostname, page.hostname) ? null : { error: `O endereço ${u.hostname} não está no @connect do script. Pedido recusado.` });
     const refused = refuse(target);
     if (refused) {
       this.problem(key, id, a.rec.name, `tentou falar com ${target.hostname}, que não está no @connect. Recusei.`);
@@ -554,6 +555,7 @@ class UserScriptStore {
     const base = `${key}|${id}|`;
     if ([...this.requests.keys()].filter((k) => k.startsWith(base)).length >= REQ_LIMITS.concurrent) return { error: 'Pedidos demais ao mesmo tempo.' };
     const rk = `${base}${String(reqId).slice(0, 40)}`;
+    if (this.requests.has(rk)) return { error: 'Já existe um pedido com esse número em andamento.' }; // não troca o AbortController do primeiro
     const ctl = new AbortController();
     this.requests.set(rk, ctl);
     const timeout = Math.min(REQ_LIMITS.timeoutMax, Math.max(REQ_LIMITS.timeoutMin, Number(req.timeout) || REQ_LIMITS.timeoutDefault));

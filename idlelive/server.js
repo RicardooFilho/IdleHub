@@ -16,6 +16,7 @@ import { LolIdleMiner } from './src/lolidle.js';
 import { sleep, setRestEnabled } from './src/human.js';
 import { addEvent, recentEvents } from './src/events.js';
 import { Updater } from './src/update.js';
+import { readJsonBody } from './src/body.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const LIVE_INTERVAL = 60 * 1000;
@@ -399,11 +400,7 @@ function alerts() {
   return [...list, ...miner.alerts({ offline }), ...opMiner.alerts({ offline }), ...kickAlerts];
 }
 
-async function readBody(req) {
-  let body = '';
-  for await (const chunk of req) body += chunk;
-  return body ? JSON.parse(body) : {};
-}
+const readBody = readJsonBody;
 
 function send(res, status, data) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -607,7 +604,7 @@ const server = http.createServer(async (req, res) => {
   } catch (err) {
     // Se a resposta já começou, mandar outra lançaria um erro sem ninguém para pegar.
     if (res.headersSent) res.end();
-    else send(res, 500, { error: err.message });
+    else send(res, err.status || 500, { error: err.message }); // BodyError: 413/400 do corpo do pedido
   }
 });
 
