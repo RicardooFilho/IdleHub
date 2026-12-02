@@ -146,6 +146,7 @@ function scope() {
 function toast(msg, type = 'error') {
   const el = $('#toast');
   el.textContent = msg;
+  el.title = msg; // o CSS corta em 2 linhas para caber no cabeçalho: o texto inteiro fica aqui
   el.classList.toggle('info', type === 'info');
   el.hidden = false;
   clearTimeout(toast.timer);
@@ -469,6 +470,16 @@ function bestCols(n, W, H) {
   return best;
 }
 
+// Colunas do mosaico para o tamanho atual da área das contas (1 no modo expandido).
+function contentCols(n) {
+  if (S.view.kind === 'focus') return 1;
+  const c = $('#content');
+  const cs = getComputedStyle(c);
+  const W = c.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const H = c.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  return bestCols(n, W, H);
+}
+
 function renderContent() {
   const c = $('#content');
   if (S.view.kind === 'panel') return renderPanel(c);
@@ -483,14 +494,11 @@ function renderContent() {
     scheduleLayout();
     return;
   }
-  const focus = S.view.kind === 'focus';
-  const cs = getComputedStyle(c);
-  const W = c.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-  const H = c.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-  const cols = focus ? 1 : bestCols(list.length, W, H);
+  const cols = contentCols(list.length);
   const rows = Math.ceil(list.length / cols);
   c.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
   c.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
+  c.dataset.cols = cols;
   c.innerHTML = list.map(tileHtml).join('');
   refreshTiles();
   scheduleLayout();
@@ -744,7 +752,8 @@ function scheduleLayout() {
 function sendLayout() {
   // Janela aberta: as contas (desenhadas por cima da página) se escondem para não cobrir a janela.
   // (Escolhendo na tela, a janela fica escondida e a conta escolhida aparece sozinha, em tamanho cheio.)
-  if ((S.modal && !S.picking) || S.asking) return api.setLayout([]);
+  // S.closing: a janela já foi fechada, mas ainda está sumindo (as contas voltam no wa-after-hide dela).
+  if ((S.modal && !S.picking) || S.asking || S.closing) return api.setLayout([]);
   const base = S.config.settings.tileBaseWidth || 1280;
   const focus = S.view.kind === 'focus';
   const tiles = $$('[data-live]').map((el) => {
@@ -775,6 +784,7 @@ function openModal(kind, draft) {
 function closeModal() {
   if (S.modal?.kind === 'log') S.seenLog = Date.now();
   S.modal = null;
+  S.closing = dlg().open; // sem janela aberta não há fade para esperar
   dlg().open = false;
   updateRail();
 }
@@ -875,12 +885,14 @@ dlg().addEventListener('wa-hide', (e) => {
   if (S.modal?.kind === 'log') S.seenLog = Date.now();
   if (S.modal?.kind === 'ext-risk') discardDraft(S.modal.draft);
   S.modal = null;
+  S.closing = true;
   updateRail();
 });
 dlg().addEventListener('wa-after-hide', (e) => {
   if (e.target !== e.currentTarget) return;
   // Esquece o HTML desenhado: reabrir a mesma janela redesenha os campos a partir do rascunho, sem sobras do que foi descartado.
   dlg()._html = '';
+  S.closing = false;
   scheduleLayout();
   showAwayPending();
   // Veio das Configurações ver o resumo do dia: volta para elas, com o que já tinha sido digitado.
@@ -2163,6 +2175,7 @@ async function runAction(act, el) {
 
 function focusAccount(key) {
   if (!key || S.picking) return;
+  railCtxClose(); // o menu do botão direito não deve ficar aberto depois de trocar de conta pelo atalho
   const back = S.view.kind === 'focus' ? S.view.back : S.view;
   S.view = { kind: 'focus', key, gameId: key.split(':')[0], back };
   if (S.modal) closeModal();
@@ -2341,6 +2354,10 @@ async function init() {
     scheduleLayout();
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
+      // Mesmo número de colunas: o mosaico não muda, só a posição das contas (scheduleLayout acima).
+      const n = scope().length;
+      const same = S.view.kind !== 'panel' && n && $$('[data-live]').length === n && Number($('#content').dataset.cols) === contentCols(n);
+      if (same) return;
       renderContent();
       updateRuntime();
     }, 120);
