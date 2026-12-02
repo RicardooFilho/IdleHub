@@ -329,7 +329,8 @@ function registerIpc() {
         'Feche antes a janela preta do IdleLive. Depois de importar, use só o IdleHub: as duas versões com as mesmas contas fazem a Twitch pedir para vincular de novo.\n\nSe o IdleHub já tiver dados do IdleLive, eles ficam guardados numa cópia.',
     });
     if (confirm.response !== 0) return { ok: false, canceled: true };
-    const result = await idlelive.importFrom(pick.filePaths[0]);
+    // Qualquer falha vira mensagem na tela, em vez de a promessa rejeitar.
+    const result = await idlelive.importFrom(pick.filePaths[0]).catch(() => ({ ok: false, error: 'Não consegui importar os dados do IdleLive.' }));
     panel.reload();
     // O IdleLive avulso pode estar no início do Windows: ligando o PC, ele pegaria a porta 3000 antes do IdleHub.
     const link = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup', 'Painel de Lives.lnk');
