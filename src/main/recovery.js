@@ -130,6 +130,13 @@ const createInternetCheck = ({ getNet, urls = CONNECTIVITY_URLS, timeoutMs = INT
 
 const checkInternet = createInternetCheck({ getNet: () => require('electron').net });
 
+// Espaço entre as contas numa rodada do watchdog. Ler o texto da página faz o jogo recalcular o layout: em vez de
+// todas no mesmo instante, as contas são lidas uma depois da outra na primeira metade do intervalo (até 2 s entre elas),
+// e a rodada termina bem antes da próxima.
+const WATCHDOG_MAX_GAP_MS = 2000;
+const watchdogGap = (count, intervalMs) =>
+  count > 1 ? Math.min(WATCHDOG_MAX_GAP_MS, Math.floor(Math.max(0, intervalMs) / 2 / count)) : 0;
+
 module.exports = {
   FAILURE_LIMIT,
   FAILURE_WINDOW_MS,
@@ -142,4 +149,6 @@ module.exports = {
   classifyPage,
   createInternetCheck,
   checkInternet,
+  WATCHDOG_MAX_GAP_MS,
+  watchdogGap,
 };

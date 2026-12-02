@@ -7,7 +7,7 @@ const { attachShortcuts } = require('./shortcuts');
 const { normalizeCpu } = require('./metrics');
 const { isUserInput, isDangerousFile, shouldAllowPopup, shouldAllowDownload } = require('./guard');
 const {
-  CHALLENGE_NOTIFY_MS, backoffMs, recordFailure, tooManyFailures, reconnectingTooLong, classifyPage, checkInternet,
+  CHALLENGE_NOTIFY_MS, backoffMs, recordFailure, tooManyFailures, reconnectingTooLong, classifyPage, checkInternet, watchdogGap,
 } = require('./recovery');
 const { AUTO_GAP_MS, ALL_GAP_MS, sameSite, pickReturnUrl, staggerDelays, autoOptimizeReason } = require('./optimize');
 const {
@@ -1199,7 +1199,8 @@ class AccountManager {
   startWatchdog() {
     clearInterval(this.timer);
     const sec = Math.max(10, Number(this.getConfig().settings.watchdogIntervalSec) || 30);
-    this.timer = setInterval(() => this.tick(), sec * 1000);
+    this.intervalMs = sec * 1000;
+    this.timer = setInterval(() => this.tick(), this.intervalMs);
   }
 
   async tick() {
@@ -1207,7 +1208,16 @@ class AccountManager {
     this.ticking = true;
     try {
       if (this.internetDown) await this.internetUp(); // quando volta, recarrega as contas
-      await Promise.all([...this.rt.values()].map((rt) => this.check(rt).catch(() => {})));
+      // Uma conta de cada vez, espalhadas (watchdogGap). Cada uma atualiza a tela assim que é lida.
+      const list = [...this.rt.values()].filter((rt) => rt.view);
+      const gap = watchdogGap(list.length, this.intervalMs || 30000);
+      await Promise.all(
+        list.map(async (rt, i) => {
+          if (i) await new Promise((r) => setTimeout(r, i * gap));
+          await this.check(rt).catch(() => {});
+          if (i) this.onChange();
+        })
+      );
       await this.checkVotes().catch(() => {});
     } finally {
       this.ticking = false;

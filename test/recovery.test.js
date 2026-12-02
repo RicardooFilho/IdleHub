@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const {
   FAILURE_LIMIT, FAILURE_WINDOW_MS, backoffMs, recordFailure, tooManyFailures, classifyPage, createInternetCheck,
-  RECONNECT_LIMIT_MS, reconnectingTooLong,
+  RECONNECT_LIMIT_MS, reconnectingTooLong, WATCHDOG_MAX_GAP_MS, watchdogGap,
 } = require('../src/main/recovery');
 
 const SEC = 1000;
@@ -166,4 +166,14 @@ test('reconectando só vale depois de 3 minutos seguidos', () => {
   assert.equal(reconnectingTooLong(t0, t0 + 3 * MIN - 1), false);
   assert.equal(reconnectingTooLong(t0, t0 + 3 * MIN), true);
   assert.equal(reconnectingTooLong(t0, t0 + 10 * MIN), true);
+});
+
+test('watchdog espalha as contas na primeira metade do intervalo, até 2 s entre elas', () => {
+  assert.equal(watchdogGap(0, 30 * SEC), 0);
+  assert.equal(watchdogGap(1, 30 * SEC), 0);
+  assert.equal(watchdogGap(15, 30 * SEC), 1000); // 15 contas: a última é lida 14 s depois da primeira
+  assert.equal(watchdogGap(4, 30 * SEC), WATCHDOG_MAX_GAP_MS);
+  assert.equal(watchdogGap(40, 10 * SEC), 125);
+  // A rodada inteira cabe sempre na metade do intervalo: não encosta na próxima.
+  for (const n of [2, 5, 15, 60]) for (const sec of [10, 30, 120]) assert.ok((n - 1) * watchdogGap(n, sec * SEC) <= (sec * SEC) / 2);
 });
