@@ -594,6 +594,8 @@
   }
   /* Dentro do IdleHub: o app cuida de atualizar e de abrir com o Windows. */
   body.embedded [data-autostart], body.embedded [data-update-row] { display: none; }
+  /* Textos que mudam entre o modo avulso (janela preta) e o IdleHub. */
+  body.embedded [data-solo], body:not(.embedded) [data-embedded] { display: none; }
 </style>
 </head>
 <body>
@@ -1258,7 +1260,8 @@
 
     <section>
       <h3><wa-icon name="power-off"></wa-icon>O painel precisa estar aberto</h3>
-      <p>Só farma com o PC ligado e a janela preta aberta (e fora do horário de descanso). Com o painel fechado, nada conta. Ative <b>Iniciar com o Windows</b> para ele abrir sozinho quando o PC liga.</p>
+      <p data-solo>Só farma com o PC ligado e a janela preta aberta (e fora do horário de descanso). Com o painel fechado, nada conta. Ative <b>Iniciar com o Windows</b> para ele abrir sozinho quando o PC liga.</p>
+      <p data-embedded>Só farma com o PC ligado e o IdleHub aberto (e fora do horário de descanso). Com o IdleHub fechado, nada conta.</p>
     </section>
 
     <section>
@@ -1337,7 +1340,8 @@
     </section>
     <section>
       <h3><wa-icon name="power-off"></wa-icon>O painel precisa estar aberto</h3>
-      <p>Só farma com o PC ligado e a janela preta aberta (e fora do horário de descanso). Ative <b>Iniciar com o Windows</b> em Configurações para ele abrir sozinho.</p>
+      <p data-solo>Só farma com o PC ligado e a janela preta aberta (e fora do horário de descanso). Ative <b>Iniciar com o Windows</b> em Configurações para ele abrir sozinho.</p>
+      <p data-embedded>Só farma com o PC ligado e o IdleHub aberto (e fora do horário de descanso).</p>
     </section>
     <section>
       <h3><wa-icon name="gift"></wa-icon>Resgatar as recompensas</h3>
@@ -1394,7 +1398,7 @@
 </wa-dialog>
 <div class="toast" id="toast"></div>
 <div id="no-ui" style="position:fixed;inset:0;display:none;place-items:center;padding:24px;font:16px/1.5 system-ui,sans-serif;color:#eee;background:#111;text-align:center">
-  <div><b>O visual do painel não carregou.</b><br>Ele vem da internet: confira a conexão e recarregue a página (F5).<br>O farm continua rodando na janela preta.</div>
+  <div><b>O visual do painel não carregou.</b><br>Ele vem da internet: confira a conexão e recarregue a página (F5).<br><span data-solo>O farm continua rodando na janela preta.</span><span data-embedded>O farm continua rodando no IdleHub.</span></div>
 </div>
 
 <script type="module">
@@ -1427,6 +1431,12 @@
   // Nome da conta no histórico de pontos (recordPoints no servidor).
   const HISTORY_SUFFIX = { twitch: '', kick: ' (Kick)', lolkick: ' (LoLdle Kick)', optwitch: ' (One Piece)', opkick: ' (One Piece Kick)' };
 
+  // Subtítulo de Configurações: dentro do IdleHub não há "iniciar com o Windows" nem "atualizar".
+  const CONFIG_SUB = {
+    solo: 'Jogos, iniciar com o Windows, reiniciar, atualizar, navegador e app da Kick',
+    embedded: 'Jogos, reiniciar, navegador e app da Kick',
+  };
+
   const fmt = (n) => n.toLocaleString('pt-BR');
   const sortChannels = (list) => [...list].sort((a, b) => b.live - a.live || b.viewers - a.viewers || a.name.localeCompare(b.name));
 
@@ -1435,6 +1445,8 @@
   function setHTML(el, html) {
     if (el._html === html) return;
     if (el.querySelector('wa-dropdown[open], wa-select[open]')) return;
+    // Digitando num campo da Loja: trocar o HTML tiraria o foco. Espera sair do campo (próximo ciclo redesenha).
+    if (el.contains(document.activeElement) && document.activeElement.closest?.('[data-shop-text], [data-shop-qty]')) return;
     el._html = html;
     el.innerHTML = html;
     // Saiu do esboço do primeiro carregamento: o conteúdo aparece saindo do desfoque.
@@ -1570,6 +1582,10 @@
     if (!restBusy) $$('[data-rest]').forEach((s) => { s.checked = state.rest !== false; s.disabled = state.rest === undefined; });
     // Dentro do IdleHub: atualização e "Iniciar com o Windows" ficam com o app.
     document.body.classList.toggle('embedded', !!state.embedded);
+    // O subtítulo de Configurações não cita o que o IdleHub já cuida sozinho.
+    const configSub = state.embedded ? CONFIG_SUB.embedded : CONFIG_SUB.solo;
+    titles.config[1] = configSub;
+    if (location.hash === '#config') $('page-sub').textContent = configSub;
     $$('[data-restart]').forEach((b) => (b.hidden = !state.canRestart));
 
     renderGames();
@@ -2425,6 +2441,8 @@
         + (total > 1 ? '\n\nOs resgates saem um de cada vez, com uma pequena pausa entre eles. Se um falhar (saldo, estoque, tempo de espera), os outros não saem. Fechar a loja para os que faltam.' : ''),
       ok: 'Resgatar', danger: true, brand: brandOf(platform),
     }))) return;
+    // A loja pode ter sido fechada enquanto a confirmação estava aberta.
+    if (!shop) return;
     const current = shop;
     Object.assign(current, { busy: rewardId, message: null });
     let done = 0;
@@ -2777,7 +2795,11 @@
       if (ok) return location.reload();
       await new Promise((r) => setTimeout(r, 1000));
     }
-    toast('O servidor não voltou. Veja a janela preta (a que abriu com o iniciar.bat) e abra o iniciar.bat de novo se ela estiver fechada.');
+    toast(state?.embedded
+      ? 'O servidor não voltou. Feche e abra o IdleHub de novo.'
+      : 'O servidor não voltou. Veja a janela preta (a que abriu com o iniciar.bat) e abra o iniciar.bat de novo se ela estiver fechada.');
+    // Sem isso a página ficaria parada para sempre: volta a consultar o servidor.
+    restartPoller();
   }
 
   // Pede para o servidor reiniciar e recarrega a página quando ele voltar.
@@ -2789,8 +2811,13 @@
     }))) return;
     $$('[data-restart]').forEach((b) => (b.loading = true));
     clearInterval(poller);
-    await fetch('/api/restart', { method: 'POST' }).catch(() => {});
-    await waitForServer();
+    try {
+      await fetch('/api/restart', { method: 'POST' }).catch(() => {});
+      await waitForServer();
+    } catch {
+      // Erro inesperado: não deixa o painel sem atualizar.
+      restartPoller();
+    }
     $$('[data-restart]').forEach((b) => (b.loading = false));
   }
 
@@ -3493,11 +3520,14 @@
     'onepiece-kick': ['One Piece', 'Pontos do canal nas lives dos parceiros da Kick'],
     digiidle: ['DigiIdle', 'Contas da Twitch no chat das lives dos parceiros'],
     historico: ['Histórico', 'Pontos ganhos por dia, na Twitch e na Kick, e de onde vieram'],
-    config: ['Configurações', 'Jogos, iniciar com o Windows, reiniciar, atualizar, navegador e app da Kick'],
+    config: ['Configurações', CONFIG_SUB.solo],
   };
   let bookmarkToken = null;
   if (location.hash.startsWith('#kick-token=')) {
-    bookmarkToken = decodeURIComponent(location.hash.slice('#kick-token='.length));
+    // Endereço mexido à mão pode ter um % solto: ignora o token e abre o painel normalmente.
+    try {
+      bookmarkToken = decodeURIComponent(location.hash.slice('#kick-token='.length));
+    } catch {}
     history.replaceState(null, '', '#visao'); // a página do jogo abre depois da escolha
   }
 
@@ -3577,6 +3607,11 @@
   $('server-host').textContent = location.host;
   api('GET', 'state').then(() => bookmarkToken && addKickFromBookmark(bookmarkToken));
   let poller = setInterval(() => api('GET', 'state'), 5000);
+  // Religa a atualização a cada 5 s (sem deixar dois relógios rodando).
+  function restartPoller() {
+    clearInterval(poller);
+    poller = setInterval(() => api('GET', 'state'), 5000);
+  }
 </script>
 </body>
 </html>
