@@ -430,8 +430,10 @@ button.perf-row[aria-pressed="true"] { background: var(--brand-soft); box-shadow
 
 /* Resposta rápida de uma ação. Fica no topo: o resto da janela pode estar coberto pelas contas. */
 #toast {
-  position: fixed; top: var(--wa-space-s); left: 50%; translate: -50% 0; z-index: 50; max-width: min(560px, 90vw);
-  padding: var(--wa-space-xs) var(--wa-space-m); border-radius: 8px; font-size: 13px; font-weight: 500;
+  position: fixed; top: 8px; left: 50%; translate: -50% 0; z-index: 50; max-width: min(720px, 90vw);
+  padding: 6px var(--wa-space-m); border-radius: 8px; font-size: 13px; font-weight: 500; line-height: 17px;
+  /* O cabeçalho tem 64px: 8 (topo) + 6 + 2 linhas × 17 + 6 + 2 (borda) = 56px. Cabe e não fica sob as contas. */
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
   background: var(--error-fill); color: #fff; box-shadow: 0 8px 24px rgba(0, 0, 0, .4);
 }
 #toast.info { background: var(--wa-color-surface-raised); color: var(--wa-color-text-normal); border: 1px solid var(--wa-color-surface-border); }
