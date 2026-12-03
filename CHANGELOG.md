@@ -2,6 +2,15 @@
 
 Tudo que muda para quem usa o IdleHub. O histórico do IdleLive avulso, de antes de entrar no IdleHub, está em [idlelive/CHANGELOG.md](idlelive/CHANGELOG.md).
 
+## 03/12/2026
+
+### Novidades
+- **Painel (IdleLive) → Resgate em lote**: no Pokeidle, o botão **Resgate em lote** (um na Twitch e outro na Kick) pede a conta e quantos XP, Capture Boost e Shiny Lure você quer, e monta um plano com o saldo dessa conta nas lives no ar, começando pela recompensa mais barata. Você confere o plano e confirma; os resgates saem um por vez e, se um falhar, o painel tenta outra live.
+- **Painel (IdleLive) → Ver todos os canais**: clique em **Canal**, **Espectadores**, **Saldo** ou **Ganho** para ordenar a lista por essa coluna. A escolha fica guardada.
+
+### Mudanças
+- **Painel (IdleLive)**: as contas de pontos (Pokeidle e One Piece na Twitch e na Kick, LoLdle na Kick) não assistem mais a live de quem não tem nenhuma recompensa do jogo na loja, já que os pontos de lá não serviriam para nada. O canal continua na lista, com o saldo e a Loja para resgatar, e aparece um ícone de "sem recompensa" ao lado dele. A loja é conferida a cada 10 minutos: se o streamer cadastrar a recompensa de novo, as contas voltam a assistir sozinhas.
+
 ## 02/12/2026
 
 ### Mudanças

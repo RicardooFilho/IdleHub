@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { config, partnerChanges, kick, pointsAccounts, onepiece, digiidle, saveConfig, saveKick, savePoints, saveOnepiece, saveDigiidle, normalizeChannel, MAX_ACCOUNTS, MAX_OP_ACCOUNTS, MAX_DIGI_ACCOUNTS, GAMES, gameEnabled, setGameEnabled, restEnabled, setRestConfig } from './src/store.js';
 import { fetchLive, fetchRewards, isNetworkError } from './src/twitch.js';
 import { fetchKickLive, fetchKickChannel, fetchKickRewards, resetKickToken } from './src/kick.js';
+import { RewardCheck } from './src/rewards.js';
+import { planBulk } from './src/bulk.js';
 import { installedBrowsers, browserName, listProfiles, openInProfile } from './src/browser.js';
 import { saveStats, saveStatsAndExit, pointsHistory } from './src/stats.js';
 import { autostartEnabled, setAutostart } from './src/autostart.js';
@@ -83,11 +85,54 @@ function applyGames() {
 }
 applyGames();
 
+// ---------- Recompensas ----------
+
+// Live sem recompensa do jogo na loja não é assistida (os pontos ali não servem), mas o canal fica na lista:
+// a loja é lida de novo a cada 10 min e, se o streamer cadastrar a recompensa, as contas voltam a assistir.
+// Só nos jogos de pontos; no LoLdle e no DigiIdle da Twitch o bônus vem da presença no chat.
+const rewardCheck = new RewardCheck({ fetchers: { twitch: fetchRewards, kick: fetchKickRewards } });
+const noReward = (platform, game, channels) => rewardCheck.missing(platform, game, channels);
+
+// Lê as lojas das lives dos jogos de pontos ligados e repassa para as contas. Roda em segundo plano.
+function checkRewards(platform, lists, sync) {
+  const channels = lists.filter(([game]) => gameEnabled(game)).flatMap(([, list, isLive]) => list.filter(isLive));
+  rewardCheck.refresh(platform, channels).then((read) => read && sync()).catch((err) => log(`Erro ao ler as lojas: ${err.message}`));
+}
+
+// Plano do resgate em lote do Pokeidle numa plataforma (cada uma tem o seu lote, com as próprias contas),
+// nas lives no ar, com as lojas lidas há no máximo 2 min.
+const BULK_SHOP_AGE = 2 * 60 * 1000;
+async function bulkPlan(platformWanted, want, exclude, only = []) {
+  if (!gameEnabled('pokeidle')) return { items: [], missing: {} };
+  const sources = [
+    { platform: 'twitch', miner, channels: config.channels.filter((c) => live.has(c)), key: (a) => a.account.login, login: (a) => a.account.login },
+    { platform: 'kick', miner: kickMiner, channels: config.kickChannels.filter((s) => kickLive.get(s)?.livestreamId), key: (a) => String(a.account.id), login: (a) => a.account.username },
+  ].filter((s) => s.platform === platformWanted);
+  const shops = [];
+  const accounts = [];
+  for (const { platform, miner: m, channels, key, login } of sources) {
+    // Só a conta escolhida: cada conta é um jogador do Pokeidle, e o bônus vai para quem resgata.
+    const usable = m.accounts.filter((a) => !a.account.needsRelink && only.includes(`${platform}:${key(a)}`));
+    if (!usable.length || !channels.length) continue;
+    await rewardCheck.refresh(platform, channels, BULK_SHOP_AGE);
+    for (const channel of channels) {
+      const rewards = rewardCheck.rewards(platform, channel);
+      if (rewards) shops.push({ platform, channel, rewards });
+    }
+    for (const a of usable) {
+      accounts.push({ platform, key: key(a), login: login(a), balances: Object.fromEntries(channels.map((c) => [c, a.channel(c).balance])) });
+    }
+  }
+  return planBulk({ want, shops, accounts, exclude });
+}
+
 // ---------- Twitch ----------
 
 const liveOf = (channels) => channels.filter((c) => live.has(c)).map((name) => ({ name, channelId: live.get(name).userId, broadcastId: live.get(name).streamId }));
 
 function syncPoints() {
+  miner.setNoReward(noReward('twitch', 'pokeidle', config.channels));
+  opMiner.setNoReward(noReward('twitch', 'onepieceidle', config.onepieceChannels));
   miner.setLive(liveOf(config.channels), config.channels);
   opMiner.setLive(liveOf(config.onepieceChannels), config.onepieceChannels);
   lolMiner.setLive(config.lolidleChannels, live);
@@ -111,6 +156,8 @@ async function updateLive() {
     throw err;
   } finally {
     syncPoints();
+    const isLive = (c) => live.has(c);
+    checkRewards('twitch', [['pokeidle', config.channels, isLive], ['onepieceidle', config.onepieceChannels, isLive]], syncPoints);
   }
 }
 
@@ -193,10 +240,13 @@ async function updateKickLive() {
     kickOffline = isNetworkError(err);
   }
   syncKick();
+  const isLive = (slug) => !!kickLive.get(slug)?.livestreamId;
+  checkRewards('kick', [['pokeidle', config.kickChannels, isLive], ['lolidle', config.lolidleKickChannels, isLive], ['onepieceidle', config.onepieceKickChannels, isLive]], syncKick);
 }
 
 function syncKick() {
   for (const [m, channels] of [[kickMiner, config.kickChannels], [lolKickMiner, config.lolidleKickChannels], [opKickMiner, config.onepieceKickChannels]]) {
+    m.setNoReward(noReward('kick', m.game, channels));
     m.setLive(channels.filter((slug) => kickLive.get(slug)?.livestreamId).map((slug) => ({ slug, ...kickLive.get(slug) })), channels);
   }
 }
@@ -444,6 +494,17 @@ async function handleApi(req, res, url) {
       setTimeout(() => saveStatsAndExit(RESTART_CODE), 300);
     }
     return;
+  }
+
+  // Resgate em lote do Pokeidle: monta o plano (quais contas e lives) para { platform, want: { xp, capture, lure }, exclude, accounts }.
+  // platform = 'twitch' ou 'kick' (um lote por plataforma); accounts = ['twitch:<login>'] ou ['kick:<id>']: a conta escolhida.
+  // Sem conta, o plano sai vazio (nunca usa todas: o bônus iria para jogadores diferentes).
+  // Não resgata nada: o painel confere com o jogador e resgata um por vez pelo /redeem de cada conta.
+  if (req.method === 'POST' && resource === 'bulk') {
+    const { platform, want, exclude, accounts } = await readBody(req);
+    if (!['twitch', 'kick'].includes(platform)) return send(res, 400, { error: 'Plataforma inválida' });
+    const list = (v) => (Array.isArray(v) ? v.map(String) : []);
+    return send(res, 200, await bulkPlan(platform, want ?? {}, list(exclude), list(accounts)));
   }
 
   // Loja de um canal da Twitch (Pokeidle ou One Piece): recompensas (lidas sem login) e o saldo de cada conta nele.

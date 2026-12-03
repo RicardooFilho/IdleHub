@@ -3,6 +3,7 @@
 // espectador que o player do site abre e manda o aviso de "assistindo" de tempos em tempos.
 // Mesmas travas da Twitch (human.js): descanso diário, tempos aleatórios e poucas leituras de saldo.
 import { kick, saveKick, MAX_ACCOUNTS, MAX_LOL_ACCOUNTS, MAX_OP_ACCOUNTS } from './store.js';
+import { isLolIdleReward } from './rewards.js';
 import { fetchKickUser, fetchKickPoints, fetchKickRewards, redeemKickReward, fetchViewerToken, followKickChannel, cleanKickToken } from './kick.js';
 import { isNetworkError } from './twitch.js';
 import { redeemProblem, setBalance } from './points.js';
@@ -35,7 +36,7 @@ export const KICK_GAMES = {
 };
 
 // Recompensas do LoLdle: as que citam o LoLdle (ou o LoL Idle) no título ou na descrição. O mesmo filtro da loja do painel.
-export const isLolIdleReward = (r) => /lol\s*idle|loldle/i.test(`${r.title} ${r.prompt}`);
+export { isLolIdleReward };
 
 // Qual recompensa o resgate automático pega agora (null = nenhuma). auto = { reward: título escolhido pelo jogador, text }.
 // Só a recompensa do LoLdle com esse título, ativa e que o saldo paga; se pede texto, só com o texto preenchido.
@@ -204,6 +205,7 @@ export class KickAccount {
     this.all = [];
     this.channels = new Map(); // canal -> { balance, startBalance, nextCheck }
     this.watches = new Map(); // canal -> KickWatch
+    this.noReward = new Set(); // lives sem recompensa do jogo, que ficam sem assistir
     this.followFailed = new Set(); // canais em que o follow falhou nesta sessão (tenta de novo quando o painel reiniciar)
     this.nextFollow = 0;
     this.followBusy = false;
@@ -283,10 +285,15 @@ export class KickAccount {
     this.all = all;
   }
 
+  // Lives sem recompensa do jogo (rewards.js): não são assistidas, mas o canal continua na lista.
+  setNoReward(set) {
+    this.noReward = set;
+  }
+
   // Mais pontos primeiro; saldo ainda desconhecido vai por último, na ordem da lista.
   pickTargets() {
     const balance = (l) => this.channel(l.slug).balance ?? -1;
-    return [...this.live].sort((a, b) => balance(b) - balance(a)).slice(0, MAX_WATCH);
+    return this.live.filter((l) => !this.noReward.has(l.slug)).sort((a, b) => balance(b) - balance(a)).slice(0, MAX_WATCH);
   }
 
   markRelink() {
@@ -596,6 +603,7 @@ export class KickAccount {
         return {
           name: slug,
           live: live.has(slug),
+          noReward: live.has(slug) && this.noReward.has(slug),
           watching: this.watches.has(slug),
           balance: c.balance,
           gained: c.balance === null ? 0 : Math.max(0, c.balance - c.startBalance),
@@ -623,11 +631,20 @@ export class KickMiner {
     this.all = [];
     this.started = false;
     this.enabled = true; // jogo ligado em Configurações → Jogos
+    this.noReward = new Set();
     this.accounts = saved.map((a) => this.makeAccount(a));
   }
 
   makeAccount(account) {
-    return new KickAccount(account, { log: this.log, game: this.game, autoRedeem: this.autoRedeem });
+    const a = new KickAccount(account, { log: this.log, game: this.game, autoRedeem: this.autoRedeem });
+    a.setNoReward(this.noReward);
+    return a;
+  }
+
+  // Lives sem recompensa do jogo: as contas deixam de assistir, mas seguem lendo o saldo e com a loja aberta.
+  setNoReward(set) {
+    this.noReward = set;
+    for (const a of this.accounts) a.setNoReward(set);
   }
 
   has(id) {

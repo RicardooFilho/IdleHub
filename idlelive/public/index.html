@@ -379,6 +379,20 @@
   .points-table { width: 100%; border-collapse: collapse; font-size: 14px; }
   .points-table th, .points-table td { text-align: left; padding: var(--wa-space-xs) var(--wa-space-s); border-bottom: 1px solid var(--wa-color-surface-border); white-space: nowrap; }
   .points-table th { font-size: 12px; color: var(--wa-color-text-quiet); font-weight: 500; }
+  .points-table th.sortable { cursor: pointer; user-select: none; }
+  .points-table th.sortable:hover, .points-table th.sorted { color: var(--brand-text); }
+  .points-table th wa-icon { font-size: 10px; margin-left: 2px; }
+  h2 .bulk-btn { margin-left: auto; }
+  #bulk-dialog { --width: min(640px, 94vw); }
+  .bulk-want { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--wa-space-s); margin-bottom: var(--wa-space-m); }
+  .bulk-list { display: flex; flex-direction: column; margin-top: var(--wa-space-s); }
+  .bulk-item { display: flex; align-items: center; gap: var(--wa-space-xs); padding: var(--wa-space-xs) 0; border-bottom: 1px solid var(--wa-color-surface-border); font-size: 14px; }
+  .bulk-item .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bulk-item .cost { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .bulk-item .ok { color: var(--wa-color-success-fill-loud, #2fb344); }
+  .bulk-fail { color: var(--error-text); font-size: 12px; padding: 0 0 var(--wa-space-2xs) 22px; }
+  .bulk-item .fail { color: var(--error-text); }
+  @media (max-width: 520px) { .bulk-want { grid-template-columns: 1fr; } }
   .points-table tr:last-child td { border-bottom: none; }
   .points-table .num { text-align: right; font-variant-numeric: tabular-nums; }
   .points-table td.name { font-weight: 600; }
@@ -392,6 +406,7 @@
   .points-row { gap: var(--wa-space-xs); height: 52px; padding: 0; box-sizing: border-box; }
   .points-row .name { white-space: nowrap; }
   .points-row .streak { flex: none; margin-left: calc(-1 * var(--wa-space-2xs)); }
+  .no-reward { flex: none; color: var(--wa-color-warning-fill-loud, #f5a524); font-size: 11px; }
   .points-row .watch-icon { flex: none; color: var(--brand-text); font-size: 14px; display: grid; place-items: center; }
   .points-row .watch-icon.error { color: var(--wa-color-warning-fill-loud, #f5a524); }
   .points-row .amount { flex: none; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; }
@@ -696,7 +711,8 @@
         </nav>
         <div>
           <h2><wa-icon name="coins"></wa-icon>Pontos do canal
-            <wa-button class="help-btn" appearance="plain" size="small" data-action="farm-help" title="Como funciona o farm de pontos"><wa-icon name="circle-info" label="Como funciona"></wa-icon></wa-button></h2>
+            <wa-button class="help-btn" appearance="plain" size="small" data-action="farm-help" title="Como funciona o farm de pontos"><wa-icon name="circle-info" label="Como funciona"></wa-icon></wa-button>
+            <wa-button class="bulk-btn" size="small" variant="brand" appearance="outlined" data-action="bulk-open" data-platform="twitch" title="Resgatar vários bônus de uma vez, nas contas que têm saldo"><wa-icon slot="start" name="layer-group"></wa-icon>Resgate em lote</wa-button></h2>
           <div id="points-link"></div>
           <div class="meta play-tip" hidden><wa-icon name="store"></wa-icon> abre a loja do canal para resgatar as recompensas por aqui; <wa-icon name="play"></wa-icon> abre a live no navegador, na conta certa.</div>
           <div class="points-grid" id="points"></div>
@@ -725,7 +741,8 @@
         </nav>
         <div>
           <h2><wa-icon name="coins"></wa-icon>Pontos do canal
-            <wa-button class="help-btn" appearance="plain" size="small" data-action="kick-help" title="Como funciona o farm na Kick"><wa-icon name="circle-info" label="Como funciona"></wa-icon></wa-button></h2>
+            <wa-button class="help-btn" appearance="plain" size="small" data-action="kick-help" title="Como funciona o farm na Kick"><wa-icon name="circle-info" label="Como funciona"></wa-icon></wa-button>
+            <wa-button class="bulk-btn" size="small" variant="brand" appearance="outlined" data-action="bulk-open" data-platform="kick" title="Resgatar vários bônus de uma vez, nas contas que têm saldo"><wa-icon slot="start" name="layer-group"></wa-icon>Resgate em lote</wa-button></h2>
           <div class="meta play-tip" hidden><wa-icon name="store"></wa-icon> abre a loja do canal para resgatar as recompensas por aqui; <wa-icon name="play"></wa-icon> abre a live no navegador, na conta certa.</div>
           <div class="points-grid" id="kick-points"></div>
         </div>
@@ -1246,6 +1263,7 @@
         <li><b>Mais pontos:</b> no resto do tempo, as lives onde a conta já tem mais pontos.</li>
       </ul>
       <p>Nas outras lives a conta não ganha nada naquele momento. Baús só aparecem nas lives que ela está assistindo.</p>
+      <p><b>Sem recompensa do jogo:</b> se a loja do canal não tem nenhuma recompensa do jogo, a conta não assiste aquela live (os pontos de lá não serviriam para nada) e aparece um <span class="no-reward"><wa-icon name="ban"></wa-icon></span> ao lado do canal. O canal continua na lista, com o saldo e a loja: a loja é conferida a cada 10 minutos e, se o streamer cadastrar a recompensa de novo, as contas voltam a assistir sozinhas.</p>
     </section>
 
     <section>
@@ -1361,6 +1379,18 @@
 </wa-dialog>
 <wa-dialog id="points-dialog" label="Pontos do canal" class="brand-twitch" light-dismiss><div class="points-wrap" id="points-all"></div></wa-dialog>
 <wa-dialog id="rewards-dialog" label="Loja" class="brand-twitch" light-dismiss><div id="rewards"></div></wa-dialog>
+<wa-dialog id="bulk-dialog" label="Resgate em lote" class="brand-twitch" light-dismiss>
+  <p class="meta" style="margin-top:0">Diga quantos de cada bônus do Pokeidle você quer. O painel procura nas lives da <span id="bulk-where">Twitch</span> que estão no ar onde a conta escolhida tem saldo, começando pela recompensa mais barata. Você confere o plano antes de resgatar.</p>
+  <wa-select id="bulk-accounts" label="Conta" size="small" hint="Os bônus vão para a conta do Pokeidle de quem resgata, então o lote usa só o saldo desta conta." style="margin-bottom:var(--wa-space-m)"></wa-select>
+  <div class="bulk-want">
+    <wa-input type="number" size="small" min="0" max="50" value="0" label="XP" data-bulk-want="xp"><wa-icon slot="start" name="arrow-trend-up"></wa-icon></wa-input>
+    <wa-input type="number" size="small" min="0" max="50" value="0" label="Capture Boost" data-bulk-want="capture"><wa-icon slot="start" name="bullseye"></wa-icon></wa-input>
+    <wa-input type="number" size="small" min="0" max="50" value="0" label="Shiny Lure" data-bulk-want="lure"><wa-icon slot="start" name="star"></wa-icon></wa-input>
+  </div>
+  <div id="bulk-plan"></div>
+  <wa-button slot="footer" appearance="plain" data-dialog="close">Fechar</wa-button>
+  <wa-button slot="footer" variant="brand" data-action="bulk-run" id="bulk-run-btn" disabled>Resgatar</wa-button>
+</wa-dialog>
 <wa-dialog id="confirm-dialog" label="Confirmar" light-dismiss>
   <span slot="label" class="confirm-title"><span class="confirm-icon"><wa-icon id="confirm-icon" name="circle-question"></wa-icon></span><span id="confirm-title"></span></span>
   <div id="confirm-summary" class="confirm-summary" hidden><span id="confirm-what"></span><b id="confirm-how-much"></b></div>
@@ -2116,12 +2146,16 @@
   function renderPointsTable(platform, p) {
     const twitch = isTwitchPoints(platform);
     const viewers = new Map((twitch ? twitchChannelsOf(platform) : kickChannelsOf(platform)).map((c) => [c.name, c.viewers]));
+    // Cabeçalho que ordena: clicar ordena por essa coluna; clicar de novo volta à ordem normal.
+    const th = (id, label, cls = '', title = '') => `<th class="sortable ${cls} ${tableSort === id ? 'sorted' : ''}" data-action="points-sort" data-key="${id}"
+      title="${esc(title || (tableSort === id ? 'Voltar à ordem normal' : `Ordenar por ${label.toLowerCase()}`))}">${label}${tableSort === id ? `<wa-icon name="${id === 'name' ? 'arrow-down-a-z' : 'arrow-down-wide-short'}"></wa-icon>` : ''}</th>`;
     setHTML($('points-all'), `<table class="points-table">
-      <tr><th>Canal</th><th>Situação</th><th class="num">Espectadores</th><th class="num">Saldo</th><th class="num" title="Desde que o painel abriu">Ganho</th>${twitch ? '<th class="num" title="Desde que o painel abriu">Baús pegos</th><th class="num" title="Desde que o painel abriu">Momentos</th>' : ''}<th></th></tr>
-      ${sortPoints(p.channels).map((c) => `<tr class="${c.live ? '' : 'off'}">
+      <tr>${th('name', 'Canal')}<th>Situação</th>${th('viewers', 'Espectadores', 'num')}${th('balance', 'Saldo', 'num')}${th('gained', 'Ganho', 'num', 'Desde que o painel abriu. Clique para ordenar')}${twitch ? '<th class="num" title="Desde que o painel abriu">Baús pegos</th><th class="num" title="Desde que o painel abriu">Momentos</th>' : ''}<th></th></tr>
+      ${sortTable(p.channels, viewers).map((c) => `<tr class="${c.live ? '' : 'off'}">
         <td class="name">${esc(c.name)}${streakMark(c)}</td>
         <td>${c.watching ? `<wa-tag size="small" variant="${c.error ? 'warning' : 'brand'}" appearance="filled-outlined" title="${esc(c.error ? `Não está contando: ${c.error}` : 'Ganhando pontos por tempo assistido')}">
               <wa-icon slot="start" name="${c.error ? 'triangle-exclamation' : 'eye'}"></wa-icon>assistindo</wa-tag>`
+            : c.noReward ? `<wa-badge variant="warning" appearance="outlined" pill title="${NO_REWARD_TIP}">sem recompensa</wa-badge>`
             : c.live ? '<wa-badge variant="success" pill>ao vivo</wa-badge>' : '<wa-badge variant="neutral" appearance="outlined" pill>offline</wa-badge>'}</td>
         <td class="num ${c.live ? '' : 'quiet'}">${c.live ? fmt(viewers.get(c.name) ?? 0) : '–'}</td>
         <td class="num"><b>${c.balance === null ? '–' : fmt(c.balance)}</b></td>
@@ -2135,10 +2169,26 @@
 
   // Assistindo primeiro, depois ao vivo, depois offline; em cada grupo, mais pontos primeiro.
   const sortPoints = (list) => [...list].sort((a, b) => b.watching - a.watching || b.live - a.live || (b.balance ?? -1) - (a.balance ?? -1) || a.name.localeCompare(b.name));
+  // Ordem escolhida na tabela "Ver todos" (null = a normal). Fica guardada para a próxima vez.
+  let tableSort = null;
+  try { tableSort = localStorage.getItem('pointsSort') || null; } catch {}
+  const sortTable = (list, viewers) => {
+    const by = {
+      name: (a, b) => a.name.localeCompare(b.name),
+      balance: (a, b) => (b.balance ?? -1) - (a.balance ?? -1),
+      gained: (a, b) => b.gained - a.gained,
+      viewers: (a, b) => (b.live ? viewers.get(b.name) ?? 0 : -1) - (a.live ? viewers.get(a.name) ?? 0 : -1),
+    }[tableSort];
+    return by ? [...list].sort((a, b) => by(a, b) || a.name.localeCompare(b.name)) : sortPoints(list);
+  };
   const POINTS_PREVIEW = 5; // canais no card; o resto fica na janela "Ver todos"
 
   // ✓ ao lado do nome: a conta já garantiu a sequência (watch streak) da live atual.
   const streakMark = (c) => c.streak ? '<span class="streak" title="Sequência garantida nesta live"><wa-icon name="check"></wa-icon></span>' : '';
+
+  // Live sem recompensa do jogo na loja: as contas não assistem até o streamer cadastrar de novo (o canal fica na lista).
+  const NO_REWARD_TIP = 'Ao vivo, mas sem recompensa do jogo na loja: as contas não assistem esta live. Se o streamer cadastrar de novo, elas voltam sozinhas (a loja é conferida a cada 10 min).';
+  const noRewardMark = (c) => c.noReward ? `<span class="no-reward" title="${NO_REWARD_TIP}"><wa-icon name="ban" label="sem recompensa"></wa-icon></span>` : '';
 
   // ▶: abre a live no navegador, no perfil da conta, para resgatar recompensas.
   const playButton = (platform, account, c) => `<wa-button class="play" appearance="plain" size="small" data-action="points-open" data-platform="${platform}" data-key="${esc(accountKey(platform, account))}" data-channel="${esc(c.name)}"
@@ -2156,7 +2206,7 @@
   function pointsRows(platform, account, limit = Infinity) {
     const channels = sortPoints(account.channels).slice(0, limit);
     return `<div>${channels.length ? channels.map((c) => `
-        <div class="row points-row ${c.live ? '' : 'off'}">${statusDot(c.live, c.followed === false)}<span class="name" title="${esc(c.name)}">${esc(c.name)}</span>${streakMark(c)}
+        <div class="row points-row ${c.live ? '' : 'off'}">${statusDot(c.live, c.followed === false)}<span class="name" title="${esc(c.name)}">${esc(c.name)}</span>${streakMark(c)}${noRewardMark(c)}
           ${c.watching ? `<span class="watch-icon ${c.error ? 'error' : ''}" title="${esc(c.error ? `Assistindo, mas não está contando: ${c.error}` : 'Assistindo: ganhando pontos por tempo assistido')}">
             <wa-icon name="${c.error ? 'triangle-exclamation' : 'eye'}" label="assistindo"></wa-icon></span>` : ''}
           <span class="amount">
@@ -2554,6 +2604,228 @@
     if (!(await api('DELETE', path))) fade.cancel();
   }
 
+  // ---------- Resgate em lote (Pokeidle) ----------
+
+  // Janela aberta: { want: { xp, capture, lure }, plan: { items, missing }, error, loading, running, results, message }.
+  // O servidor monta o plano (/api/bulk); os resgates saem daqui, um por vez, pelo mesmo /redeem da loja.
+  let bulk = null;
+  // O que foi pedido da última vez em cada plataforma, para abrir já preenchido (a Twitch e a Kick não se misturam).
+  const BULK_EMPTY = { xp: 0, capture: 0, lure: 0 };
+  const bulkWant = { twitch: { ...BULK_EMPTY }, kick: { ...BULK_EMPTY } };
+  const BULK_MAX = 50;
+  const BULK_FAILS = 10; // falhas seguidas antes de desistir dos que faltam
+  const bulkLabel = (kind) => SHOP_FILTERS.find((f) => f.id === kind)?.label ?? kind;
+  const bulkKey = (o) => `${o.platform}:${o.key}:${o.channel}:${o.rewardId}`;
+  const platformLabel = (p) => (p === 'kick' ? 'Kick' : 'Twitch');
+
+  // Conta escolhida da última vez em cada plataforma ('twitch:<login>', 'kick:<id>').
+  const bulkAccounts = { twitch: null, kick: null };
+
+  // Um lote por plataforma e por conta: cada conta da Twitch ou da Kick é um jogador do Pokeidle, e o bônus vai
+  // para quem resgata. Por isso o plano usa só o saldo da conta escolhida, nunca o de outra.
+  function openBulk(platform) {
+    platform = platform === 'kick' ? 'kick' : 'twitch';
+    const options = accountsOf(platform).filter((a) => !a.needsRelink).map((a) => ({ value: `${platform}:${accountKey(platform, a)}`, label: a.login }));
+    // Conta que saiu não vale mais: fica a primeira.
+    if (!options.some((o) => o.value === bulkAccounts[platform])) bulkAccounts[platform] = options[0]?.value ?? null;
+    const account = bulkAccounts[platform];
+    bulk = { platform, want: { ...bulkWant[platform] }, accounts: account ? [account] : [], plan: null, error: null, loading: false, running: false, results: [], message: null };
+    if (!account) bulk.error = `Adicione uma conta em ${whereOf(platform)} para usar o resgate em lote.`;
+    for (const input of $$('[data-bulk-want]')) input.value = String(bulk.want[input.dataset.bulkWant] ?? 0);
+    const select = $('bulk-accounts');
+    select.innerHTML = options.map((o) => `<wa-option value="${esc(o.value)}">${esc(o.label)}</wa-option>`).join('');
+    select.value = account ?? '';
+    $('bulk-dialog').label = `Resgate em lote · ${platformLabel(platform)}`;
+    $('bulk-where').textContent = platformLabel(platform);
+    $('bulk-dialog').className = `brand-${brandOf(platform)}`;
+    // Abriu já com quantidades da última vez: o plano aparece sem precisar mexer.
+    if (account) scheduleBulkPlan();
+    else renderBulk();
+    $('bulk-dialog').open = true;
+  }
+
+  async function fetchBulkPlan(platform, want, accounts, exclude = []) {
+    const res = await fetch('/api/bulk', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ platform, want, accounts, exclude }) });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.items) throw new Error(res.status === 404 || !data ? 'reinicie o servidor para usar o resgate em lote' : data.error || 'algo deu errado');
+    return data;
+  }
+
+  // O plano se monta sozinho a cada mudança na conta ou nas quantidades, com uma pequena espera para não pedir
+  // um plano a cada tecla. Só vale a resposta do último pedido (um mais antigo que chegue depois é ignorado).
+  let bulkTimer = null;
+  let bulkSeq = 0;
+  function scheduleBulkPlan() {
+    clearTimeout(bulkTimer);
+    const seq = ++bulkSeq;
+    const current = bulk;
+    if (!current || current.running) return;
+    Object.assign(current, { plan: null, results: [], message: null, error: null, loading: false });
+    if (!current.accounts.length || !Object.values(current.want).some((n) => n > 0)) return renderBulk();
+    current.loading = true;
+    renderBulk();
+    bulkTimer = setTimeout(async () => {
+      let plan = null;
+      let error = null;
+      try {
+        plan = await fetchBulkPlan(current.platform, current.want, current.accounts);
+      } catch (err) {
+        error = err instanceof TypeError ? 'O servidor não respondeu.' : `Não deu para montar o plano: ${err.message}`;
+      }
+      if (seq !== bulkSeq || bulk !== current) return;
+      Object.assign(current, { plan, error, loading: false });
+      renderBulk();
+    }, 400);
+  }
+
+  // Resgates iguais (mesma conta, live e recompensa) viram uma linha só: "3× XP Boost".
+  function groupBulk(items) {
+    const groups = new Map();
+    for (const o of items) {
+      const k = bulkKey(o);
+      if (!groups.has(k)) groups.set(k, { ...o, n: 0 });
+      groups.get(k).n++;
+    }
+    return [...groups.values()];
+  }
+
+  const bulkRow = (o, mark = '') => `<div class="bulk-item">${mark}
+      <span class="what" title="${esc(`#${o.channel}: ${o.title}`)}"><b>${o.n > 1 ? `${o.n}× ` : ''}${esc(o.title)}</b>
+        <span class="meta">· #${esc(o.channel)}</span></span>
+      <span class="cost">${fmt(o.cost * (o.n ?? 1))}</span></div>`;
+
+  function renderBulk() {
+    if (!bulk) return;
+    const { plan, results } = bulk;
+    for (const input of $$('[data-bulk-want]')) input.disabled = bulk.running;
+    $('bulk-accounts').disabled = bulk.running;
+    const runBtn = $('bulk-run-btn');
+    runBtn.disabled = bulk.running || bulk.loading || !plan?.items.length || results.length > 0;
+    runBtn.loading = bulk.running;
+    runBtn.textContent = plan?.items.length && !results.length ? `Resgatar ${plan.items.length}` : 'Resgatar';
+    const callout = (variant, icon, text) => `<wa-callout variant="${variant}" size="small" style="margin-bottom:var(--wa-space-xs)"><wa-icon slot="icon" name="${icon}"></wa-icon>${esc(text)}</wa-callout>`;
+    const parts = [];
+    if (bulk.error) parts.push(callout('danger', 'circle-exclamation', bulk.error));
+    if (bulk.message) parts.push(callout(bulk.message.variant, { success: 'circle-check', neutral: 'hourglass-half' }[bulk.message.variant] ?? 'triangle-exclamation', bulk.message.text));
+    if (results.length) {
+      parts.push(`<div class="bulk-list">${results.map((r) => r.ok
+        ? bulkRow(r.item, '<wa-icon class="ok" name="circle-check" label="resgatado"></wa-icon>')
+        : bulkRow(r.item, '<wa-icon class="fail" name="circle-xmark" label="falhou"></wa-icon>') + `<div class="bulk-fail">${esc(r.error)}</div>`).join('')}</div>`);
+    } else if (plan) {
+      const missing = Object.entries(plan.missing ?? {}).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${bulkLabel(k)}`);
+      if (missing.length) parts.push(callout('warning', 'triangle-exclamation', `Faltaram ${missing.join(', ')}: a conta não tem saldo para isso nas lives no ar, ou nenhuma delas tem essa recompensa agora.`));
+      const total = plan.items.reduce((sum, o) => sum + o.cost, 0);
+      parts.push(plan.items.length
+        ? `<div class="meta">${plural(plan.items.length, 'resgate', 'resgates')}, ${fmt(total)} pontos no total:</div>
+           <div class="bulk-list">${groupBulk(plan.items).map((o) => bulkRow(o)).join('')}</div>`
+        : '<div class="empty">Nada para resgatar agora.</div>');
+    } else if (bulk.loading) {
+      parts.push('<div class="empty"><wa-spinner></wa-spinner> <span class="shimmer" data-text="Montando o plano…">Montando o plano…</span></div>');
+    } else if (bulk.accounts.length && !bulk.error) {
+      parts.push('<div class="empty">Escolha as quantidades acima e o plano aparece aqui.</div>');
+    }
+    setHTML($('bulk-plan'), parts.join(''));
+  }
+
+  async function runBulk() {
+    const current = bulk;
+    const items = current?.plan?.items ?? [];
+    if (!items.length || current.running) return;
+    const total = items.length;
+    const count = {};
+    for (const o of items) count[o.kind] = (count[o.kind] ?? 0) + 1;
+    if (!(await ask({
+      title: `Resgatar ${total} recompensas?`,
+      summary: [Object.entries(count).map(([k, n]) => `${n}× ${bulkLabel(k)}`).join(', '), `${fmt(items.reduce((s, o) => s + o.cost, 0))} pontos`],
+      text: `Com a conta ${items[0].login}, nas lives do plano. Os resgates saem um de cada vez, com uma pequena pausa entre eles; se um falhar, o painel tenta outra live. Não dá para desfazer: os pontos só voltam se o streamer devolver. Fechar esta janela para os que faltam.`,
+      ok: 'Resgatar', danger: true, brand: $('bulk-dialog').className.replace('brand-', ''),
+    }))) return;
+    if (bulk !== current) return;
+    Object.assign(current, { running: true, results: [], error: null });
+    const left = { ...count }; // quanto falta de cada bônus
+    const exclude = [];
+    let queue = [...items];
+    let done = 0;
+    let fails = 0;
+    let stopped = null;
+    while (queue.length && bulk === current) {
+      const item = queue[0];
+      current.message = { variant: 'neutral', text: `Resgatando ${done + 1} de ${total}…` };
+      renderBulk();
+      // Pausa curta entre um resgate e outro, como uma pessoa clicando de novo.
+      if (current.results.length) await new Promise((r) => setTimeout(r, 1500 + Math.random() * 1500));
+      if (bulk !== current) break; // janela fechada: para os que faltam
+      let error = null;
+      try {
+        const res = await fetch(`/api/${accountPath(item.platform, item.key)}/redeem`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ channel: item.channel, rewardId: item.rewardId, text: '' }),
+        });
+        const data = await res.json().catch(() => null);
+        if (res.ok && data) state = data;
+        else error = data?.error || 'algo deu errado';
+      } catch {
+        stopped = 'O servidor não respondeu. Veja na lista do presente 🎁 o que entrou antes de tentar de novo.';
+        break;
+      }
+      current.results.push({ item, ok: !error, error });
+      if (!error) {
+        done++;
+        fails = 0;
+        left[item.kind]--;
+        queue.shift();
+        continue;
+      }
+      // Falhou: essa conta, live e recompensa saem do plano, e o resto é montado de novo com o saldo de agora.
+      if (++fails >= BULK_FAILS) {
+        stopped = 'Muitas falhas seguidas; os que faltavam não saíram.';
+        break;
+      }
+      exclude.push(bulkKey(item));
+      try {
+        queue = (await fetchBulkPlan(current.platform, left, current.accounts, exclude)).items;
+      } catch {
+        stopped = 'Não deu para montar o resto do plano; os que faltavam não saíram.';
+        break;
+      }
+    }
+    current.running = false;
+    const missed = total - done;
+    // Lote completo: o pedido já foi atendido, então a próxima vez abre zerado (sem repetir o mesmo lote sem querer).
+    if (!missed) {
+      bulkWant[current.platform] = { ...BULK_EMPTY };
+      current.want = { ...BULK_EMPTY };
+      if (bulk === current) for (const input of $$('[data-bulk-want]')) input.value = '0';
+    }
+    if (bulk !== current) {
+      if (missed) toast(`Saíram ${done} de ${total} resgates do lote.`, 'info');
+    } else {
+      current.message = missed
+        ? { variant: done ? 'warning' : 'danger', text: `Saíram ${done} de ${total} resgates.${stopped ? ` ${stopped}` : ' Para os outros, a conta não tinha saldo ou a recompensa não estava disponível.'}` }
+        : { variant: 'success', text: `Pronto: saíram os ${total} resgates.` };
+      renderBulk();
+    }
+    render();
+  }
+
+  document.addEventListener('input', (e) => {
+    const kind = e.target.dataset?.bulkWant;
+    if (!kind || !bulk || bulk.running) return;
+    bulk.want[kind] = Math.max(0, Math.min(BULK_MAX, Math.floor(Number(e.target.value)) || 0));
+    bulkWant[bulk.platform] = { ...bulk.want };
+    scheduleBulkPlan(); // mudou o pedido: monta o plano de novo
+  });
+  // Trocou a conta: monta o plano de novo.
+  $('bulk-accounts').addEventListener('change', (e) => {
+    if (!bulk || bulk.running || e.target !== $('bulk-accounts')) return;
+    const account = String(e.target.value || '');
+    bulk.accounts = account ? [account] : [];
+    bulkAccounts[bulk.platform] = account || null;
+    scheduleBulkPlan();
+  });
+  $('bulk-dialog').addEventListener('wa-after-hide', (e) => {
+    if (e.target === $('bulk-dialog')) bulk = null;
+  });
+
   $('rewards-dialog').addEventListener('wa-after-hide', (e) => {
     if (e.target === $('rewards-dialog')) shop = null;
   });
@@ -2911,6 +3183,13 @@
       renderShop();
     }
     if (action === 'shop-redeem') redeemReward(el.dataset.reward);
+    if (action === 'points-sort') {
+      tableSort = tableSort === key ? null : key;
+      try { tableSort ? localStorage.setItem('pointsSort', tableSort) : localStorage.removeItem('pointsSort'); } catch {}
+      renderPointsDialog();
+    }
+    if (action === 'bulk-open') openBulk(platform);
+    if (action === 'bulk-run') runBulk();
     if (action === 'shop-filter') {
       shopFilter = shopFilter === key ? null : key; // clicar no filtro ligado mostra todas de novo
       renderShop();

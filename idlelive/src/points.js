@@ -253,6 +253,7 @@ export class PointsAccount {
     this.wasResting = false;
     this.checking = false;
     this.watching = [];
+    this.noReward = new Set(); // lives sem recompensa do jogo (rewards.js), que ficam sem assistir
     this.refreshing = null;
     this.stopped = false;
     this.sleep = sleep; // os testes trocam para não esperar de verdade no laço
@@ -361,12 +362,17 @@ export class PointsAccount {
     this.save();
   }
 
+  // Lives sem recompensa do jogo: não são assistidas, mas o canal continua na lista (saldo, baú e loja).
+  setNoReward(set) {
+    this.noReward = set;
+  }
+
   // Primeiro as lives que ainda não garantiram a sequência (uns minutos bastam), depois as com mais pontos.
   // Dentro de cada grupo, mais pontos primeiro; saldo ainda desconhecido vai por último, na ordem da lista de canais.
-  // Logo depois de uma raid, a live que recebeu vem antes de tudo.
+  // Logo depois de uma raid, a live que recebeu vem antes de tudo. Live sem recompensa do jogo fica de fora.
   pickTargets() {
     const balance = (l) => this.channel(l.name).balance ?? -1;
-    const sorted = [...this.live].sort((a, b) => balance(b) - balance(a));
+    const sorted = this.live.filter((l) => !this.noReward.has(l.name)).sort((a, b) => balance(b) - balance(a));
     if (this.raidTarget && Date.now() > this.raidTarget.until) this.raidTarget = null;
     const raid = sorted.filter((l) => l.name === this.raidTarget?.name);
     const streak = sorted.filter((l) => !raid.includes(l) && !this.streakDone(l));
@@ -833,6 +839,7 @@ export class PointsAccount {
         return {
           name,
           live: live.has(name),
+          noReward: live.has(name) && this.noReward.has(name),
           watching: this.watching.includes(name),
           balance: c.balance,
           gained: c.balance === null ? 0 : Math.max(0, c.balance - c.startBalance), // gastar pontos não conta como perda
@@ -865,11 +872,20 @@ export class PointsMiner {
     this.started = false;
     this.enabled = true; // jogo ligado em Configurações → Jogos
     this.channelNames = new Map(); // id do canal -> nome
+    this.noReward = new Set();
     this.accounts = saved.map((a) => this.makeAccount(a));
   }
 
   makeAccount(account) {
-    return new PointsAccount(account, { log: this.log, channelNames: this.channelNames, game: this.game, save: this.save });
+    const a = new PointsAccount(account, { log: this.log, channelNames: this.channelNames, game: this.game, save: this.save });
+    a.setNoReward(this.noReward);
+    return a;
+  }
+
+  // Lives sem recompensa do jogo: as contas deixam de assistir, mas seguem lendo o saldo e pegando baú.
+  setNoReward(set) {
+    this.noReward = set;
+    for (const a of this.accounts) a.setNoReward(set);
   }
 
   has(userId) {

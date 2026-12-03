@@ -73,6 +73,20 @@ test('pickTargets: raid vencida é esquecida', () => {
   assert.equal(acc.raidTarget, null);
 });
 
+test('pickTargets: live sem recompensa do jogo fica de fora, até com raid e sequência', () => {
+  const acc = makeAccount();
+  acc.all = ['a', 'b', 'c'];
+  acc.live = [live('a'), live('b'), live('c')];
+  setBalances(acc, { a: 50, b: 30, c: 20 });
+  acc.raidTarget = { name: 'a', until: Date.now() + 60000 };
+  acc.setNoReward(new Set(['a']));
+  assert.deepEqual(names(acc.pickTargets()), ['b', 'c']);
+  // O canal continua na lista, marcado; quando a recompensa volta, a conta assiste de novo.
+  assert.deepEqual(acc.state().channels.map((c) => [c.name, c.live, c.noReward]), [['a', true, true], ['b', true, false], ['c', true, false]]);
+  acc.setNoReward(new Set());
+  assert.deepEqual(names(acc.pickTargets()), ['a', 'b']);
+});
+
 test('pickTargets: sem lives, nada para assistir', () => {
   assert.deepEqual(makeAccount().pickTargets(), []);
 });

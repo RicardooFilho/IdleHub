@@ -52,6 +52,18 @@ test('pickTargets: no máximo 2 lives, mais pontos primeiro', () => {
   assert.deepEqual(acc.pickTargets().map((l) => l.slug), ['b', 'c']);
 });
 
+test('pickTargets: live sem recompensa do jogo fica de fora', () => {
+  const acc = makeAccount();
+  acc.all = ['a', 'b', 'c'];
+  acc.live = [{ slug: 'a' }, { slug: 'b' }, { slug: 'c' }];
+  acc.channel('a').balance = 50;
+  acc.setNoReward(new Set(['a']));
+  assert.deepEqual(acc.pickTargets().map((l) => l.slug), ['b', 'c']);
+  assert.equal(acc.state().channels.find((c) => c.name === 'a').noReward, true);
+  acc.setNoReward(new Set());
+  assert.equal(acc.pickTargets()[0].slug, 'a');
+});
+
 test('pickTargets: saldo desconhecido vai por último, na ordem da lista', () => {
   const acc = makeAccount();
   acc.live = [{ slug: 'x' }, { slug: 'y' }, { slug: 'z' }];
