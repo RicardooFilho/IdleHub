@@ -14,6 +14,8 @@ const DEFAULT_SETTINGS = {
   // 30 é seguro também para jogos que contam o progresso por quadro desenhado.
   backgroundFps: 30, // FPS das contas escondidas (0 = sem limite)
   mosaicFps: 30, // FPS das contas visíveis no mosaico (0 = sem limite)
+  trayEconomy: false, // tira as views da janela enquanto na bandeja (economiza CPU/GPU; rAF cai para 0)
+  pauseCssAnimations: false, // pausa animações e transições CSS em contas fora de foco
   muteAll: true, // true = tudo mudo; false = só a conta expandida toca som
   closeToTray: true,
   notifyWindows: true,

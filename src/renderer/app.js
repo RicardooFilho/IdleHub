@@ -26,6 +26,7 @@ const S = {
   seenLog: 0,
   rev: 0, // sobe quando a config muda por fora da interface (bandeja)
   idlelive: { status: 'stopped', logs: [] },
+  snaps: new Map(), // modo econômico: última foto (data URL) de cada conta
 };
 
 // Lembra a última tela (Painel, Todas ou um jogo) entre aberturas do app.
@@ -122,6 +123,8 @@ function rtOf(key, a) {
 function tileMode(g, a, r) {
   if (a.sleeping || r.status === 'sleeping') return 'sleep';
   if (!g.url) return 'nourl';
+  // Modo econômico no mosaico: mostra foto em vez da view ao vivo (subpágina aberta continua ao vivo).
+  if (S.view.kind !== 'focus' && g.economyMode && (r.tab || 'game') === 'game') return 'economy';
   return 'live';
 }
 
@@ -231,10 +234,10 @@ function renderRail() {
 }
 
 // ---------------------------------------------------------------- barra aberta, com as contas
-// O botão do fim da barra (ou um clique num espaço vazio) abre e fecha a barra, com os nomes, como a
-// sidebar do Painel, e empurra o mosaico (não fica por cima das contas). Clique num jogo com a barra aberta:
-// abre a árvore das contas dele (várias podem ficar abertas; clicar de novo fecha). Clique numa
-// conta: foca só nela. O app sempre abre com a barra fechada.
+// O botão do fim da barra abre e fecha a barra, com os nomes, como a sidebar do Painel, e empurra o
+// mosaico (não fica por cima das contas). Clique num jogo com a barra aberta: abre a árvore das contas
+// dele (várias podem ficar abertas; clicar de novo fecha). Clique numa conta: foca só nela. O app
+// sempre abre com a barra fechada.
 const railX = { expanded: false, open: new Set() };
 
 // Uma linha por conta: bolinha de status, nome e memória (em updateRail; o aviso só quando há problema).
@@ -269,12 +272,6 @@ function railToggleGame(id) {
   el?.classList.toggle('open', on);
   el?.querySelector('.rail-btn').setAttribute('aria-expanded', String(on));
 }
-
-// Espaço vazio: tudo que não é botão nem a árvore das contas (vãos, separador, o fundo da barra).
-$('#rail-panel').addEventListener('click', (e) => {
-  if (e.target.closest('button, .rail-sub')) return;
-  railSetExpanded(!railX.expanded);
-});
 
 // ---------------------------------------------------------------- botão direito na barra
 // No jogo: mosaico dele e ações de todas as contas. Numa conta da árvore: as ações dela (Início, Recarregar,
@@ -544,14 +541,21 @@ function tileHtml({ g, a, key }) {
   const showBadge = S.view.kind !== 'game';
   let body;
   if (mode === 'live') body = `<div class="tile-body" data-live="${key}"></div>`;
-  else if (mode === 'sleep')
+  else if (mode === 'economy') {
+    const snap = S.snaps.get(key) || '';
+    body = `<div class="tile-body eco-body" data-action="focus" title="Modo econômico: clique para abrir ao vivo">
+      <img class="eco-img" data-eco-img="${key}" src="${snap}" ${snap ? '' : 'hidden'} alt="" />
+      <div class="eco-placeholder" data-eco-empty ${snap ? 'hidden' : ''}>${icon('leaf')}<span>Modo econômico · foto em breve…</span></div>
+      <div class="eco-pill">${icon('leaf')}<span>Modo econômico · clique para abrir</span></div>
+    </div>`;
+  } else if (mode === 'sleep')
     body = `<div class="tile-body"><div class="empty">${icon('moon')}<h2>Conta dormindo</h2><p>Não gasta memória. O login continua salvo.</p>
       <wa-button size="s" variant="brand" appearance="outlined" data-action="wake"><wa-icon slot="start" name="sun"></wa-icon>Acordar</wa-button></div></div>`;
   else
     body = `<div class="tile-body"><div class="empty">${icon('link')}<h2>Falta o link do ${esc(g.name)}</h2>
       <wa-button size="s" variant="brand" data-action="edit-game" data-id="${g.id}"><wa-icon slot="start" name="plus"></wa-icon>Adicionar link</wa-button></div></div>`;
 
-  const subs = mode === 'live' ? a.subpages || [] : [];
+  const subs = mode === 'live' || mode === 'economy' ? a.subpages || [] : [];
   // Abas: o jogo e as subpáginas da conta. O estado (qual aparece, quais estão abertas) vem do runtime em refreshTiles().
   const tabs = subs.length
     ? `<div class="sub-tabs" role="tablist" aria-label="Páginas da conta">
@@ -1042,6 +1046,7 @@ function gameHtml(d) {
           <wa-color-picker class="narrow" label="Cor" data-f="color" value="${esc(d.color)}"></wa-color-picker>
         </div>
         <wa-input label="Link do jogo" data-f="url" value="${esc(d.url)}" placeholder="https://…" hint="Qualquer jogo idle de navegador funciona: basta o link."></wa-input>
+        <wa-switch data-f="economyMode" ${d.economyMode ? 'checked' : ''} hint="Mostra uma foto atualizada a cada 15 s no mosaico, reduzindo muito CPU e RAM. Ao expandir a conta, ela volta ao vivo na hora. Jogos que contam progresso por quadro podem andar mais devagar.">Modo econômico no mosaico (foto)</wa-switch>
       </div>
 
       <div class="form-block">
@@ -1162,6 +1167,7 @@ function collectGame() {
   d.short = v('short').trim();
   d.color = v('color') || d.color;
   d.url = v('url').trim();
+  d.economyMode = !!$('#dialog [data-f="economyMode"]')?.checked;
   d.loggedOut = {
     urlIncludes: v('lo-url').split(',').map((s) => s.trim()).filter(Boolean),
     textIncludes: v('lo-text').split(',').map((s) => s.trim()).filter(Boolean),
@@ -1211,6 +1217,8 @@ function settingsHtml(d) {
           ${num('mosaicFps', 'FPS das contas no mosaico', '0 = sem limite. A conta expandida não tem limite.', 0, 144)}
           ${num('tileBaseWidth', 'Largura de referência do jogo (px)', 'O mosaico encolhe o jogo a partir dela.', 480, 3840)}
         </div>
+        ${sw('trayEconomy', 'Economizar recursos na bandeja', 'Tira as páginas da janela enquanto o IdleHub fica perto do relógio, reduzindo muito CPU e GPU. Jogos que contam progresso por quadro podem andar mais devagar.')}
+        ${sw('pauseCssAnimations', 'Pausar animações CSS fora de foco', 'Pausa animações visuais das contas que não estão expandidas, aliviando a GPU sem mexer nos temporizadores do jogo.')}
       </div>
       <div class="form-block">
         <span class="form-label">Comportamento</span>
@@ -2285,6 +2293,17 @@ async function init() {
     if (!S.modal && !S.asking) render();
   });
   api.onFocusAccount(focusAccount);
+  api.onEconomySnap?.(({ key, url }) => {
+    if (!key || !url) return;
+    S.snaps.set(key, url);
+    const img = $(`[data-eco-img="${CSS.escape(key)}"]`);
+    if (img) {
+      img.src = url;
+      img.hidden = false;
+      const empty = img.parentElement?.querySelector('[data-eco-empty]');
+      if (empty) empty.hidden = true;
+    }
+  });
   api.onShortcut(onShortcut);
   api.onAwaySummary(showAway);
   api.onDailySummary(showAway);

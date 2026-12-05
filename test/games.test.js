@@ -121,7 +121,13 @@ test('os jogos prontos vêm com textos de reconectando, em frases e copiados par
 
 test('sanitizeGame limpa os textos de reconectando', () => {
   assert.deepEqual(sanitizeGame({ name: 'X', reconnecting: { textIncludes: 'reconectando, , connection lost' } }).reconnecting.textIncludes, ['reconectando', 'connection lost']);
-  assert.deepEqual(sanitizeGame({ name: 'X' }).reconnecting.textIncludes, []);
+  assert.equal(sanitizeGame({ name: 'X' }).reconnecting.textIncludes.length, 0);
+});
+
+test('economyMode vem desligado por padrão e sanitizeGame preserva a escolha', () => {
+  assert.equal(gameFromPreset(PRESETS[0]).economyMode, false);
+  assert.equal(sanitizeGame({ name: 'X' }).economyMode, false);
+  assert.equal(sanitizeGame({ name: 'X', economyMode: true }).economyMode, true);
 });
 
 test('a migração dos textos de reconectando preenche só jogos antigos de preset', () => {

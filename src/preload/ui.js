@@ -54,4 +54,5 @@ contextBridge.exposeInMainWorld('idle', {
   onDailySummary: (cb) => ipcRenderer.on('daily-summary', (_e, s) => cb(s)),
   onCatalog: (cb) => ipcRenderer.on('catalog', (_e, d) => cb(d)),
   onFocusAccount: (cb) => ipcRenderer.on('focus-account', (_e, k) => cb(k)),
+  onEconomySnap: (cb) => ipcRenderer.on('economy-snap', (_e, d) => cb(d)),
 });

@@ -89,6 +89,25 @@ function patch() {
     fps = Math.max(0, Number(n) || 0);
   };
 
+  // Pausa animações e transições CSS em contas fora de foco (opt-in nas Configurações).
+  // Alivia o compositor/GPU sem mexer nos temporizadores JS do jogo.
+  window.__idleHubSetCssPause = (paused) => {
+    try {
+      const id = '__idlehub-pause-css';
+      let el = document.getElementById(id);
+      if (paused) {
+        if (!el) {
+          el = document.createElement('style');
+          el.id = id;
+          el.textContent = '*, *::before, *::after { animation-play-state: paused !important; transition: none !important; }';
+          (document.head || document.documentElement).appendChild(el);
+        }
+      } else if (el) {
+        el.remove();
+      }
+    } catch (e) {}
+  };
+
   // Conexão do jogo: só conta QUANDO os WebSockets abrem, recebem mensagem e fecham.
   // Não lê o conteúdo das mensagens nem mexe nelas (os ouvintes só anotam a hora).
   // O IdleHub lê o resultado de vez em quando (watchdog, connection.js).

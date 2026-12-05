@@ -25,6 +25,7 @@ function gameFromPreset(p, { url, accounts } = {}) {
     short: p.short,
     color: p.color,
     url: url ?? p.url,
+    economyMode: false,
     accounts: makeAccounts(Math.max(1, Math.min(12, accounts ?? p.suggestedAccounts))),
     loggedOut: JSON.parse(JSON.stringify(p.loggedOut)),
     sessionTaken: JSON.parse(JSON.stringify(p.sessionTaken)),
@@ -53,6 +54,7 @@ function sanitizeGame(g) {
     short: str(g.short, 4) || str(g.name, 2).toUpperCase() || 'J',
     color: /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : '#7c5cff',
     url,
+    economyMode: !!g.economyMode,
     accounts: (g.accounts || []).slice(0, 12).map((a, i) => ({
       id: str(a.id, 40) || newId(),
       name: str(a.name, 30) || `Conta ${i + 1}`,

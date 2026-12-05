@@ -43,3 +43,8 @@ test('FPS padrão das contas escondidas não deixa o jogo lento', () => {
   // Jogos que contam o progresso por quadro andariam mais devagar com FPS muito baixo.
   assert.ok(config.DEFAULT_SETTINGS.backgroundFps >= 30);
 });
+
+test('opções de economia agressiva vêm desligadas por padrão', () => {
+  assert.equal(config.DEFAULT_SETTINGS.trayEconomy, false);
+  assert.equal(config.DEFAULT_SETTINGS.pauseCssAnimations, false);
+});

@@ -20,6 +20,7 @@ const { PICK_CODE, PICK_CANCEL_CODE } = require('./selector');
 const { extensionPage } = require('./extrisk');
 const { safeRelPath } = require('./crx');
 const { parseVoteWait, VoteStore, keyOf: voteKey } = require('./votetimer');
+const { ECONOMY_INTERVAL_MS, ECONOMY_THUMB_WIDTH, ECONOMY_JPEG_QUALITY, shouldCaptureEconomy, economySnapGap, shouldPauseCss } = require('./economy');
 
 const PROBE_TIMEOUT_MS = 15000;
 const LOADING_GRACE_MS = 90000;
@@ -143,13 +144,14 @@ function fmtNum(v) {
 }
 
 class AccountManager {
-  constructor({ win, getConfig, saveConfig, notify, onChange, onShortcut, events, extensions, userscripts, votes }) {
+  constructor({ win, getConfig, saveConfig, notify, onChange, onShortcut, onEconomySnap, events, extensions, userscripts, votes }) {
     this.win = win;
     this.getConfig = getConfig;
     this.saveConfig = saveConfig;
     this.notify = notify;
     this.onChange = onChange;
     this.onShortcut = onShortcut || (() => {});
+    this.onEconomySnap = onEconomySnap || (() => {});
     this.events = events || { add() {} }; // registro de eventos (events.js): alimenta os resumos
     this.extensions = extensions || null; // extensões do Chrome por conta (extensions.js)
     this.userscripts = userscripts || null; // scripts de usuário por conta (userscript-store.js)
@@ -159,6 +161,10 @@ class AccountManager {
     this.logs = [];
     this.timer = null;
     this.ticking = false;
+    this.windowShown = !!(win && !win.isDestroyed() && win.isVisible() && !win.isMinimized());
+    this.trayDetached = false; // true enquanto a janela está na bandeja com trayEconomy ligado
+    this.economyTimer = null; // ciclo de fotos do modo econômico (economy.js)
+    this.economySnapTimers = new Set();
     this.internetDown = false; // um aviso só para o app inteiro, não um por conta
     this.nextOptimizeAt = 0; // otimização automática: uma por vez, com espaço entre elas
     this.nextConnReloadAt = 0; // recarga por conexão caída: uma por vez, com espaço entre elas
@@ -219,8 +225,8 @@ class AccountManager {
       if (!rt) {
         rt = {
           key, view: null, status: 'sleeping', fails: 0, blank: 0, mem: 0, reloads: 0,
-          lastReload: 0, values: {}, trig: {}, baseUrl: null, zoom: null, fps: undefined,
-          muted: undefined, visible: false, mode: 'hidden', loadStart: 0, loggedOutNotified: false,
+          lastReload: 0, values: {}, trig: {}, baseUrl: null, zoom: null, fps: undefined, cssPaused: undefined,
+          muted: undefined, visible: false, detached: false, mode: 'hidden', lastSnapAt: 0, loadStart: 0, loggedOutNotified: false,
           pausedUntil: 0, sessionTakenNotified: false,
           lastEvent: '', title: '', failures: [], gaveUp: false, retryAttempt: 0, retryTimer: null,
           crashTimer: null, downNotified: false, challengeSince: 0, challengeNotified: false, reconnectingSince: 0,
@@ -269,12 +275,15 @@ class AccountManager {
     setupGoogleLogin(view.webContents.session);
     view.setBackgroundColor('#0f1117');
     view.setVisible(false);
-    this.win.contentView.addChildView(view);
+    if (!this.trayDetached) this.win.contentView.addChildView(view);
     rt.view = view;
     rt.visible = false;
+    rt.detached = this.trayDetached;
     rt.zoom = null;
     rt.fps = undefined;
+    rt.cssPaused = undefined;
     rt.muted = undefined;
+    rt.lastSnapAt = 0;
     rt.fails = 0;
     rt.blank = 0;
     rt.baseUrl = g.url;
@@ -301,9 +310,13 @@ class AccountManager {
     wc.on('did-stop-loading', () => {
       if (rt.status === 'loading') rt.status = 'ok';
       rt.fps = undefined;
+      rt.cssPaused = undefined;
       rt.zoom = null;
       this.applyLayout();
       this.onChange();
+      if (this.find(rt.key).g?.economyMode && !rt.visible && this.windowShown && !this.trayDetached) {
+        this.scheduleEconomySnap(rt.key, 800);
+      }
     });
     wc.on('page-title-updated', (_e, title) => {
       rt.title = title;
@@ -619,6 +632,8 @@ class AccountManager {
     const view = rt.view;
     rt.view = null;
     rt.visible = false;
+    rt.detached = false;
+    rt.lastSnapAt = 0;
     rt.mem = 0;
     rt.createdAt = 0;
     rt.pausedUntil = 0;
@@ -652,8 +667,8 @@ class AccountManager {
     const view = new WebContentsView({ webPreferences });
     view.setBackgroundColor('#0f1117');
     view.setVisible(false);
-    this.win.contentView.addChildView(view);
-    const sub = { id: cfg.id, url: cfg.url, view, visible: false, zoom: null, muted: undefined, lastInputAt: 0 };
+    if (!this.trayDetached) this.win.contentView.addChildView(view);
+    const sub = { id: cfg.id, url: cfg.url, view, visible: false, detached: this.trayDetached, zoom: null, muted: undefined, lastInputAt: 0 };
     rt.subs.set(cfg.id, sub);
 
     const wc = view.webContents;
@@ -845,6 +860,59 @@ class AccountManager {
   setLayout(tiles) {
     this.layout = Array.isArray(tiles) ? tiles : [];
     this.applyLayout();
+    this.triggerFreshEconomySnaps();
+  }
+
+  setWindowShown(shown) {
+    this.windowShown = !!shown;
+    if (this.windowShown) this.triggerFreshEconomySnaps();
+  }
+
+  // Bandeja econômica (opt-in nas Configurações): tira as views da janela enquanto na bandeja,
+  // parando o desenho a 30 fps (docs/modo-economico.md). Ao abrir a janela, recoloca tudo.
+  setTrayHidden(hidden) {
+    if (hidden) {
+      if (!this.getConfig().settings.trayEconomy || this.trayDetached) return;
+      this.trayDetached = true;
+      for (const rt of this.rt.values()) {
+        if (rt.view && !rt.detached) {
+          try {
+            this.win.contentView.removeChildView(rt.view);
+          } catch {}
+          rt.detached = true;
+          rt.visible = false;
+        }
+        for (const sub of rt.subs.values()) {
+          if (!sub.detached) {
+            try {
+              this.win.contentView.removeChildView(sub.view);
+            } catch {}
+            sub.detached = true;
+            sub.visible = false;
+          }
+        }
+      }
+      return;
+    }
+    if (!this.trayDetached) return;
+    this.trayDetached = false;
+    for (const rt of this.rt.values()) {
+      if (rt.view && rt.detached) {
+        try {
+          this.win.contentView.addChildView(rt.view);
+        } catch {}
+        rt.detached = false;
+      }
+      for (const sub of rt.subs.values()) {
+        if (sub.detached) {
+          try {
+            this.win.contentView.addChildView(sub.view);
+          } catch {}
+          sub.detached = false;
+        }
+      }
+    }
+    this.applyLayout();
   }
 
   applyLayout() {
@@ -854,7 +922,7 @@ class AccountManager {
       if (!rt.view) continue;
       const wc = rt.view.webContents;
       if (wc.isDestroyed()) continue;
-      const t = vis.get(rt.key);
+      const t = this.trayDetached ? null : vis.get(rt.key);
       if (t) {
         rt.view.setBounds({
           x: Math.round(t.x),
@@ -882,6 +950,11 @@ class AccountManager {
       if (rt.fps !== fps) {
         rt.fps = fps;
         wc.executeJavaScript(`window.__idleHubSetFps && window.__idleHubSetFps(${Number(fps) || 0})`, true).catch(() => {});
+      }
+      const cssPaused = shouldPauseCss({ pauseCssAnimations: s.pauseCssAnimations, mode: rt.mode });
+      if (rt.cssPaused !== cssPaused) {
+        rt.cssPaused = cssPaused;
+        wc.executeJavaScript(`window.__idleHubSetCssPause && window.__idleHubSetCssPause(${cssPaused})`, true).catch(() => {});
       }
       // Subpágina na frente: só ela toca. O jogo segue rodando por baixo, no mesmo lugar.
       const front = t && rt.tabs.active !== GAME_TAB ? rt.subs.get(rt.tabs.active) : null;
@@ -1201,6 +1274,65 @@ class AccountManager {
     const sec = Math.max(10, Number(this.getConfig().settings.watchdogIntervalSec) || 30);
     this.intervalMs = sec * 1000;
     this.timer = setInterval(() => this.tick(), this.intervalMs);
+    this.startEconomyLoop();
+  }
+
+  // ---------- modo econômico por foto (economy.js) ----------
+  startEconomyLoop() {
+    clearInterval(this.economyTimer);
+    this.economyTimer = setInterval(() => this.captureEconomyAll(), ECONOMY_INTERVAL_MS);
+  }
+
+  scheduleEconomySnap(key, delayMs) {
+    const timer = setTimeout(() => {
+      this.economySnapTimers.delete(timer);
+      const rt = this.rt.get(key);
+      if (rt) this.captureEconomyOne(rt).catch(() => {});
+    }, delayMs);
+    this.economySnapTimers.add(timer);
+  }
+
+  // Quando a pessoa volta para a janela ou abre o mosaico, fotografa logo as contas econômicas
+  // que ainda estão sem foto recente (espalhadas de leve para não travar).
+  triggerFreshEconomySnaps() {
+    if (!this.windowShown || this.trayDetached) return;
+    const now = Date.now();
+    let i = 0;
+    for (const rt of this.rt.values()) {
+      const { g } = this.find(rt.key);
+      if (!shouldCaptureEconomy({ hasView: !!rt.view, economyMode: !!g?.economyMode, visible: rt.visible, windowShown: this.windowShown, trayDetached: this.trayDetached })) continue;
+      if (now - (rt.lastSnapAt || 0) < 10000) continue;
+      this.scheduleEconomySnap(rt.key, 200 + i++ * 250);
+    }
+  }
+
+  captureEconomyAll() {
+    if (!this.windowShown || this.trayDetached) return;
+    const list = [];
+    for (const rt of this.rt.values()) {
+      const { g } = this.find(rt.key);
+      if (shouldCaptureEconomy({ hasView: !!rt.view, economyMode: !!g?.economyMode, visible: rt.visible, windowShown: this.windowShown, trayDetached: this.trayDetached })) {
+        list.push(rt.key);
+      }
+    }
+    if (!list.length) return;
+    const gap = economySnapGap(list.length, ECONOMY_INTERVAL_MS);
+    list.forEach((key, i) => this.scheduleEconomySnap(key, i * gap));
+  }
+
+  async captureEconomyOne(rt) {
+    const { g } = this.find(rt.key);
+    if (!shouldCaptureEconomy({ hasView: !!rt.view, economyMode: !!g?.economyMode, visible: rt.visible, windowShown: this.windowShown, trayDetached: this.trayDetached })) return;
+    const wc = rt.view.webContents;
+    if (wc.isDestroyed()) return;
+    rt.lastSnapAt = Date.now();
+    try {
+      const img = await withTimeout(wc.capturePage(undefined, { stayHidden: true }), 4000);
+      if (!img || img.isEmpty() || !rt.view || rt.view.webContents !== wc || rt.visible) return;
+      const small = img.resize({ width: ECONOMY_THUMB_WIDTH, quality: 'good' });
+      const url = `data:image/jpeg;base64,${small.toJPEG(ECONOMY_JPEG_QUALITY).toString('base64')}`;
+      this.onEconomySnap(rt.key, url);
+    } catch {}
   }
 
   async tick() {
@@ -1483,6 +1615,9 @@ class AccountManager {
 
   shutdown() {
     clearInterval(this.timer);
+    clearInterval(this.economyTimer);
+    for (const t of this.economySnapTimers) clearTimeout(t);
+    this.economySnapTimers.clear();
     for (const t of this.optimizeTimers) clearTimeout(t);
     this.optimizeTimers.clear();
     for (const rt of this.rt.values()) this.destroyView(rt);

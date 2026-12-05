@@ -28,6 +28,8 @@ if (process.env.IDLEHUB_DATA) app.setPath('userData', process.env.IDLEHUB_DATA);
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+// Recursos do Chromium que o app não usa e que seguram páginas antigas/serviços na RAM.
+app.commandLine.appendSwitch('disable-features', 'BackForwardCache,Translate,MediaRouter');
 
 const APP_ID = 'com.idlehub.app';
 // Em dev (npm start) não define o ID: assim a barra de tarefas usa o ícone da janela.
@@ -276,12 +278,22 @@ function createWindow() {
   // Na bandeja ou minimizada, a interface e o Painel não recebem atualização (emitState); ao voltar, recebem na hora.
   const onShown = () => {
     panel?.setWindowShown(true);
+    mgr?.setWindowShown(true);
     if (mgr) emitState();
   };
-  const onHidden = () => panel?.setWindowShown(false);
-  win.on('show', onShown);
+  const onHidden = () => {
+    panel?.setWindowShown(false);
+    mgr?.setWindowShown(false);
+  };
+  win.on('show', () => {
+    mgr?.setTrayHidden(false);
+    onShown();
+  });
   win.on('restore', onShown);
-  win.on('hide', onHidden);
+  win.on('hide', () => {
+    onHidden();
+    mgr?.setTrayHidden(true);
+  });
   win.on('minimize', onHidden);
   win.webContents.setWindowOpenHandler(({ url }) => {
     // Só http(s) vai para o navegador: outros esquemas (file:, ms-…) poderiam abrir programas.
@@ -441,6 +453,8 @@ function registerIpc() {
       connectionNotifyMin: Math.round(num(s.connectionNotifyMin, d.connectionNotifyMin, 0, 240)),
       backgroundFps: num(s.backgroundFps, d.backgroundFps, 0, 144),
       mosaicFps: num(s.mosaicFps, d.mosaicFps, 0, 144),
+      trayEconomy: !!s.trayEconomy,
+      pauseCssAnimations: !!s.pauseCssAnimations,
       tileBaseWidth: num(s.tileBaseWidth, d.tileBaseWidth, 480, 3840),
       muteAll: !!s.muteAll,
       closeToTray: !!s.closeToTray,
@@ -459,6 +473,7 @@ function registerIpc() {
     mgr.startWatchdog();
     for (const rt of mgr.rt.values()) {
       rt.fps = undefined;
+      rt.cssPaused = undefined;
       rt.muted = undefined;
     }
     mgr.applyLayout();
@@ -704,7 +719,10 @@ function start() {
     onProblem: (key, text) => mgr?.log(mgr.rt.get(key), text, 'warn'),
   });
   const votes = new VoteStore(path.join(config.dataDir(), 'votes.json'));
-  mgr = new AccountManager({ win, getConfig: () => cfg, saveConfig, notify, onChange: scheduleEmit, onShortcut: sendShortcut, events, extensions, userscripts, votes });
+  const onEconomySnap = (key, url) => {
+    if (win && !win.isDestroyed()) win.webContents.send('economy-snap', { key, url });
+  };
+  mgr = new AccountManager({ win, getConfig: () => cfg, saveConfig, notify, onChange: scheduleEmit, onShortcut: sendShortcut, onEconomySnap, events, extensions, userscripts, votes });
   idlelive = new IdleLive({ onChange: scheduleEmit, onReady: () => panel?.onServerReady() });
   panel = new PanelView({ win, idlelive, onShortcut: sendShortcut });
   registerIpc();

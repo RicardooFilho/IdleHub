@@ -2,6 +2,17 @@
 
 Tudo que muda para quem usa o IdleHub. O histórico do IdleLive avulso, de antes de entrar no IdleHub, está em [idlelive/CHANGELOG.md](idlelive/CHANGELOG.md).
 
+## 05/12/2026
+
+### Novidades
+- **Modo econômico no mosaico (por jogo)**: em **Editar jogo**, a nova chave **Modo econômico no mosaico (foto)** (desligada por padrão) mostra uma foto atualizada a cada 15 segundos no lugar do jogo ao vivo no mosaico, reduzindo muito o uso de CPU, GPU e RAM. Clicar na conta abre ela ao vivo na hora.
+- **Economizar recursos na bandeja**: em **Configurações → Desempenho**, a nova chave **Economizar recursos na bandeja** (desligada por padrão) tira as páginas dos jogos da janela enquanto o IdleHub está perto do relógio, evitando que continuem desenhando em segundo plano.
+- **Pausar animações CSS fora de foco**: em **Configurações → Desempenho**, a nova chave **Pausar animações CSS fora de foco** (desligada por padrão) pausa animações visuais das contas que não estão expandidas, aliviando a GPU sem mexer nos temporizadores dos jogos.
+
+### Mudanças
+- **Menos uso de memória do Chromium**: o IdleHub agora desativa recursos internos do navegador que não usa (`BackForwardCache`, `Translate` e `MediaRouter`), evitando que páginas antigas fiquem presas na RAM.
+- **Barra lateral**: agora ela só abre e fecha clicando no botão **Expandir** / **Recolher** no fim da barra, e não mais ao clicar num espaço vazio.
+
 ## 03/12/2026
 
 ### Novidades
