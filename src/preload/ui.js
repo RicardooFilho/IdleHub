@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('idle', {
   onboard: (selections) => ipcRenderer.invoke('config:onboard', selections),
   saveGame: (game) => ipcRenderer.invoke('game:save', game),
   deleteGame: (id) => ipcRenderer.invoke('game:delete', id),
+  reorderGames: (ids) => ipcRenderer.invoke('game:reorder', ids),
   saveSettings: (s) => ipcRenderer.invoke('settings:save', s),
   remoteStatus: () => ipcRenderer.invoke('remote:status'),
   remoteSet: (id, value) => ipcRenderer.invoke('remote:set', id, value),

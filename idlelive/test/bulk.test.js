@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planBulk, kindOf, offerKey } from '../src/bulk.js';
+import { planBulk, kindOf, offerKey, hoursOf } from '../src/bulk.js';
 
-const reward = (id, title, cost, extra = {}) => ({ id, title, prompt: '', cost, paused: false, inStock: true, subOnly: false, inputRequired: false, cooldownUntil: null, ...extra });
+const reward = (id, title, cost, extra = {}) => ({ id, title, prompt: 'Bônus no PokeIdle', cost, paused: false, inStock: true, subOnly: false, inputRequired: false, cooldownUntil: null, ...extra });
 const acc = (platform, key, balances) => ({ platform, key, login: key, balances });
 const summary = (items) => items.map((o) => `${o.key}@${o.channel}:${o.rewardId}`);
 
@@ -38,7 +38,7 @@ test('planBulk: ignora as indisponíveis, as de outros jogos e as que já falhar
     reward('t', 'XP Boost', 10, { inputRequired: true }),
     reward('s', 'XP Boost', 10, { subOnly: true }),
     reward('c', 'XP Boost', 10, { cooldownUntil: new Date(Date.now() + 60000).toISOString() }),
-    reward('l', 'XP no LoL Idle', 10),
+    reward('l', 'XP no LoL Idle', 10, { prompt: '' }),
     reward('ok', 'XP Boost', 50),
     reward('ok2', 'XP Boost 2', 60),
   ] }];
@@ -53,4 +53,72 @@ test('planBulk: conta de uma plataforma não usa loja da outra, saldo desconheci
   assert.equal(planBulk({ want: { xp: 1 }, shops, accounts: [acc('twitch', 'um', { a: 100 })] }).items.length, 0);
   assert.equal(planBulk({ want: { xp: 1 }, shops, accounts: [acc('kick', '1', { a: null })] }).items.length, 0);
   assert.equal(planBulk({ want: { xp: 999 }, shops, accounts: [acc('kick', '1', { a: 10000 })] }).items.length, 50);
+});
+
+test('hoursOf: horas do pacote pelo título, sem horas é o de 1h', () => {
+  assert.equal(hoursOf(reward('1', 'Bônus +15% XP PokeIdle', 1)), 1);
+  assert.equal(hoursOf(reward('2', 'Bônus +15% XP PokeIdle (3h)', 1)), 3);
+  assert.equal(hoursOf(reward('3', 'Bônus de +15% Capture Boost (5h)', 1)), 5);
+  assert.equal(hoursOf(reward('4', 'Bônus de +15% Shiny Boost (10h)', 1)), 10);
+  assert.equal(hoursOf(reward('5', 'XP Boost 2', 1)), 1);
+});
+
+test('planBulk: usa só o pacote escolhido (1h quando não diz)', () => {
+  const shops = [{ platform: 'kick', channel: 'k', rewards: [
+    reward('x1', 'Bônus +15% XP PokeIdle', 200),
+    reward('x3', 'Bônus +15% XP PokeIdle (3h)', 600),
+    reward('x10', 'Bônus +15% XP PokeIdle (10h)', 2000),
+    reward('s10', 'Bônus de +15% Shiny Boost (10h)', 10000),
+  ] }];
+  const accounts = [acc('kick', '1', { k: 5000 })];
+  assert.deepEqual(summary(planBulk({ want: { xp: 2 }, shops, accounts }).items), ['1@k:x1', '1@k:x1']);
+  assert.deepEqual(summary(planBulk({ want: { xp: 2 }, hours: 3, shops, accounts }).items), ['1@k:x3', '1@k:x3']);
+  const ten = planBulk({ want: { xp: 3, lure: 1 }, hours: 10, shops, accounts });
+  assert.deepEqual(summary(ten.items), ['1@k:x10', '1@k:x10']);
+  assert.equal(ten.items[0].hours, 10);
+  assert.deepEqual(ten.missing, { xp: 1, lure: 1 });
+  // Sem esse pacote nas lojas, falta tudo; pacote que não existe vira o de 1h.
+  assert.deepEqual(planBulk({ want: { xp: 1 }, hours: 5, shops, accounts }).missing, { xp: 1 });
+  assert.deepEqual(summary(planBulk({ want: { xp: 1 }, hours: 7, shops, accounts }).items), ['1@k:x1']);
+});
+
+test('planBulk: só recompensas que citam o jogo (o canal vende bônus de vários jogos)', () => {
+  const shops = [{ platform: 'kick', channel: 'k', rewards: [
+    reward('tft', 'TFT Idle: +15% XP (1h)', 150, { prompt: '+15% de XP no TFT Idle' }),
+    reward('poke', 'Bônus +15% XP PokeIdle', 200, { prompt: '1 hora de XP no PokeIdle' }),
+  ] }];
+  assert.deepEqual(summary(planBulk({ want: { xp: 1 }, shops, accounts: [acc('kick', '1', { k: 1000 })] }).items), ['1@k:poke']);
+});
+
+test('planBulk: bônus e pacotes de cada jogo', () => {
+  const r = (id, title, cost) => reward(id, title, cost, { prompt: '' });
+  const shops = [{ platform: 'opkick', channel: 'k', rewards: [
+    r('opx', 'One Idle Piece: XP +15% (1 h)', 400), r('ops3', 'One Idle Piece: Selagem +15% (3 h)', 1200),
+    r('opq', 'One Idle Piece: Saque +15% (1 h)', 400), r('nx', 'Naruto Idle: +10% de XP por 5 h', 150),
+    r('dx', 'DigiIdle: +15% XP (1h)', 200), r('du', 'DigiIdle: +15% UX Lure (5h)', 5000),
+    r('lx', '+10% XP no LoL Idle (1h)', 300), r('lm', 'Moldura exclusiva no LoL Idle', 10),
+  ] }];
+  const accounts = [acc('opkick', '1', { k: 100000 })];
+  const plan = (game, want, hours) => summary(planBulk({ game, want, hours, shops, accounts }).items);
+  assert.deepEqual(plan('onepieceidle', { xp: 1, loot: 1, seal: 1 }, 1), ['1@k:opx', '1@k:opq']);
+  assert.deepEqual(plan('onepieceidle', { seal: 1 }, 3), ['1@k:ops3']);
+  assert.deepEqual(plan('digiidle', { xp: 1, lure: 1 }, 1), ['1@k:dx']);
+  assert.deepEqual(plan('digiidle', { lure: 1 }, 5), ['1@k:du']);
+  assert.deepEqual(plan('lolidle', { xp: 2, capture: 1 }, 1), ['1@k:lx', '1@k:lx']);
+  assert.deepEqual(plan('outro', { xp: 1 }, 1), []);
+  assert.equal(kindOf({ title: 'One Idle Piece: Selagem +15% (1 h)' }, 'onepieceidle'), 'seal');
+});
+
+test('planBulk: cada bônus com o seu pacote', () => {
+  const shops = [{ platform: 'kick', channel: 'k', rewards: [
+    reward('x1', 'Bônus +15% XP PokeIdle', 200), reward('x10', 'Bônus +15% XP PokeIdle (10h)', 2000),
+    reward('s1', 'Bônus de +15% Shiny Boost', 1000), reward('s10', 'Bônus de +15% Shiny Boost (10h)', 10000),
+  ] }];
+  const accounts = [acc('kick', '1', { k: 50000 })];
+  const { items, missing } = planBulk({ want: { xp: 2, lure: 1, capture: 1 }, hours: { xp: 10, lure: 1, capture: 3 }, shops, accounts });
+  assert.deepEqual(summary(items), ['1@k:x10', '1@k:x10', '1@k:s1']);
+  assert.deepEqual(items.map((o) => o.hours), [10, 10, 1]);
+  assert.deepEqual(missing, { capture: 1 });
+  // Bônus sem pacote na lista fica com o de 1h.
+  assert.deepEqual(summary(planBulk({ want: { lure: 1 }, hours: { xp: 10 }, shops, accounts }).items), ['1@k:s1']);
 });

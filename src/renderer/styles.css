@@ -78,6 +78,9 @@ body { font-family: 'Montserrat', system-ui, sans-serif; color: var(--wa-color-t
 .rail-btn img { width: 30px; height: 30px; image-rendering: pixelated; }
 .rail-ico .count { position: absolute; right: -6px; bottom: -6px; font-size: 10px; }
 .rail-btn.add { border: 1px dashed var(--wa-color-surface-border); }
+/* Jogo desligado: apagado e sem cor, para ver de longe que as contas dele estão paradas. */
+.rail-btn.off .rail-ico { opacity: 0.45; filter: grayscale(1); }
+.rail-btn.off .rail-text { text-decoration: line-through; }
 /* Nome do item: só com a barra aberta. Mesmo texto da sidebar do Painel (14px, apagado; normal no aberto). */
 .rail-text {
   display: none; min-width: 0; padding: 0 var(--wa-space-s) 0 var(--wa-space-2xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -103,6 +106,15 @@ body { font-family: 'Montserrat', system-ui, sans-serif; color: var(--wa-color-t
 /* Árvore das contas embaixo do jogo, como Twitch | Kick embaixo do jogo no Painel (.nav-sub do IdleLive). */
 /* margin-bottom: o selo (rodando/total) passa 6px do botão; o espaço a mais não deixa ele encostar no próximo jogo. */
 .rail-group { width: 100%; display: flex; flex-direction: column; margin-bottom: var(--wa-space-xs); }
+/* Arrastar um jogo para mudar a ordem: o que está sendo arrastado fica apagado e uma linha da cor da marca
+   mostra onde ele vai cair (em cima ou embaixo do jogo apontado). */
+.rail-group { position: relative; }
+.rail-group.dragging { opacity: 0.4; }
+.rail-group.drop-before::before, .rail-group.drop-after::after {
+  content: ""; position: absolute; left: 0; right: 0; height: 2px; border-radius: 2px; background: var(--brand); pointer-events: none;
+}
+.rail-group.drop-before::before { top: -3px; }
+.rail-group.drop-after::after { bottom: -3px; }
 /* visibility: fechada, a árvore não recebe Tab nem clique. */
 .rail-sub { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 220ms var(--ease), visibility 0s linear 220ms; }
 #rail.expanded .rail-group.open .rail-sub { grid-template-rows: 1fr; visibility: visible; transition-delay: 0s; }
@@ -223,7 +235,12 @@ body.picking #rail-ctx { display: none; }
 .head-btn wa-icon { flex: none; font-size: 12px; color: var(--brand); }
 .head-btn:hover { background: var(--wa-color-neutral-fill-quiet); color: var(--wa-color-text-normal); }
 .head-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
-.tile-actions.spaced { gap: var(--wa-space-2xs); }
+/* Popups das extensões no topo da conta aberta: como as abas da conta (.sub-tab), cada botão ocupa a altura toda do
+   cabeçalho, encostado na borda direita, separado por uma linha fina; acende inteiro no hover. */
+.tile-actions.spaced { align-self: stretch; gap: 0; margin-right: calc(-1 * var(--wa-space-2xs)); border-left: 1px solid var(--wa-color-surface-border); }
+.tile-actions.spaced .head-btn { height: 100%; gap: 4px; padding: 0 var(--wa-space-m); border-radius: 0; transition: background 160ms var(--ease), color 160ms var(--ease); }
+.tile-actions.spaced .head-btn + .head-btn { border-left: 1px solid var(--wa-color-surface-border); }
+.tile-actions.spaced .head-btn wa-icon { font-size: 11px; color: var(--brand-text); }
 /* Ações do cabeçalho da tela (Acordar todas…): o mesmo botão discreto, na altura e fonte das abas do topo (.acc-tab). */
 .head-btn.top-btn { height: 34px; max-width: none; font-size: 14px; border-radius: 8px; }
 .head-btn.top-btn wa-icon { font-size: 14px; }
@@ -267,35 +284,53 @@ body.picking #rail-ctx { display: none; }
 .empty wa-button { margin-top: var(--wa-space-xs); }
 .tile .empty { position: absolute; inset: 0; }
 
-/* Abas da conta (jogo + subpáginas). 28px: mais baixa que o topo (36px) para sobrar espaço ao jogo. Cada aba é uma
-   pílula com o ícone dela: apagada; a da frente com --brand-soft, texto normal e ícone laranja. */
+/* Abas da conta (jogo + subpáginas). 28px: mais baixa que o topo (36px) para sobrar espaço ao jogo. As abas dividem
+   a faixa inteira em partes iguais, de ponta a ponta e na altura toda; a da frente fica com --brand-soft, texto
+   normal, ícone laranja e uma linha laranja embaixo, que liga a aba ao jogo. */
 .sub-tabs {
-  height: 28px; flex: none; display: flex; align-items: stretch; gap: var(--wa-space-2xs); min-width: 0; overflow: hidden;
-  padding: 3px var(--wa-space-xs); border-bottom: 1px solid var(--wa-color-surface-border); background: var(--wa-color-surface-lowered);
+  height: 28px; flex: none; display: flex; align-items: stretch; gap: 0; min-width: 0; overflow: hidden;
+  border-bottom: 1px solid var(--wa-color-surface-border); background: var(--wa-color-surface-lowered);
 }
 .sub-tab {
-  display: flex; align-items: center; flex: 0 1 auto; min-width: 0; border-radius: 6px;
+  position: relative; display: flex; align-items: center; justify-content: center; flex: 1 1 0; min-width: 0;
   transition: background 160ms var(--ease);
 }
+.sub-tab + .sub-tab { border-left: 1px solid var(--wa-color-surface-border); }
 .sub-tab:hover { background: var(--wa-color-neutral-fill-quiet); }
 .sub-tab.active { background: var(--brand-soft); }
+.sub-tab.active::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--brand); pointer-events: none;
+}
 .sub-tab-btn, .sub-close {
   border: 0; background: transparent; color: var(--wa-color-text-quiet); font: 500 12px/1 'Montserrat', system-ui, sans-serif; cursor: pointer;
-  display: flex; align-items: center; gap: var(--wa-space-xs); white-space: nowrap; min-width: 0; height: 100%; border-radius: 6px;
+  display: flex; align-items: center; gap: 4px; white-space: nowrap; min-width: 0; height: 100%; border-radius: 6px;
+  transition: color 160ms var(--ease);
 }
-.sub-tab-btn { padding: 0 var(--wa-space-s); overflow: hidden; }
+.sub-tab-btn { flex: 1 1 auto; justify-content: center; padding: 0 var(--wa-space-s); overflow: hidden; border-radius: 0; }
 .sub-tab-btn span { overflow: hidden; text-overflow: ellipsis; }
-.sub-tab-btn wa-icon { flex: none; font-size: 11px; }
+/* Quanto falta para o próximo voto: selo pequeno depois do nome, apagado; não corta (o nome corta antes). */
+.sub-tab-btn .sub-left {
+  flex: none; overflow: visible; padding: 2px 5px; border-radius: 4px; font-size: 10px; font-weight: 600; line-height: 1;
+  color: var(--wa-color-text-quiet); background: var(--wa-color-neutral-fill-quiet);
+}
+.sub-tab-btn .sub-left[hidden] { display: none; }
+.sub-tab.active .sub-tab-btn .sub-left { color: var(--brand-text); background: color-mix(in srgb, var(--brand) 18%, transparent); }
+.sub-tab-btn wa-icon { flex: none; font-size: 11px; opacity: .8; }
 .sub-tab:hover .sub-tab-btn { color: var(--wa-color-text-normal); }
-.sub-tab.open .sub-tab-btn { padding-right: var(--wa-space-2xs); }
-.sub-tab.active .sub-tab-btn { color: var(--wa-color-text-normal); font-weight: 600; }
-.sub-tab.active .sub-tab-btn wa-icon { color: var(--brand-text); }
-/* × da aba já carregada: quadradinho que acende no hover, para não clicar nele sem querer. */
-.sub-close { flex: none; justify-content: center; width: 18px; height: 18px; margin-right: 3px; padding: 0; font-size: 10px; border-radius: 4px; }
+.sub-tab.active .sub-tab-btn { color: var(--wa-color-text-normal); font-weight: 600; cursor: default; }
+.sub-tab.active .sub-tab-btn wa-icon { color: var(--brand-text); opacity: 1; }
+/* × da aba já carregada: só aparece na aba da frente ou no hover (some o ruído); é um quadradinho que acende no hover,
+   para não clicar nele sem querer. Aba carregada mas atrás: o ícone fica aceso. */
+.sub-tab.open:not(.active) .sub-tab-btn wa-icon { opacity: 1; }
+.sub-close { flex: none; justify-content: center; width: 16px; height: 16px; margin-right: 4px; padding: 0; font-size: 9px; border-radius: 4px; }
 .sub-close:hover { color: var(--wa-color-text-normal); background: var(--wa-color-neutral-fill-normal); }
+.sub-tab.open .sub-tab-btn { padding-right: var(--wa-space-2xs); }
 .sub-tab:not(.open) .sub-close { display: none; }
+/* Escondido só com opacidade (o espaço fica): a aba não muda de largura quando o mouse passa. */
+.sub-tab.open:not(.active):not(:hover):not(:focus-within) .sub-close { opacity: 0; pointer-events: none; }
 /* Voto liberado (votetimer.js): a aba fica amarela, com o ícone amarelo e uma bolinha pulsando, até a pessoa votar. */
-.sub-tab.due { background: color-mix(in srgb, var(--wa-color-warning-fill-loud) 28%, transparent); box-shadow: inset 0 0 0 1px var(--wa-color-warning-border-loud); }
+.sub-tab.due { background: color-mix(in srgb, var(--wa-color-warning-fill-loud) 28%, transparent); }
+.sub-tab.due::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--wa-color-warning-fill-loud); pointer-events: none; }
 .sub-tab.due .sub-tab-btn, .sub-tab.due .sub-tab-btn wa-icon { color: var(--wa-color-warning-on-quiet); font-weight: 600; }
 .sub-tab.due .sub-tab-btn::after {
   content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--wa-color-warning-fill-loud);

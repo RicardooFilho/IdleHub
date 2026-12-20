@@ -2,7 +2,7 @@ const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, Notification, shel
 const path = require('path');
 const { pathToFileURL } = require('url');
 const config = require('./config');
-const { BUNDLED, PRESETS, gameFromPreset, sanitizeGame, migrateSessionTaken, migrateReconnecting } = require('./games');
+const { BUNDLED, PRESETS, gameFromPreset, sanitizeGame, migrateSessionTaken, migrateReconnecting, reorderGames } = require('./games');
 const { createCatalog, syncGame, baseOf } = require('./catalog');
 const { AccountManager } = require('./accounts');
 const { VoteStore } = require('./votetimer');
@@ -412,6 +412,8 @@ function registerIpc() {
       if (base) game.catalogBase = base;
     }
     if (idx >= 0) {
+      // Ligado ou desligado não se edita nesta janela: vale o estado de agora (pode ter mudado com ela aberta).
+      game.off = !!cfg.games[idx].off;
       const removed = cfg.games[idx].accounts.filter((a) => !game.accounts.some((b) => b.id === a.id));
       cfg.games[idx] = game;
       removed.forEach((a) => mgr.forget(game.id, a.id));
@@ -434,6 +436,13 @@ function registerIpc() {
     extensions.pruneAccounts();
     userscripts.pruneAccounts();
     g.accounts.forEach((a) => mgr.forget(g.id, a.id));
+    return cfg;
+  });
+
+  ipcMain.handle('game:reorder', (_e, ids) => {
+    cfg.games = reorderGames(cfg.games, ids);
+    saveConfig();
+    mgr.sync();
     return cfg;
   });
 

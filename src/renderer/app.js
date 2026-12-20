@@ -112,15 +112,43 @@ function fmtWhen(ms) {
   if (day(ms) === day(Date.now() + 86400000)) return `amanhã às ${hm}`;
   return `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} às ${hm}`;
 }
+// Quanto falta, curto, para caber na aba: "2d 3h", "12h 26m", "45m", "<1m".
+function fmtLeft(ms) {
+  const min = Math.floor(ms / 60000);
+  if (min < 1) return '<1m';
+  const d = Math.floor(min / 1440);
+  const h = Math.floor((min % 1440) / 60);
+  const m = min % 60;
+  if (d) return h ? `${d}d ${h}h` : `${d}d`;
+  if (h) return m ? `${h}h ${m}m` : `${h}h`;
+  return `${m}m`;
+}
+// Aba de votação (votetimer.js): mostra quanto falta para o próximo voto ao lado do nome; quando acaba, a aba
+// acende (.due) até a pessoa votar. A hora vem em data-due (refreshTiles); o relógio de 30 s só refaz o texto.
+function paintVoteTab(tab) {
+  const btn = $('.sub-tab-btn', tab);
+  const left = $('[data-vote-left]', tab);
+  if (!btn || !left) return;
+  const due = tab.dataset.due ? Number(tab.dataset.due) : null;
+  const voteNow = due != null && due <= Date.now();
+  tab.classList.toggle('due', voteNow);
+  left.textContent = due != null && !voteNow ? fmtLeft(due - Date.now()) : '';
+  left.hidden = !left.textContent;
+  btn.title = voteNow ? 'Já dá para votar de novo' : due != null ? `Próximo voto: ${fmtWhen(due)}` : btn.dataset.url || '';
+}
 // Botão só com ícone: label (leitor de tela) + title (dica), como pede o DESIGN.md.
 const iconBtn = (action, name, title, extra = '') =>
   `<wa-button appearance="plain" size="s" data-action="${action}" title="${esc(title)}" ${extra}>${icon(name, title)}</wa-button>`;
+
+// Conta parada: dormindo ou com o jogo inteiro desligado (igual a isAsleep em src/main/games.js).
+const asleep = (g, a) => !!(a?.sleeping || g?.off);
 
 function rtOf(key, a) {
   return S.runtime.accounts[key] || { status: a?.sleeping ? 'sleeping' : 'loading', live: false, mem: 0, values: {}, trig: {} };
 }
 
 function tileMode(g, a, r) {
+  if (g.off) return 'off';
   if (a.sleeping || r.status === 'sleeping') return 'sleep';
   if (!g.url) return 'nourl';
   // Modo econômico no mosaico: mostra foto em vez da view ao vivo (subpágina aberta continua ao vivo).
@@ -134,6 +162,7 @@ function scope() {
   if (v.kind === 'panel') return out;
   for (const g of S.config.games) {
     if (v.kind === 'game' && g.id !== v.gameId) continue;
+    if (v.kind === 'all' && g.off) continue; // jogo desligado sai do mosaico de todas as contas
     for (const a of g.accounts) {
       const key = keyOf(g, a);
       if (v.kind === 'focus' && key !== v.key) continue;
@@ -214,7 +243,7 @@ function renderRail() {
     // lista das contas (rail-game); as ações de todas as contas ficam no botão direito (railCtx).
     const open = railX.open.has(g.id);
     h += `<div class="rail-group ${open ? 'open' : ''}" data-rail-group="${g.id}">
-      ${railBtn(active ? 'active' : '', `data-action="rail-game" data-id="${g.id}" aria-label="${esc(g.name)}" aria-expanded="${railX.expanded && open}" title="${esc(g.name)}: clique para ver as contas lado a lado, botão direito para mais opções" style="color:${g.color}"`,
+      ${railBtn(`${active ? 'active' : ''} ${g.off ? 'off' : ''}`, `data-action="rail-game" data-id="${g.id}" draggable="true" aria-label="${esc(g.name)}${g.off ? ' (desligado)' : ''}" aria-expanded="${railX.expanded && open}" title="${esc(g.name)}${g.off ? ' (desligado)' : ''}: clique para ver as contas lado a lado, arraste para mudar a ordem, botão direito para mais opções" style="color:${g.color}"`,
         `${esc(g.short)}<wa-badge class="count" pill data-rail-count="${g.id}"></wa-badge>`, esc(g.name))}
       <div class="rail-sub"><div class="rail-sub-list">${railAccounts(g)}</div></div></div>`;
   }
@@ -304,14 +333,22 @@ function railCtxGame(gameId, anchor) {
   const g = gameById(gameId);
   if (!g) return;
   const id = `data-id="${g.id}"`;
+  const i = S.config.games.indexOf(g);
   railCtxShow(anchor, `<div class="rail-ctx-title">${esc(g.name)}</div>
     ${ctxItem('view-game', 'table-cells-large', 'Ver todas no mosaico', `${id} title="Mostra só as contas deste jogo, lado a lado"`)}
     <div class="rail-ctx-sep"></div>
-    ${ctxItem('game-wake', 'sun', 'Acordar todas', id)}
+    ${
+      g.off
+        ? ctxItem('game-on', 'power-off', 'Ligar jogo', `${id} title="As contas voltam como estavam antes de desligar"`)
+        : `${ctxItem('game-wake', 'sun', 'Acordar todas', id)}
     ${ctxItem('game-sleep', 'moon', 'Dormir todas', id)}
     ${ctxItem('game-reload', 'rotate-right', 'Recarregar todas', id)}
     ${ctxItem('game-optimize', 'broom', 'Otimizar todas', `${id} title="Reabre cada conta num processo novo para liberar memória, uma por vez"`)}
+    ${ctxItem('game-off', 'power-off', 'Desligar jogo', `${id} title="Para todas as contas e tira o jogo do mosaico até você ligar de novo. Acordar todas não liga o jogo."`)}`
+    }
     <div class="rail-ctx-sep"></div>
+    ${i > 0 ? ctxItem('game-up', 'arrow-up', 'Mover para cima', id) : ''}
+    ${i < S.config.games.length - 1 ? ctxItem('game-down', 'arrow-down', 'Mover para baixo', id) : ''}
     ${ctxItem('edit-game', 'pen', 'Editar jogo', id)}`);
 }
 
@@ -322,13 +359,14 @@ function railCtxAccount(key, anchor, below = false) {
   const a = g?.accounts.find((x) => x.id === aid);
   if (!a) return;
   const k = `data-key="${key}"`;
-  const live = !a.sleeping && !!g.url;
+  const live = !asleep(g, a) && !!g.url;
   railCtxShow(anchor, `<div class="rail-ctx-title">${esc(a.name)}</div>
     ${ctxItem('rail-focus', 'expand', 'Abrir só esta conta', k)}
     <div class="rail-ctx-sep"></div>
-    ${live ? `${ctxItem('home', 'house', 'Início', `${k} title="Volta para o link inicial do jogo"`)}
+    ${g.off ? ctxItem('game-on', 'power-off', `Ligar ${esc(g.name)}`, `data-id="${g.id}"`) : live ? `${ctxItem('home', 'house', 'Início', `${k} title="Volta para o link inicial do jogo"`)}
     ${ctxItem('reload', 'rotate-right', 'Recarregar', k)}
     ${ctxItem('optimize', 'broom', 'Otimizar (liberar memória)', `${k} title="Reabre a conta num processo novo, no mesmo login e na mesma página"`)}
+    ${ctxItem('clear-cache', 'eraser', 'Limpar cache do site', `${k} title="Apaga os arquivos que o site guardou nesta conta e recarrega. O login continua salvo. Use quando o jogo trava sempre no mesmo erro ao carregar."`)}
     ${ctxItem('devtools', 'magnifying-glass', 'Inspecionar', `${k} title="Abre as ferramentas do Chrome para achar o seletor de um alerta"`)}
     <div class="rail-ctx-sep"></div>
     ${ctxItem('sleep', 'moon', 'Dormir', k)}` : ctxItem('wake', 'sun', 'Acordar', k)}`, below);
@@ -350,6 +388,66 @@ $('#rail-panel').addEventListener('contextmenu', (e) => {
   if (acc) railCtxAccount(acc.dataset.key, acc);
   else railCtxGame(grp.dataset.railGroup, grp.querySelector('.rail-btn'));
 });
+// Mudar a ordem dos jogos na barra: arrastando o botão do jogo ou pelo botão direito (Mover para cima/baixo).
+// A ordem é a do config.json, então vale também para "Todas as contas".
+async function moveGames(ids) {
+  if (ids.join() === S.config.games.map((g) => g.id).join()) return;
+  S.config = await api.reorderGames(ids);
+  render();
+}
+function moveGame(id, delta) {
+  const ids = S.config.games.map((g) => g.id);
+  const from = ids.indexOf(id);
+  const to = from + delta;
+  if (from < 0 || to < 0 || to >= ids.length) return;
+  ids.splice(to, 0, ...ids.splice(from, 1));
+  return moveGames(ids);
+}
+const railDrag = { id: null };
+const railDropClear = () =>
+  document.querySelectorAll('.rail-group.drop-before, .rail-group.drop-after').forEach((el) => el.classList.remove('drop-before', 'drop-after'));
+// Em cima ou embaixo do jogo apontado, conforme a metade do botão em que o mouse está.
+const railDropPos = (grp, e) => {
+  const r = grp.querySelector('.rail-btn').getBoundingClientRect();
+  return e.clientY < r.top + r.height / 2 ? 'before' : 'after';
+};
+$('#rail-panel').addEventListener('dragstart', (e) => {
+  const btn = e.target.closest?.('[data-action="rail-game"]');
+  if (!btn) return;
+  railDrag.id = btn.dataset.id;
+  railCtxClose();
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', railDrag.id);
+  btn.closest('.rail-group').classList.add('dragging');
+});
+$('#rail-panel').addEventListener('dragover', (e) => {
+  const grp = railDrag.id && e.target.closest('[data-rail-group]');
+  if (!grp) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  const pos = railDropPos(grp, e);
+  if (grp.classList.contains(`drop-${pos}`)) return;
+  railDropClear();
+  if (grp.dataset.railGroup !== railDrag.id) grp.classList.add(`drop-${pos}`);
+});
+$('#rail-panel').addEventListener('drop', (e) => {
+  const grp = railDrag.id && e.target.closest('[data-rail-group]');
+  if (!grp) return;
+  e.preventDefault();
+  const target = grp.dataset.railGroup;
+  if (target !== railDrag.id) {
+    const ids = S.config.games.map((g) => g.id).filter((x) => x !== railDrag.id);
+    ids.splice(ids.indexOf(target) + (railDropPos(grp, e) === 'after' ? 1 : 0), 0, railDrag.id);
+    moveGames(ids);
+  }
+  railDropClear();
+});
+$('#rail-panel').addEventListener('dragend', () => {
+  railDrag.id = null;
+  railDropClear();
+  document.querySelectorAll('.rail-group.dragging').forEach((el) => el.classList.remove('dragging'));
+});
+
 // Botão direito nas abas das contas no topo da conta aberta (ou no nome dela, se o jogo tem uma conta só):
 // o mesmo menu da conta na barra, aberto embaixo da aba.
 $('#top').addEventListener('contextmenu', (e) => {
@@ -482,10 +580,17 @@ function renderContent() {
   if (S.view.kind === 'panel') return renderPanel(c);
   delete c.dataset.panelMode;
   const list = scope();
-  if (!S.config.games.length || !list.length) {
+  const offGame = S.view.kind === 'game' && gameById(S.view.gameId)?.off ? gameById(S.view.gameId) : null;
+  const allOff = S.view.kind === 'all' && S.config.games.length && S.config.games.every((g) => g.off);
+  if (!S.config.games.length || !list.length || offGame || allOff) {
     c.style.gridTemplateColumns = '1fr';
     c.style.gridTemplateRows = '1fr';
-    c.innerHTML = `<div class="empty">${icon('gamepad')}<h2>Nenhuma conta por aqui</h2>
+    c.innerHTML = offGame
+      ? offHtml(offGame)
+      : allOff
+      ? `<div class="empty">${icon('power-off')}<h2>Todos os jogos estão desligados</h2>
+      <p>Para ligar um, clique nele com o botão direito na barra lateral e escolha <b>Ligar jogo</b>.</p></div>`
+      : `<div class="empty">${icon('gamepad')}<h2>Nenhuma conta por aqui</h2>
       <p>Adicione um jogo no botão <b>+</b> da barra lateral.</p>
       <wa-button variant="brand" data-action="add-game"><wa-icon slot="start" name="plus"></wa-icon>Adicionar jogo</wa-button></div>`;
     scheduleLayout();
@@ -534,6 +639,15 @@ function renderPanel(c) {
   scheduleLayout();
 }
 
+// Aviso de jogo desligado: na tela do jogo (grande) e no card de uma conta dele (size 's').
+function offHtml(g, size = '') {
+  const n = g.accounts.length;
+  const box = `<div class="empty">${icon('power-off')}<h2>${esc(g.name)} está desligado</h2>
+    <p>${n === 1 ? 'A conta está parada e não gasta memória' : `As ${n} contas estão paradas e não gastam memória`}. O login continua salvo.</p>
+    <wa-button ${size ? `size="${size}"` : ''} variant="brand" appearance="outlined" data-action="game-on" data-id="${g.id}"><wa-icon slot="start" name="power-off"></wa-icon>Ligar jogo</wa-button></div>`;
+  return size ? `<div class="tile-body">${box}</div>` : box;
+}
+
 function tileHtml({ g, a, key }) {
   const r = rtOf(key, a);
   const mode = tileMode(g, a, r);
@@ -548,7 +662,9 @@ function tileHtml({ g, a, key }) {
       <div class="eco-placeholder" data-eco-empty ${snap ? 'hidden' : ''}>${icon('leaf')}<span>Modo econômico · foto em breve…</span></div>
       <div class="eco-pill">${icon('leaf')}<span>Modo econômico · clique para abrir</span></div>
     </div>`;
-  } else if (mode === 'sleep')
+  } else if (mode === 'off')
+    body = offHtml(g, 's');
+  else if (mode === 'sleep')
     body = `<div class="tile-body"><div class="empty">${icon('moon')}<h2>Conta dormindo</h2><p>Não gasta memória. O login continua salvo.</p>
       <wa-button size="s" variant="brand" appearance="outlined" data-action="wake"><wa-icon slot="start" name="sun"></wa-icon>Acordar</wa-button></div></div>`;
   else
@@ -562,7 +678,7 @@ function tileHtml({ g, a, key }) {
       <span class="sub-tab" data-tab="game"><button class="sub-tab-btn" role="tab" data-action="sub-tab" data-id="game">${icon('gamepad')}<span>Jogo</span></button></span>
       ${subs
         .map(
-          (sp) => `<span class="sub-tab" data-tab="${esc(sp.id)}"><button class="sub-tab-btn" role="tab" data-action="sub-tab" data-id="${esc(sp.id)}" data-url="${esc(sp.url)}" title="${esc(sp.url)}">${icon(esc(sp.icon || 'globe'))}<span>${esc(sp.title)}</span></button><button class="sub-close" data-action="sub-close" data-id="${esc(sp.id)}" title="Fechar ${esc(sp.title)} (libera memória)">${icon('xmark', 'Fechar ' + sp.title)}</button></span>`
+          (sp) => `<span class="sub-tab" data-tab="${esc(sp.id)}"><button class="sub-tab-btn" role="tab" data-action="sub-tab" data-id="${esc(sp.id)}" data-url="${esc(sp.url)}" title="${esc(sp.url)}">${icon(esc(sp.icon || 'globe'))}<span>${esc(sp.title)}</span><span class="sub-left num" data-vote-left hidden></span></button><button class="sub-close" data-action="sub-close" data-id="${esc(sp.id)}" title="Fechar ${esc(sp.title)} (libera memória)">${icon('xmark', 'Fechar ' + sp.title)}</button></span>`
         )
         .join('')}
     </div>`
@@ -576,7 +692,9 @@ function tileHtml({ g, a, key }) {
       <span class="vals" data-vals></span>
       <span class="meta num tile-mem" data-mem></span>
       ${
-        focus
+        mode === 'off'
+          ? ''
+          : focus
           ? mode === 'live'
             ? `<div class="tile-actions spaced">${popupButtons(key)}</div>`
             : ''
@@ -619,7 +737,7 @@ function refreshTiles() {
       needRender = true;
       break;
     }
-    const shown = a.sleeping ? { st: 'sleeping', text: STATUS.sleeping } : statusOf(r);
+    const shown = asleep(g, a) ? { st: 'sleeping', text: g.off ? 'Jogo desligado' : STATUS.sleeping } : statusOf(r);
     // O topo do card só tem a bolinha e a memória: o status em texto e a CPU ficam ao parar o mouse em cima
     // (no mosaico cheio, os textos empurravam os botões da conta para fora do card).
     const dotEl = $('[data-dot]', el);
@@ -652,11 +770,9 @@ ${cpuText}` : cpuText;
       tab.classList.toggle('open', id === 'game' || !!r.openTabs?.includes(id));
       const btn = $('.sub-tab-btn', tab);
       btn.setAttribute('aria-selected', String(active));
-      // Página de votação: a aba acende quando o tempo que ela mostrou acabou (votetimer.js), até a pessoa votar.
       const due = r.votes?.[id];
-      const voteNow = due != null && due <= Date.now();
-      tab.classList.toggle('due', voteNow);
-      btn.title = voteNow ? 'Já dá para votar de novo' : due != null ? `Próximo voto: ${fmtWhen(due)}` : btn.dataset.url || '';
+      tab.dataset.due = due != null ? String(due) : '';
+      paintVoteTab(tab);
     }
   }
   return needRender;
@@ -688,7 +804,7 @@ function panelStats() {
   for (const g of S.config.games)
     for (const a of g.accounts) {
       total++;
-      if (!a.sleeping && rtOf(keyOf(g, a), a).live) running++;
+      if (!asleep(g, a) && rtOf(keyOf(g, a), a).live) running++;
     }
   const st = S.idlelive.status;
   const dotEl = $('[data-idlelive-dot]');
@@ -709,11 +825,11 @@ function updateRail() {
     let live = 0, issues = 0;
     for (const a of g.accounts) {
       const r = rtOf(keyOf(g, a), a);
-      if (!a.sleeping && r.live) live++;
+      if (!asleep(g, a) && r.live) live++;
       if (ISSUES.has(statusOf(r).st)) issues++;
     }
-    el.textContent = issues || `${live}/${g.accounts.length}`;
-    el.variant = issues ? 'danger' : 'neutral';
+    el.textContent = g.off ? 'off' : issues || `${live}/${g.accounts.length}`;
+    el.variant = issues && !g.off ? 'danger' : 'neutral';
   }
   // Status das contas na árvore da barra: só troca classe e texto (refazer o HTML perderia o clique).
   for (const g of S.config.games) {
@@ -721,7 +837,7 @@ function updateRail() {
       const key = keyOf(g, a);
       const dot = $(`[data-rail-dot="${key}"]`);
       if (!dot) continue;
-      const s = a.sleeping ? { st: 'sleeping', text: STATUS.sleeping } : statusOf(rtOf(key, a));
+      const s = asleep(g, a) ? { st: 'sleeping', text: g.off ? 'Jogo desligado' : STATUS.sleeping } : statusOf(rtOf(key, a));
       dot.className = `dot ${s.st}`;
       const td = $(`[data-tab-dot="${key}"]`); // abas de contas no topo da conta aberta
       if (td) td.className = `dot ${s.st}`;
@@ -729,7 +845,7 @@ function updateRail() {
       const n = $(`[data-rail-note="${key}"]`);
       if (n.textContent !== note) n.textContent = note;
       const r = rtOf(key, a);
-      const mem = !a.sleeping && r.live && r.mem ? fmtMem(r.mem) : '';
+      const mem = !asleep(g, a) && r.live && r.mem ? fmtMem(r.mem) : '';
       const m = $(`[data-rail-mem="${key}"]`);
       if (m.textContent !== mem) m.textContent = mem;
     }
@@ -1128,7 +1244,7 @@ function pickNoteHtml(d, i) {
 
 // Conta que serve para escolher na tela: a aberta na tela (se for deste jogo), senão a primeira acordada.
 function pickAccountKey(game) {
-  const live = (a) => a.id && !a.sleeping && S.runtime.accounts[`${game.id}:${a.id}`]?.live;
+  const live = (a) => a.id && !asleep(game, a) && S.runtime.accounts[`${game.id}:${a.id}`]?.live;
   const focused = S.view.kind === 'focus' && S.view.gameId === game.id ? S.view.key.split(':')[1] : '';
   const a = game.accounts.find((x) => x.id === focused && live(x)) || game.accounts.find(live);
   return a ? `${game.id}:${a.id}` : '';
@@ -1729,8 +1845,8 @@ function perfHtml(d) {
       const key = keyOf(g, a);
       const r = rtOf(key, a);
       labels[key] = `${g.name} · ${a.name}`;
-      const live = !a.sleeping && !!r.live;
-      const note = live ? '' : a.sleeping ? 'dormindo' : STATUS[r.status] || '';
+      const live = !asleep(g, a) && !!r.live;
+      const note = live ? '' : g.off ? 'jogo desligado' : a.sleeping ? 'dormindo' : STATUS[r.status] || '';
       rows += row({ sel: key, name: esc(a.name), v: cur.accounts[key] || { cpu: 0, mem: 0 }, live, heavy: !!r.heavy, sub: true, note });
     }
   }
@@ -1802,6 +1918,10 @@ async function runAction(act, el) {
       return focusAccount(key);
     case 'rail-focus':
       return focusAccount(key);
+    case 'game-up':
+      return moveGame(id, -1);
+    case 'game-down':
+      return moveGame(id, 1);
     case 'rail-game':
       // Clicar no jogo mostra as contas dele lado a lado e, com a barra aberta, abre (ou fecha) a lista dele.
       if (S.view.kind !== 'game' || S.view.gameId !== id) {
@@ -1824,10 +1944,12 @@ async function runAction(act, el) {
     case 'optimize':
     case 'home':
     case 'devtools':
+    case 'clear-cache':
     case 'sleep':
     case 'wake':
       await api.accountAction(key, act);
       if (act === 'optimize') toast('Otimizando a conta…', 'info');
+      if (act === 'clear-cache') toast('Cache do site limpo. Recarregando a conta…', 'info');
       if (act === 'sleep' || act === 'wake') await refreshConfig();
       if (act === 'sleep' && S.view.kind === 'focus') S.view = S.view.back || { kind: 'all' };
       return render();
@@ -1840,6 +1962,18 @@ async function runAction(act, el) {
       if (act === 'game-optimize') toast('Otimizando as contas, uma por vez…', 'info');
       await refreshConfig();
       return render();
+    case 'game-off':
+    case 'game-on': {
+      const g = gameById(id);
+      if (!g) return;
+      el.loading = true;
+      await api.gameAction(g.id, act === 'game-off' ? 'off' : 'on');
+      await refreshConfig();
+      // A conta aberta era deste jogo: volta para a tela de antes (lá aparece o aviso de jogo desligado).
+      if (act === 'game-off' && S.view.kind === 'focus' && S.view.gameId === g.id) S.view = S.view.back || { kind: 'all' };
+      toast(act === 'game-off' ? `${g.name} desligado. As contas pararam.` : `${g.name} ligado. As contas estão abrindo…`, 'info');
+      return render();
+    }
     case 'add-game':
       return openModal('game', blankGame());
     case 'edit-game':
@@ -2197,7 +2331,7 @@ function shortcutAccounts() {
   const gid = base?.kind === 'game' ? base.gameId : null;
   const out = [];
   for (const g of S.config.games) {
-    if (gid && g.id !== gid) continue;
+    if ((gid && g.id !== gid) || g.off) continue;
     for (const a of g.accounts) out.push({ g, a, key: keyOf(g, a) });
   }
   return out;
@@ -2221,8 +2355,9 @@ async function onShortcut(s) {
     // Vindo de dentro de uma conta, recarrega essa; senão, a que está expandida.
     const key = s.from || (S.view.kind === 'focus' ? S.view.key : null);
     const [gid, aid] = (key || '').split(':');
-    const a = gameById(gid)?.accounts.find((x) => x.id === aid);
-    if (!a || a.sleeping) return;
+    const g = gameById(gid);
+    const a = g?.accounts.find((x) => x.id === aid);
+    if (!a || asleep(g, a)) return;
     // Com uma subpágina na frente, F5 recarrega ela e não o jogo.
     const tab = S.runtime.accounts[key]?.tab;
     if (tab && tab !== 'game') {
@@ -2244,7 +2379,11 @@ async function onShortcut(s) {
 let syncing = false;
 async function syncConfig(d) {
   if (syncing || !S.config) return;
-  const mine = S.config.games.flatMap((g) => g.accounts.filter((a) => a.sleeping).map((a) => keyOf(g, a))).sort().join();
+  // Mesmo formato de sleepingKeys() em accounts.js: contas dormindo e `off:<jogo>` dos jogos desligados.
+  const mine = S.config.games
+    .flatMap((g) => [...(g.off ? [`off:${g.id}`] : []), ...g.accounts.filter((a) => a.sleeping).map((a) => keyOf(g, a))])
+    .sort()
+    .join();
   if (d.rev === S.rev && [...(d.sleeping || [])].sort().join() === mine) return;
   syncing = true;
   try {
@@ -2339,8 +2478,9 @@ async function init() {
       S.ext = await api.extensionsList();
       updateAccCount(sw, S.ext);
       const [gid, aid] = sw.dataset.key.split(':');
-      const asleep = gameById(gid)?.accounts.find((x) => x.id === aid)?.sleeping;
-      return toast(asleep ? 'Pronto. Vale quando você acordar a conta.' : `${sw.checked ? 'Ligada' : 'Desligada'}. A conta está recarregando.`, 'info');
+      const gg = gameById(gid);
+      const stopped = asleep(gg, gg?.accounts.find((x) => x.id === aid));
+      return toast(stopped ? 'Pronto. Vale quando a conta voltar a rodar.' : `${sw.checked ? 'Ligada' : 'Desligada'}. A conta está recarregando.`, 'info');
     }
     const usw = e.target.closest?.('[data-us-account]');
     if (usw) {
@@ -2352,8 +2492,9 @@ async function init() {
       S.us = await api.userscriptsList();
       updateAccCount(usw, S.us);
       const [gid, aid] = usw.dataset.key.split(':');
-      const asleep = gameById(gid)?.accounts.find((x) => x.id === aid)?.sleeping;
-      return toast(asleep ? 'Pronto. Vale quando você acordar a conta.' : `${usw.checked ? 'Ligado' : 'Desligado'}. A conta está recarregando.`, 'info');
+      const gg = gameById(gid);
+      const stopped = asleep(gg, gg?.accounts.find((x) => x.id === aid));
+      return toast(stopped ? 'Pronto. Vale quando a conta voltar a rodar.' : `${usw.checked ? 'Ligado' : 'Desligado'}. A conta está recarregando.`, 'info');
     }
     const f = e.target.dataset?.f || '';
     // Tipo/condição do alerta liga e desliga os campos ao lado.
@@ -2368,6 +2509,10 @@ async function init() {
     if (e.key === 'Escape' && !S.modal && !S.asking && S.view.kind === 'focus') onAction('back', document.body);
   });
 
+  // Tempo até o próximo voto nas abas de votação: anda sozinho, sem esperar o estado do app.
+  setInterval(() => {
+    if (!document.hidden) for (const tab of $$('.sub-tab[data-due]:not([data-due=""])')) paintVoteTab(tab);
+  }, 30000);
   let resizeTimer;
   new ResizeObserver(() => {
     scheduleLayout();
