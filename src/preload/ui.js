@@ -52,6 +52,8 @@ contextBridge.exposeInMainWorld('idle', {
   soundData: (kind) => ipcRenderer.invoke('sound:data', kind),
   idleliveAction: (action) => ipcRenderer.invoke('idlelive:action', action),
   idleliveImport: () => ipcRenderer.invoke('idlelive:import'),
+  idledeckScan: () => ipcRenderer.invoke('idledeck:scan'),
+  idledeckImport: (plan) => ipcRenderer.invoke('idledeck:import', plan),
   onState: (cb) => ipcRenderer.on('state', (_e, d) => cb(d)),
   onShortcut: (cb) => ipcRenderer.on('shortcut', (_e, s) => cb(s)),
   onAwaySummary: (cb) => ipcRenderer.on('away-summary', (_e, s) => cb(s)),

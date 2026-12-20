@@ -2,7 +2,7 @@ const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, Notification, shel
 const path = require('path');
 const { pathToFileURL } = require('url');
 const config = require('./config');
-const { BUNDLED, PRESETS, gameFromPreset, sanitizeGame, migrateSessionTaken, migrateReconnecting } = require('./games');
+const { BUNDLED, PRESETS, gameFromPreset, sanitizeGame, makeAccounts, migrateSessionTaken, migrateReconnecting } = require('./games');
 const { createCatalog, syncGame, baseOf } = require('./catalog');
 const { AccountManager } = require('./accounts');
 const { VoteStore } = require('./votetimer');
@@ -22,6 +22,7 @@ const { createManualFetch } = require('./netfetch');
 const { resolveUiPath } = require('./uipath');
 const alerts = require('./alerts');
 const { createNotices, activeNotices } = require('./notices');
+const { createIdleDeckImporter } = require('./idledeck');
 
 // Pasta de dados alternativa (útil para testar sem mexer na sua config real).
 if (process.env.IDLEHUB_DATA) app.setPath('userData', process.env.IDLEHUB_DATA);
@@ -94,6 +95,7 @@ let away = null;
 let dailyJob = null;
 let catalog = null; // lista de jogos prontos (do app + baixada da internet)
 let notices = null; // canal de avisos e interruptores remotos (notices.js)
+let idledeck = null; // importar contas do IdleDeck (idledeck.js)
 let quitting = false;
 // npm run dev: a interface se recarrega sozinha quando o código dela muda (devreload.js). Nunca no app instalado.
 // let: abrir o atalho dev com o app já aberto sem --dev liga o modo na hora (second-instance).
@@ -361,6 +363,23 @@ function registerIpc() {
     if (action === 'open-browser') shell.openExternal(idlelive.panelUrl); // com a senha da API (idlelive/src/auth.js)
     if (action === 'restart') await idlelive.restart();
     return idlelive.snapshot();
+  });
+
+  // Importar do IdleDeck (src/main/idledeck.js): procurar mostra nick e validade; importar grava o login nas contas.
+  ipcMain.handle('idledeck:scan', async () => {
+    try {
+      const r = await idledeck.scan();
+      return { ok: true, ...r, running: await idledeckRunning() };
+    } catch (err) {
+      return { ok: false, error: `Não consegui procurar as contas do IdleDeck (${err.message}).` };
+    }
+  });
+  ipcMain.handle('idledeck:import', async (_e, plan) => {
+    try {
+      return await importIdleDeck(plan);
+    } catch (err) {
+      return { ok: false, error: `A importação parou no meio (${err.message}). As contas que já entraram continuam.` };
+    }
   });
 
   ipcMain.handle('idlelive:import', async () => {
@@ -782,6 +801,12 @@ function start() {
     log: (...a) => console.warn('[avisos]', ...a),
   });
   notices.load();
+  idledeck = createIdleDeckImporter({
+    electron: require('electron'),
+    tmpRoot: path.join(process.env.IDLEHUB_DATA || app.getPath('userData'), 'idledeck-tmp'),
+    log: (...a) => console.warn('[idledeck]', ...a),
+  });
+  idledeck.cleanup(); // cópias da última vez (as sessões abertas prendem os arquivos até o app fechar)
   migrateConfig();
   syncCatalog();
   fixLoginItem();
@@ -843,6 +868,71 @@ function start() {
   catalog.start(); // baixa a lista de jogos agora e a cada 6 horas
   onNoticesChange(); // avisos que vieram com o app ou da cópia salva também avisam uma vez
   notices.start(); // baixa os avisos agora e a cada 30 minutos
+}
+
+// O IdleDeck aberto com a mesma conta derruba as duas ("aberta em outro lugar"): a tela avisa para fechar antes.
+function idledeckRunning() {
+  return new Promise((resolve) => {
+    if (process.platform !== 'win32') return resolve(false);
+    require('child_process').execFile('tasklist', ['/FI', 'IMAGENAME eq IdleDeck.exe', '/NH'], { windowsHide: true, timeout: 5000 }, (err, out) =>
+      resolve(!err && /idledeck\.exe/i.test(String(out))),
+    );
+  });
+}
+
+// plan: [{ id: conta do IdleDeck, target: id da conta do PokeIdle ou 'new' }]. As contas dormem enquanto o login é
+// gravado (a página aberta gravaria por cima) e as novas levam o nick como nome.
+async function importIdleDeck(plan) {
+  const items = (Array.isArray(plan) ? plan : [])
+    .filter((p) => p && typeof p.id === 'string' && typeof p.target === 'string')
+    .slice(0, 12);
+  if (!items.length) return { ok: false, error: 'Escolha pelo menos uma conta para importar.' };
+  const used = items.filter((p) => p.target !== 'new').map((p) => p.target);
+  if (new Set(used).size !== used.length) return { ok: false, error: 'Duas contas do IdleDeck estão indo para a mesma conta do IdleHub.' };
+
+  const news = items.filter((p) => p.target === 'new').length;
+  let g = cfg.games.find((x) => x.preset === 'pokeidle');
+  let fresh = [];
+  if (!g) {
+    const p = catalog.preset('pokeidle');
+    if (!p) return { ok: false, error: 'O PokeIdle não está no catálogo.' };
+    g = sanitizeGame(gameFromPreset(p, { accounts: Math.max(1, news) }));
+    g.catalogBase = baseOf(p);
+    fresh = [...g.accounts];
+    cfg.games.push(g);
+  } else if (news) {
+    if (g.accounts.length + news > 12) return { ok: false, error: 'O IdleHub aceita até 12 contas por jogo.' };
+    fresh = makeAccounts(news, g.accounts.length + 1);
+    g.accounts.push(...fresh);
+  }
+
+  const jobs = [];
+  for (const p of items) {
+    const a = p.target === 'new' ? fresh.shift() : g.accounts.find((x) => x.id === p.target);
+    if (!a) continue;
+    jobs.push({ id: p.id, a, wake: p.target === 'new' || !a.sleeping });
+    a.sleeping = true;
+  }
+  saveConfig();
+  mgr.sync(); // fecha as páginas dessas contas antes de gravar
+  const done = [];
+  const failed = [];
+  for (const j of jobs) {
+    try {
+      const { nick } = await idledeck.apply(j.id, `persist:acc-${g.id}-${j.a.id}`);
+      if (/^Conta \d+$/.test(j.a.name)) j.a.name = nick.slice(0, 30);
+      done.push(nick);
+      if (j.wake) j.a.sleeping = false;
+    } catch (err) {
+      failed.push(`${j.a.name}: ${err.message}`);
+      if (j.wake) j.a.sleeping = false;
+    }
+  }
+  saveConfig();
+  mgr.sync();
+  mgr.log(null, `Importei do IdleDeck: ${done.join(', ') || 'nenhuma conta'}${failed.length ? ` (falharam: ${failed.join('; ')})` : ''}`);
+  idledeck.forget(); // o token não fica na memória depois de importar
+  return { ok: done.length > 0, done, failed, gameId: g.id, config: cfg, error: done.length ? null : `Nenhuma conta entrou. ${failed.join('; ')}` };
 }
 
 // Avisos do canal (notices.js) que valem para esta versão e a pessoa ainda não dispensou.

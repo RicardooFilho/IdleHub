@@ -172,6 +172,15 @@ Ao passar de `maxAccounts`, o IdleHub avisa com o `banWarning` e pede confirmaç
 - Os arquivos ficam em `%APPDATA%/IdleHub/userscripts/<id>` (o script e os dados dele por conta); quais contas usam cada script fica no
   `config.json` (`userscripts`). Nada disso entra no git.
 
+## Importar do IdleDeck
+
+**Configurações → IdleDeck → Importar contas do IdleDeck** traz os logins do PokeIdle do IdleDeck (`src/main/idledeck.js`):
+
+- procura em `%LOCALAPPDATA%\Packages\MacedoTI.IdleDeck_*\LocalCache\Roaming\IdleDeck\Partitions\<conta>` (Microsoft Store) e em `%APPDATA%\IdleDeck\Partitions`;
+- copia só o `Local Storage` de cada conta para `%APPDATA%/IdleHub/idledeck-tmp` (apagada quando o IdleHub abre de novo), abre a cópia como sessão do Electron e lê o `localStorage` de `https://pokeidle.io` numa página em branco: todo pedido `https` dessa sessão responde a página em branco, então nada sai para a internet e o jogo não roda;
+- o login é a chave `sessao` (`{ nick, token }`); a tela recebe só o nick e a validade, e o token fica no processo principal até a importação;
+- para gravar, a conta do IdleHub dorme, o mesmo truque roda na partição dela (`persist:acc-<jogo>-<conta>`) e ela acorda já logada. Conta nova ganha o nick como nome.
+
 ## Avisos do IdleHub (canal de avisos)
 
 Recados para todo mundo que usa o IdleHub (manutenção de um jogo, versão nova, um cuidado com alguma função) ficam em `catalog/avisos.json`. O IdleHub baixa esse arquivo de `https://raw.githubusercontent.com/RicardooFilho/IdleHub/main/catalog/avisos.json` ao abrir e a cada 30 minutos, guarda uma cópia em `%APPDATA%/IdleHub/avisos.json` e usa a maior `version` (como o catálogo). Cada aviso aparece numa faixa em cima das contas até a pessoa clicar em **Entendi**, entra na Atividade e aparece uma vez no Windows (não vai para o Discord nem para o Telegram).

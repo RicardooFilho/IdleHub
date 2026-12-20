@@ -500,3 +500,8 @@ button.perf-row[aria-pressed="true"] { background: var(--brand-soft); box-shadow
 .ext-list { display: flex; flex-direction: column; gap: var(--wa-space-xs); margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.4; }
 .ext-list li { display: flex; gap: var(--wa-space-xs); align-items: baseline; }
 .ext-list wa-badge { flex: none; }
+
+/* Importar do IdleDeck: uma linha por conta achada (nick e validade à esquerda, destino à direita). */
+.deck-list { display: flex; flex-direction: column; gap: var(--wa-space-xs); }
+.deck-row { display: grid; grid-template-columns: 1fr 280px; align-items: center; gap: var(--wa-space-s); padding: var(--wa-space-xs) var(--wa-space-s); border-radius: var(--wa-border-radius-m); background: var(--wa-color-surface-lowered); }
+.deck-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

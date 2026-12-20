@@ -824,6 +824,7 @@ const MODAL_TITLES = {
   'ext-add': 'Instalar extensão',
   'us-add': 'Instalar script',
   'ext-risk': 'Revisar extensão',
+  idledeck: 'Importar do IdleDeck',
 };
 
 function renderModal() {
@@ -855,7 +856,8 @@ function renderModalBody() {
     m.kind === 'extensions' ? extensionsHtml() :
     m.kind === 'ext-add' ? extAddHtml() :
     m.kind === 'us-add' ? usAddHtml(m.draft) :
-    m.kind === 'ext-risk' ? extRiskHtml(m.draft) : '';
+    m.kind === 'ext-risk' ? extRiskHtml(m.draft) :
+    m.kind === 'idledeck' ? idledeckHtml(m.draft) : '';
   const d = dlg();
   if (d._html === html) return;
   // Trocar o conteúdo zera a rolagem da janela: guarda e devolve (a lista de Desempenho se atualiza sozinha).
@@ -1273,6 +1275,11 @@ function settingsHtml(d) {
         <div><wa-button size="s" variant="brand" appearance="outlined" data-action="idlelive-import"><wa-icon slot="start" name="file-import"></wa-icon>Importar dados do IdleLive</wa-button></div>
       </div>
       <div class="form-block">
+        <span class="form-label">IdleDeck</span>
+        <p class="meta">Jogava o PokeIdle no IdleDeck? Traga as contas já logadas, sem precisar entrar de novo.</p>
+        <div><wa-button size="s" variant="brand" appearance="outlined" data-action="idledeck-open"><wa-icon slot="start" name="file-import"></wa-icon>Importar contas do IdleDeck</wa-button></div>
+      </div>
+      <div class="form-block">
         <span class="form-label">Sobre</span>
         <p class="meta">IdleHub v${esc(S.version)}. Seus dados ficam só neste PC.</p>
         <div><wa-button size="s" appearance="plain" data-action="open-data"><wa-icon slot="start" name="folder-open"></wa-icon>Abrir pasta de dados</wa-button></div>
@@ -1630,6 +1637,82 @@ function extAddHtml() {
     <wa-button slot="footer" appearance="plain" data-action="open-ext">Voltar</wa-button>`;
 }
 
+// ----- importar do IdleDeck (src/main/idledeck.js): cada conta achada escolhe para onde vai (nova, uma do PokeIdle ou nenhuma).
+const pokeGame = () => S.config.games.find((g) => g.preset === 'pokeidle') || null;
+
+// Sugestão inicial: a conta do PokeIdle com o mesmo nome, depois as que estão deslogadas, e o resto vira conta nova.
+function idledeckPlan(found) {
+  const g = pokeGame();
+  const free = g ? g.accounts.filter((a) => rtOf(keyOf(g, a), a).status === 'logged-out') : [];
+  const plan = {};
+  for (const f of found) {
+    const same = g?.accounts.find((a) => a.name.toLowerCase() === f.nick.toLowerCase() && !Object.values(plan).includes(a.id));
+    const pick = same || free.find((a) => !Object.values(plan).includes(a.id));
+    plan[f.id] = f.expired ? 'skip' : pick ? pick.id : 'new';
+  }
+  return plan;
+}
+
+function idledeckHtml(d) {
+  const cancel = `<wa-button slot="footer" appearance="plain" data-dialog="close">Fechar</wa-button>`;
+  if (d.loading) return `<div class="form"><p class="meta"><wa-spinner></wa-spinner> Procurando as contas do IdleDeck…</p></div>${cancel}`;
+  if (d.error) return `<div class="form"><wa-callout variant="danger" size="s"><wa-icon slot="icon" name="circle-exclamation"></wa-icon>${esc(d.error)}</wa-callout></div>${cancel}`;
+  if (!d.installed) return `<div class="form"><wa-callout variant="neutral" size="s"><wa-icon slot="icon" name="circle-info"></wa-icon>Não encontrei o IdleDeck neste PC.</wa-callout></div>${cancel}`;
+  if (!d.accounts.length) return `<div class="form"><wa-callout variant="neutral" size="s"><wa-icon slot="icon" name="circle-info"></wa-icon>Achei o IdleDeck, mas nenhuma conta com o PokeIdle logado.</wa-callout></div>${cancel}`;
+  const g = pokeGame();
+  const p = g ? presetOf(g) : S.presets.find((x) => x.preset === 'pokeidle');
+  const news = Object.values(d.plan).filter((v) => v === 'new').length;
+  const total = (g ? g.accounts.length : 0) + news;
+  const opts = (f) => [
+    `<wa-option value="skip">Não importar</wa-option>`,
+    `<wa-option value="new">Conta nova</wa-option>`,
+    ...(g ? g.accounts.map((a) => `<wa-option value="${esc(a.id)}">${esc(a.name)} (trocar login)</wa-option>`) : []),
+  ].join('');
+  const row = (f) => `<div class="deck-row">
+      <div class="deck-who"><b>${esc(f.nick)}</b>
+        <span class="meta">${f.expired ? 'Login vencido: entre de novo no jogo depois' : f.exp ? `Login vale até ${fmtWhen(f.exp * 1000)}` : 'Login salvo'} · pasta ${esc(f.label)}</span></div>
+      <wa-select size="s" data-f="deck-target" data-id="${esc(f.id)}" value="${esc(d.plan[f.id])}" aria-label="Para onde vai ${esc(f.nick)}">${opts(f)}</wa-select>
+    </div>`;
+  return `<div class="form">
+      ${d.running ? `<wa-callout variant="warning" size="s"><wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
+        O IdleDeck está aberto. Feche ele antes de importar: a mesma conta aberta nos dois apps derruba as duas.</wa-callout>` : ''}
+      <p class="meta">Escolha para onde vai cada conta do IdleDeck. Só o login do PokeIdle vem junto; a conta do IdleHub reabre já logada.</p>
+      <div class="deck-list">${d.accounts.map(row).join('')}</div>
+      ${p?.maxAccounts && total > p.maxAccounts ? `<wa-callout variant="warning" size="s"><wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
+        Assim o PokeIdle fica com ${total} contas. ${esc(p.banWarning || `O limite recomendado é ${p.maxAccounts}.`)}</wa-callout>` : ''}
+    </div>
+    ${cancel}
+    <wa-button slot="footer" variant="brand" data-action="idledeck-import" ${Object.values(d.plan).every((v) => v === 'skip') ? 'disabled' : ''}><wa-icon slot="start" name="file-import"></wa-icon>Importar</wa-button>`;
+}
+
+async function idledeckOpen() {
+  openModal('idledeck', { loading: true });
+  const r = await api.idledeckScan();
+  if (S.modal?.kind !== 'idledeck') return;
+  S.modal.draft = r.ok ? { ...r, plan: idledeckPlan(r.accounts) } : { error: r.error };
+  renderModalBody();
+}
+
+async function idledeckImport(el) {
+  const d = S.modal.draft;
+  const plan = Object.entries(d.plan).filter(([, t]) => t !== 'skip').map(([id, target]) => ({ id, target }));
+  const g = pokeGame();
+  const total = (g ? g.accounts.length : 0) + plan.filter((x) => x.target === 'new').length;
+  const p = g ? presetOf(g) : S.presets.find((x) => x.preset === 'pokeidle');
+  if (!(await askOverLimit('PokeIdle', p, total))) return;
+  const swaps = plan.filter((x) => x.target !== 'new').length;
+  if (swaps && !(await ask({ title: 'Trocar o login dessas contas?', text: `${swaps === 1 ? 'Uma conta do IdleHub vai' : `${swaps} contas do IdleHub vão`} sair do login de agora e entrar com a do IdleDeck.`, ok: 'Trocar' }))) return;
+  el.loading = true;
+  const r = await api.idledeckImport(plan);
+  el.loading = false;
+  if (r.config) S.config = r.config;
+  if (!r.ok) return toast(r.error);
+  closeModal();
+  S.view = { kind: 'game', gameId: r.gameId };
+  render();
+  toast(`Pronto! Entraram: ${r.done.join(', ')}.${r.failed.length ? ` Não deu certo: ${r.failed.join('; ')}.` : ''}`, 'info');
+}
+
 // ----- scripts de usuário (TAG-35): mesma janela das extensões, outra aba. Análise e instalação: src/main/userscript-store.js.
 const RUN_AT = { 'document-start': 'antes de o jogo carregar', 'document-body': 'quando a página começa a aparecer', 'document-end': 'quando a página termina de ler', 'document-idle': 'depois de a página carregar', 'context-menu': 'depois de a página carregar' };
 const MODE = { isolated: ['neutral', 'Mundo à parte'], main: ['warning', 'Mundo da página'] };
@@ -1891,6 +1974,10 @@ async function runAction(act, el) {
     case 'panel-restart':
       S.idlelive = await api.idleliveAction('restart');
       return render();
+    case 'idledeck-open':
+      return idledeckOpen();
+    case 'idledeck-import':
+      return idledeckImport(el);
     case 'idlelive-import': {
       el.loading = true;
       const r = await api.idleliveImport();
@@ -2469,6 +2556,11 @@ async function init() {
   });
   async function onChange(e) {
     // Ícone da subpágina: o escolhido aparece no próprio seletor.
+    const dk = e.target.closest?.('[data-f="deck-target"]');
+    if (dk && S.modal?.kind === 'idledeck') {
+      S.modal.draft.plan[dk.dataset.id] = dk.value;
+      return renderModalBody();
+    }
     const si = e.target.closest?.('[data-f="sub-icon"]');
     if (si) return si.querySelector('wa-icon[slot="start"]')?.setAttribute('name', si.value || 'globe');
     const sw = e.target.closest?.('[data-ext-account]');
