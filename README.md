@@ -188,6 +188,15 @@ Ao passar de `maxAccounts`, o IdleHub avisa com o `banWarning` e pede confirmaç
 - Os arquivos ficam em `%APPDATA%/IdleHub/userscripts/<id>` (o script e os dados dele por conta); quais contas usam cada script fica no
   `config.json` (`userscripts`). Nada disso entra no git.
 
+## Estatísticas do PokeIdle
+
+Nas contas do PokeIdle, o IdleHub ouve as mensagens que a página já troca com o servidor (`src/main/pokewire.js`, pelo depurador do Chromium, domínio `Network`), sem mandar nada e sem abrir outra conexão:
+
+- `src/main/pokestats.js`: XP, ouro, gastos, abates, capturas e buffs ativos, em baldes de 1 minuto (24 h, só na memória). Ignora tudo o que sai da página (tem o token) e o `sessao.renovada`;
+- `src/main/pokemarket.js`: vendas vistas no histórico do Mercado e as faixas P25/P50/P75, em `%APPDATA%/IdleHub/pokemercado.json` (30 dias).
+
+Para desligar a escuta: `"pokeListen": false` nas `settings` do `config.json`.
+
 ## Importar do IdleDeck
 
 **Configurações → IdleDeck → Importar contas do IdleDeck** traz os logins do PokeIdle do IdleDeck (`src/main/idledeck.js`):
