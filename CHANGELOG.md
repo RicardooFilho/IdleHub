@@ -14,10 +14,63 @@ Tudo que muda para quem usa o IdleHub. O histórico do IdleLive avulso, de antes
 - **Importar contas do IdleDeck**: em **Configurações → IdleDeck**, o botão **Importar contas do IdleDeck** acha as contas do PokeIdle que estão logadas no IdleDeck e mostra o nick e até quando o login vale. Você escolhe para onde vai cada uma (conta nova ou trocar o login de uma conta que você já tem), e ela abre no IdleHub já logada, sem digitar senha. Feche o IdleDeck antes: a mesma conta aberta nos dois apps derruba as duas.
 - **Sons dos avisos**: em **Configurações → Sons dos avisos**, cada tipo de aviso (alertas que você criou, voto liberado, conta precisa de você, quedas e recargas, internet do PC, scripts) tem o seu som, que pode ser ligado ou desligado. O volume pode ser ajustado no geral e em cada tipo, e o ▶ deixa ouvir antes. Dá para trocar o som do app por um arquivo seu (mp3, wav, ogg ou m4a, até 2 MB). Por padrão tocam só os avisos que pedem você: alertas, voto e conta precisando de ajuda.
 - **Avisos do IdleHub**: quando houver algo importante (manutenção de um jogo, versão nova, um cuidado com alguma função), aparece uma faixa em cima das contas, com **Saber mais** e **Entendi**. Cada aviso também entra na **Atividade** e aparece uma vez no Windows. O IdleHub confere se há aviso novo a cada 30 minutos.
+- **Painel (IdleLive) → Resgate em lote nos outros jogos**: o botão **Resgate em lote** agora também aparece em **One Piece** (Twitch e Kick: XP, Selagem e Saque), **DigiIdle** na Kick (XP, Capture Boost e UX Lure) e **LoLdle** na Kick (XP). Funciona igual ao do Pokeidle: escolha a conta, o pacote e as quantidades, confira o plano e confirme.
 
 ### Mudanças
 - **Avisos agrupados**: avisos do mesmo tipo que chegam juntos viram uma notificação só ("IdleHub · 3 avisos"), e o mesmo aviso repetido em menos de 1 minuto não aparece de novo. Na **Atividade**, a mesma mensagem da mesma conta em menos de 10 minutos vira uma linha só, com um ×2, ×3…
 - **Painel (IdleLive) mais protegido**: os logins da Twitch e da Kick agora ficam guardados criptografados no PC (só a sua conta do Windows consegue abrir), e o Painel só responde ao próprio IdleHub. Aberto direto no navegador, sem passar pelo IdleHub, ele mostra "Abra o painel pelo IdleHub". O favorito **Enviar para o IdleLive** da Kick continua funcionando: a conta entra quando você abrir o Painel no IdleHub. Se um dia o Windows for reinstalado, será preciso vincular as contas de novo.
+- **Painel (IdleLive) → Resgate em lote**: cada bônus agora tem a sua linha, com o pacote (**1h**, **3h**, **5h** ou **10h**) e a quantidade. Assim dá para pedir, por exemplo, 2 XP de 10h e 3 Shiny Lure de 1h no mesmo lote. O plano usa só as recompensas do pacote escolhido em cada bônus. Se nenhuma live no ar vende um pacote, o aviso mostra o que faltou. No LoLdle, que só vende o XP de 1h, não aparece a escolha de pacote.
+- **Painel (IdleLive) → Resgate em lote**: o lote só pega recompensas que citam o jogo no nome ou na descrição. Muitos canais vendem bônus de vários jogos com nomes parecidos ("TFT Idle: +15% XP", "Naruto Idle: XP"), e antes um deles podia entrar no lote do Pokeidle por engano.
+
+### Correções
+- **Aviso de voto liberado**: a aba de votação não atrasa mais quando fica aberta muito tempo sem recarregar. O tempo que a página mostra ("O próximo voto libera em 12 h 26 min") é de quando ela carregou, e o IdleHub contava esse tempo de novo a cada leitura, empurrando o voto para frente (ex.: a aba dizia 29 min enquanto o site já deixava votar).
+
+## 19/12/2026
+
+### Novidades
+- **Desligar jogo**: no botão direito de um jogo, na barra lateral, a nova opção **Desligar jogo** para todas as contas dele de uma vez e deixa o jogo inativo: ele sai do mosaico de **Todas as contas**, fica apagado na barra e as contas não gastam memória (o login continua salvo). **Acordar todas** não liga um jogo desligado. **Ligar jogo** traz cada conta de volta como estava antes.
+
+## 13/12/2026
+
+### Novidades
+- **Tempo até o próximo voto na aba**: as abas de votação mostram, ao lado do nome, quanto falta para votar de novo (ex.: "12h 26m"). Quando chega a hora, a aba fica amarela como antes.
+
+### Correções
+- **Aviso de voto liberado no TopIdle**: agora funciona. A página do TopIdle só mostra horas cheias ("Volte em 13h"), então o IdleHub pega a hora exata do próximo voto da resposta que o próprio site carrega, sem fazer nenhum pedido a mais. A aba de votação acende e o aviso sai no minuto certo. O aviso também não confunde mais a regra "Novo voto a cada 12 horas" com o tempo que falta.
+
+### Mudanças
+- **Extensões no topo da conta aberta**: os botões das extensões ganharam o mesmo visual das abas da conta, ocupando a altura toda do topo, separados por uma linha fina.
+- **Clicar numa subpágina no mosaico** (Votação, Wiki…) agora abre aquela conta já nessa aba, como acontece ao clicar no jogo. O clique não chega ao site, para não votar sem querer na conta pequena do mosaico.
+- **Abas da conta (Jogo, Votação…)**: visual novo. As abas ocupam a faixa inteira, divididas em partes iguais; a aberta fica destacada, com uma linha laranja embaixo, e o **×** de fechar só aparece nela ou quando o mouse passa por cima.
+
+## 12/12/2026
+
+### Correções
+- **Painel (IdleLive) → Kick**: chega de "não deu para seguir (a Kick respondeu 429)". As contas da Kick de todos os jogos agora seguem os canais uma de cada vez, com intervalo entre elas, porque a Kick limita os follows de quem está na mesma internet. Se a Kick ainda pedir para ir mais devagar, os follows param por um tempo (15 min, depois mais) e tentam o mesmo canal de novo, sem aparecer como erro.
+
+## 11/12/2026
+
+### Novidades
+- **Painel (IdleLive) → DigiIdle na Kick**: o Digimon agora tem as abas **Twitch** e **Kick**, como os outros jogos. Na Kick, até 4 contas (coladas pelo token) assistem em segundo plano as lives dos parceiros do DigiIdle e juntam os pontos do canal, com loja, histórico e o favorito **Enviar para o IdleLive**. A lista já vem com os parceiros do jogo: **ryokazera**, **eniidle**, **kuuhakugg**, **makkonha** e **ferreirinharj**.
+- **Mudar a ordem dos jogos na barra lateral**: arraste o botão de um jogo para cima ou para baixo, ou use **Mover para cima** / **Mover para baixo** no botão direito do jogo. A ordem fica salva e vale também para **Todas as contas**.
+- **Limpar cache do site**: nova opção no botão direito de cada conta. Apaga os arquivos que o site guardou naquela conta e recarrega, sem perder o login. Resolve jogo que trava sempre no mesmo erro ao carregar (como o "Unexpected token '<'" do DigiIdle).
+
+### Mudanças
+- **Painel (IdleLive) → Pokeidle**: listas de parceiros atualizadas com as do jogo. Twitch: entraram o **Moulazz**, o **YoDa**, o **1DrakoNz**, o **Ayellol**, o **aiai_online**, o **Minerva**, o **netenho1** e o **gabepeixe**; saíram o **luccatv** e o **surskity11**. Kick: entraram o **Minerva**, o **Rakin**, o **Darklinkzin**, o **Moulazz**, o **1DrakoNz**, o **bak**, o **netenho1**, o **Ayellol**, o **gabepeixe** e o **aiaionline**; saíram o **luccatv** e o **surskity**.
+- **Painel (IdleLive) → LoLdle (Twitch)**: lista de parceiros atualizada com a do jogo, de 47 para 75 canais. Entraram 40 canais novos (como **ClovaoBengala**, **Gragolandia1**, **1victorlol** e **sagedesempregada**); saíram 12 que não estão mais no jogo (como **rober7w**, **luizluiz2** e **vannnsato**).
+- **Painel (IdleLive) → LoLdle (Kick)**: lista de parceiros atualizada com a do jogo, de 39 para 56 canais. Entraram 20 canais novos (como **clovaobengalalol**, **SoerroTV**, **MathPaiva** e **sagedesempregada**); saíram o **lukssaid**, o **shadowzera4** e o **tojitensei**.
+
+## 10/12/2026
+
+### Correções
+- **DigiIdle**: o link do jogo agora abre direto na tela do jogo (`digiidle.net/app`), e não mais na página de apresentação do site.
+- **One Piece Idle**: o link do jogo agora abre direto no jogo (`oneidlepiece.com/jogar`), sem parar na tela "Continuar" do login. E o IdleHub agora percebe quando a conta saiu do login (página `/entrar`) e avisa.
+- **Recarregar conta**: a conta volta na página em que estava (por exemplo, a tela do jogo), e não mais no link inicial do jogo. Para ir ao link inicial, use **Início**.
+
+## 07/12/2026
+
+### Mudanças
+- **Painel (IdleLive) → Digimon**: lista de parceiros atualizada. Entraram o **prodbydeka**, o **lanayamazaker** e o **theanubisbr**; saíram o **nYtrok1** e o **HeryonZGamer**.
 
 ## 05/12/2026
 

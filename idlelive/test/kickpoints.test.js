@@ -9,7 +9,7 @@ const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'idlelive-test-'));
 process.env.IDLELIVE_DATA_DIR = dataDir;
 after(() => fs.rmSync(dataDir, { recursive: true, force: true }));
 
-const { KickAccount } = await import('../src/kickpoints.js');
+const { KickAccount, followGate } = await import('../src/kickpoints.js');
 const { recentEvents } = await import('../src/events.js');
 const { pointsHistory } = await import('../src/stats.js');
 
@@ -21,6 +21,7 @@ let respond;
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 beforeEach(() => {
+  Object.assign(followGate, { busy: false, next: 0, pause: 0 });
   posts = [];
   respond = () => json({});
   globalThis.fetch = async (url, options = {}) => {
@@ -87,6 +88,7 @@ test('followNext: segue um por vez, assistindo → ao vivo → offline', async (
   const acc = followSetup();
   for (let i = 0; i < 4; i++) {
     acc.nextFollow = 0;
+    followGate.next = 0;
     await acc.followNext();
   }
   assert.deepEqual(posts, ['assistido', 'aovivo', 'offline']);
@@ -106,10 +108,52 @@ test('followNext: espera o intervalo entre um follow e outro', async () => {
   assert.deepEqual(posts, ['assistido']);
 });
 
+test('followNext: um follow por vez entre todas as contas (a Kick limita por IP)', async () => {
+  const a = followSetup();
+  const b = followSetup();
+  a.nextFollow = 0;
+  b.nextFollow = 0;
+  const before = Date.now();
+  await a.followNext();
+  await b.followNext();
+  assert.deepEqual(posts, ['assistido']);
+  assert.ok(followGate.next >= before + 60 * 1000 && followGate.next <= Date.now() + 3 * 60 * 1000);
+  followGate.next = 0;
+  await b.followNext();
+  assert.deepEqual(posts, ['assistido', 'assistido']);
+});
+
+test('followNext: 429 pausa os follows de todas as contas, sem marcar falha nem aviso', async () => {
+  const a = followSetup();
+  const b = followSetup();
+  respond = (url, options) => json({}, options.method === 'POST' ? 429 : 200);
+  a.nextFollow = 0;
+  b.nextFollow = 0;
+  const before = Date.now();
+  await a.followNext();
+  assert.equal(followGate.pause, 15 * 60 * 1000);
+  assert.ok(followGate.next >= before + 15 * 60 * 1000);
+  assert.equal(a.followFailed.size, 0);
+  assert.ok(!recentEvents().bad.some((e) => /429/.test(e.text)));
+  await b.followNext();
+  assert.deepEqual(posts, ['assistido']);
+  // Outro 429 seguido dobra a pausa; um follow que dá certo zera.
+  followGate.next = 0;
+  await b.followNext();
+  assert.equal(followGate.pause, 30 * 60 * 1000);
+  respond = () => json({});
+  followGate.next = 0;
+  a.nextFollow = 0;
+  await a.followNext();
+  assert.equal(followGate.pause, 0);
+  assert.deepEqual(a.account.followed, ['assistido']);
+});
+
 test('followNext: canal que a conta já seguia é anotado sem POST e sem aviso', async () => {
   const acc = followSetup();
   respond = (url) => json(url.endsWith('/me') ? { is_following: true } : {});
   acc.nextFollow = 0;
+  followGate.next = 0;
   await acc.followNext();
   assert.deepEqual(posts, []);
   assert.deepEqual(acc.account.followed, ['assistido']);
@@ -118,6 +162,7 @@ test('followNext: canal que a conta já seguia é anotado sem POST e sem aviso',
 test('followNext: pula os já seguidos', async () => {
   const acc = followSetup({ account: { followed: ['assistido', 'aovivo', 'offline'] } });
   acc.nextFollow = 0;
+  followGate.next = 0;
   await acc.followNext();
   assert.deepEqual(posts, []);
 });
@@ -126,10 +171,12 @@ test('followNext: canal que deu erro não é tentado de novo', async () => {
   const acc = followSetup();
   respond = (url, options, slug) => json({}, options.method === 'POST' && slug === 'assistido' ? 422 : 200);
   acc.nextFollow = 0;
+  followGate.next = 0;
   await acc.followNext();
   assert.ok(acc.followFailed.has('assistido'));
   assert.ok(recentEvents().bad.some((e) => e.text === 'não deu para seguir #assistido (a Kick respondeu 422)'));
   acc.nextFollow = 0;
+  followGate.next = 0;
   await acc.followNext();
   assert.deepEqual(posts, ['assistido', 'aovivo']);
   assert.deepEqual(acc.account.followed, ['aovivo']);
@@ -139,6 +186,7 @@ test('followNext: token recusado (401) pede token novo', async () => {
   const acc = followSetup();
   respond = () => json({}, 401);
   acc.nextFollow = 0;
+  followGate.next = 0;
   await acc.followNext();
   assert.equal(acc.account.needsRelink, true);
   assert.equal(acc.followFailed.size, 0);
@@ -149,9 +197,11 @@ test('followNext: sem internet tenta o mesmo canal na próxima vez', async () =>
   const acc = followSetup();
   respond = (url, options) => (options.method === 'POST' ? Promise.reject(new TypeError('fetch failed')) : json({}));
   acc.nextFollow = 0;
+  followGate.next = 0;
   await acc.followNext();
   assert.equal(acc.followFailed.size, 0);
   acc.nextFollow = 0;
+  followGate.next = 0;
   await acc.followNext();
   assert.deepEqual(posts, ['assistido', 'assistido']);
 });
@@ -168,6 +218,7 @@ test('followNext: bônus de follow entra no histórico como FOLLOW, mesmo sem sa
   };
   const before = followPoints();
   acc.nextFollow = 0;
+  followGate.next = 0;
   await acc.followNext();
   assert.equal(acc.channel('assistido').balance, 100); // leu o saldo antes do follow
   assert.ok(acc.channel('assistido').nextCheck > Date.now()); // e marcou uma leitura logo depois
@@ -185,6 +236,7 @@ test('followNext: bônus atrasado ainda conta como follow nas leituras seguintes
   respond = (url) => json(url.endsWith('/points') ? { points: balance } : {});
   const before = followPoints();
   acc.nextFollow = 0;
+  followGate.next = 0;
   await acc.followNext();
   await acc.checkChannel('assistido'); // bônus ainda não caiu
   assert.ok(acc.channel('assistido').nextCheck <= Date.now() + 90 * 1000); // olha de novo logo
@@ -201,6 +253,7 @@ test('followNext: não segue no descanso, sem token ou com outro follow em andam
   }
   const acc = followSetup();
   acc.nextFollow = 0;
+  followGate.next = 0;
   acc.followBusy = true;
   await acc.followNext();
   assert.deepEqual(posts, []);
@@ -578,4 +631,19 @@ test('One Piece: até 2 contas da Kick, com acontecimentos marcados "One Piece:"
   op.accounts[0].markRelink();
   assert.ok(recentEvents().bad.some((e) => e.text === 'One Piece: o token foi recusado; cole um token novo em One Piece → Kick'));
   kick.onepieceAccounts.length = 0;
+});
+
+test('DigiIdle: até 4 contas da Kick, com acontecimentos marcados "DigiIdle:"', async () => {
+  const { KickMiner } = await import('../src/kickpoints.js');
+  const { kick } = await import('../src/store.js');
+  let next = 70;
+  respond = (url) => (url.endsWith('/v1/user') ? json({ id: next, username: `digi${next}` }) : json({}));
+  const digi = new KickMiner({ log: () => {}, game: 'digiidle', saved: kick.digiidleAccounts });
+  assert.equal(digi.state().max, 4);
+  for (; next < 74; next++) await digi.addAccount(`tok${next}`);
+  assert.equal(kick.digiidleAccounts.length, 4);
+  await assert.rejects(digi.addAccount('tok74'), /Limite de 4 contas/);
+  digi.accounts[0].markRelink();
+  assert.ok(recentEvents().bad.some((e) => e.text === 'DigiIdle: o token foi recusado; cole um token novo em DigiIdle → Kick'));
+  kick.digiidleAccounts.length = 0;
 });

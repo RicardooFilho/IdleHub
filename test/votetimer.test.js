@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { parseVoteWait, VoteStore, keyOf, MAX_WAIT_MS } = require('../src/main/votetimer');
+const { parseVoteWait, isNewReading, VoteStore, keyOf, MAX_WAIT_MS, isTopIdleGamesUrl, topIdleGameId, topIdleWait } = require('../src/main/votetimer');
 
 const H = 3600000;
 const MIN = 60000;
@@ -66,4 +66,59 @@ test('esquece subpáginas removidas e aguenta arquivo estragado', () => {
   assert.notEqual(s.dueAt('pk:a1', 'v'), null);
   fs.writeFileSync(file, '{ruim');
   assert.deepEqual(new VoteStore(file).data, {});
+});
+
+test('TopIdle: lê "Novo voto em 13h" do texto', () => {
+  assert.equal(parseVoteWait(['Volte em 13h', 'Novo voto em 13h.', 'Lembrar de votar amanhã'].join('\n')), 13 * H);
+});
+
+test('TopIdle: tira a hora exata do próximo voto da resposta de /api/games', () => {
+  assert.equal(isTopIdleGamesUrl('https://topidle.com/api/games'), true);
+  assert.equal(isTopIdleGamesUrl('https://topidle.com/api/games?leve=1'), true);
+  assert.equal(isTopIdleGamesUrl('https://topidle.com/api/games/lolidle-1/vote'), false);
+  assert.equal(isTopIdleGamesUrl('https://topidle.com.example.com/api/games'), false);
+  assert.equal(isTopIdleGamesUrl('http://topidle.com/api/games'), false);
+  assert.equal(topIdleGameId('https://topidle.com/jogo/lolidle-a1b2c3'), 'lolidle-a1b2c3');
+  assert.equal(topIdleGameId('https://topidle.com/en/game/pokeidle-io-5f9969?x=1#votar'), 'pokeidle-io-5f9969');
+  assert.equal(topIdleGameId('https://topidle.com/en/poke-idle'), null);
+  assert.equal(topIdleGameId('https://outro.site/jogo/lolidle-a1b2c3'), null);
+
+  const page = 'https://topidle.com/jogo/lolidle-a1b2c3';
+  const body = (g) => JSON.stringify({ agora: 1_000_000, games: [{ id: 'outro-1', canVote: false, nextVoteAt: 1_000_060 }, g] });
+  // conta pela hora do servidor (agora), em segundos
+  assert.equal(topIdleWait(body({ id: 'lolidle-a1b2c3', canVote: false, nextVoteAt: 1_000_000 + 13 * 3600 + 25 * 60 + 7 }), page), (13 * 3600 + 25 * 60 + 7) * 1000);
+  assert.equal(topIdleWait(body({ id: 'lolidle-a1b2c3', canVote: false, nextVoteAt: 999_000 }), page), 0); // já passou
+  // já dá para votar, jogo fora da lista, página sem jogo, resposta estragada ou tempo absurdo: nada
+  assert.equal(topIdleWait(body({ id: 'lolidle-a1b2c3', canVote: true, nextVoteAt: null }), page), null);
+  assert.equal(topIdleWait(body({ id: 'mais-um-9', canVote: false, nextVoteAt: 1_000_600 }), page), null);
+  assert.equal(topIdleWait(body({ id: 'lolidle-a1b2c3', canVote: false, nextVoteAt: 1_000_600 }), 'https://topidle.com/'), null);
+  assert.equal(topIdleWait('<html>', page), null);
+  assert.equal(topIdleWait(body({ id: 'lolidle-a1b2c3', canVote: false, nextVoteAt: 1_000_000 + 400 * 86400 }), page), null);
+});
+
+test('TopIdle: "Novo voto a cada 12 horas" é regra, não contagem', () => {
+  const page = ['Novo voto a cada 12 horas — a recompensa no jogo continua uma por voto.', 'Volte em 13h', 'Novo voto em 13h.'].join('\n');
+  assert.equal(parseVoteWait(page), 13 * H);
+  assert.equal(parseVoteWait('Novo voto a cada 12 horas.'), null);
+  assert.equal(parseVoteWait('One vote every 24 h. Next vote every day'), null);
+});
+
+test('o mesmo tempo relido na página parada não empurra o voto para frente', () => {
+  const t = 12 * H + 26 * MIN;
+  assert.equal(isNewReading(undefined, t), true); // página acabou de carregar
+  assert.equal(isNewReading(t, t), false); // mesma foto, 30 s depois: não conta de novo
+  assert.equal(isNewReading(t, t - MIN), true); // contagem que anda
+  assert.equal(isNewReading(t, null), false); // sumiu o tempo (já dá para votar)
+  assert.equal(isNewReading(null, t), true); // votou e o tempo apareceu
+
+  // Simula 30 min de página parada com o mesmo texto: a hora do voto fica onde a primeira leitura pôs.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'idlehub-vote-'));
+  const store = new VoteStore(path.join(dir, 'votes.json'));
+  let prev;
+  for (let min = 0; min <= 30; min += 0.5) {
+    const now = 1_000_000 + min * MIN;
+    if (isNewReading(prev, t)) store.seen('g:a', 'vote', t, now);
+    prev = t;
+  }
+  assert.equal(store.dueAt('g:a', 'vote'), 1_000_000 + t);
 });

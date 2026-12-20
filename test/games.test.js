@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { PRESETS, BUNDLED, gameFromPreset, sanitizeGame, migrateSessionTaken, migrateReconnecting } = require('../src/main/games');
+const { PRESETS, BUNDLED, gameFromPreset, sanitizeGame, migrateSessionTaken, migrateReconnecting, reorderGames, isAsleep } = require('../src/main/games');
 
 test('os jogos prontos vêm com link e número de contas', () => {
   const byId = Object.fromEntries(PRESETS.map((p) => [p.preset, p]));
@@ -8,7 +8,7 @@ test('os jogos prontos vêm com link e número de contas', () => {
   assert.equal(byId.lolidle.name, 'LoLdle');
   assert.equal(byId.lolidle.suggestedAccounts, 5);
   assert.equal(byId.onepieceidle.suggestedAccounts, 2);
-  assert.equal(byId.digiidle.url, 'https://digiidle.net/');
+  assert.equal(byId.digiidle.url, 'https://digiidle.net/app');
   assert.equal(byId.digiidle.suggestedAccounts, 4);
   for (const p of PRESETS) assert.match(p.url, /^https:\/\//);
 });
@@ -140,4 +140,27 @@ test('a migração dos textos de reconectando preenche só jogos antigos de pres
   const mine = { id: 'c', preset: 'pokeidle', reconnecting: { textIncludes: [] } };
   assert.equal(migrateReconnecting(mine), false);
   assert.deepEqual(mine.reconnecting.textIncludes, []);
+});
+
+test('reorderGames segue a ordem pedida e nunca perde jogo', () => {
+  const games = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  const ids = (list) => list.map((g) => g.id);
+  assert.deepEqual(ids(reorderGames(games, ['c', 'a', 'b'])), ['c', 'a', 'b']);
+  // id desconhecido e repetido são ignorados; quem ficou de fora vai para o fim
+  assert.deepEqual(ids(reorderGames(games, ['b', 'x', 'b'])), ['b', 'a', 'c']);
+  assert.deepEqual(ids(reorderGames(games, null)), ['a', 'b', 'c']);
+  assert.equal(reorderGames(games, ['c'])[0], games[2]); // os mesmos objetos, sem cópia
+});
+
+test('jogo desligado: o campo off é salvo e para as contas sem mexer no sleeping de cada uma', () => {
+  const g = gameFromPreset(PRESETS[0], { accounts: 2 });
+  assert.equal(g.off, false);
+  g.accounts[1].sleeping = true;
+  const off = sanitizeGame({ ...g, off: true });
+  assert.equal(off.off, true);
+  assert.deepEqual(off.accounts.map((a) => a.sleeping), [false, true]); // ao ligar, cada conta volta como estava
+  assert.deepEqual(off.accounts.map((a) => isAsleep(off, a)), [true, true]);
+  const on = sanitizeGame({ ...off, off: false });
+  assert.deepEqual(on.accounts.map((a) => isAsleep(on, a)), [false, true]);
+  assert.equal(sanitizeGame({ name: 'Antigo' }).off, false); // jogos salvos antes ficam ligados
 });

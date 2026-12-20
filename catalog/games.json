@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "games": [
     {
       "id": "pokeidle",
@@ -109,11 +109,12 @@
       "name": "One Piece Idle",
       "short": "OP",
       "color": "#3e7bfa",
-      "url": "https://oneidlepiece.com/entrar",
+      "url": "https://oneidlepiece.com/jogar",
       "suggestedAccounts": 2,
       "loggedOut": {
         "urlIncludes": [
-          "login"
+          "login",
+          "/entrar"
         ],
         "textIncludes": []
       },
@@ -151,7 +152,7 @@
       "name": "DigiIdle",
       "short": "DG",
       "color": "#2f7fd8",
-      "url": "https://digiidle.net/",
+      "url": "https://digiidle.net/app",
       "suggestedAccounts": 4,
       "loggedOut": {
         "urlIncludes": [

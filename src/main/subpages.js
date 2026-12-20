@@ -73,4 +73,14 @@ function pruneTabs(tabs, subpages) {
   return { active: tabs.active === GAME_TAB || ids.has(tabs.active) ? tabs.active : GAME_TAB, open };
 }
 
-module.exports = { MAX_SUBPAGES, GAME_TAB, MAX_TITLE, SUBPAGE_ICONS, DEFAULT_ICON, normalizeUrl, sanitizeSubpages, initialTabs, selectTab, closeTab, pruneTabs };
+// Clique numa subpágina mostrada no mosaico: em vez de chegar à página, abre a conta nessa aba (como a foto do modo
+// econômico faz com o jogo). Votar no mosaico, pequeno, seria fácil errar. O mouseUp que vem logo depois também fica
+// fora da página, para ela não ver um clique pela metade. `swallowUntil` é guardado por quem chama.
+const MOSAIC_CLICK_UP_MS = 1000;
+function mosaicClick({ type, mode, now, swallowUntil }) {
+  if (type === 'mouseDown' && mode === 'mosaic') return { block: true, focus: true, swallowUntil: now + MOSAIC_CLICK_UP_MS };
+  if (type === 'mouseUp' && now < swallowUntil) return { block: true, focus: false, swallowUntil: 0 };
+  return { block: false, focus: false, swallowUntil };
+}
+
+module.exports = { MAX_SUBPAGES, GAME_TAB, MAX_TITLE, SUBPAGE_ICONS, DEFAULT_ICON, normalizeUrl, sanitizeSubpages, initialTabs, selectTab, closeTab, pruneTabs, mosaicClick };

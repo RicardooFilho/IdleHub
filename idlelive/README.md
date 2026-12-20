@@ -82,7 +82,7 @@ Para o botão **▶** abrir a live já logada na conta certa: crie um perfil no 
 A Kick não tem login por código: cada conta entra pelo **token** dela, que fica no navegador.
 1. Em **Pokeidle → Kick**, em **Pontos do canal**, clique em **+ Adicionar conta**.
 2. Mostre a barra de favoritos (**Ctrl+Shift+B**) e arraste o botão **⚡ Enviar para o IdleLive** para ela. Só na primeira vez (em cada navegador ou perfil).
-3. Abra **kick.com** no perfil da conta, já logado, e clique no favorito **Enviar para o IdleLive**. O painel abre e pergunta em qual jogo a conta vai entrar (**Pokeidle**, **LoLdle** ou **One Piece**, com mais de um ligado). Repita para cada conta: até 4 no Pokeidle, até 5 no LoLdle e até 2 no One Piece.
+3. Abra **kick.com** no perfil da conta, já logado, e clique no favorito **Enviar para o IdleLive**. O painel abre e pergunta em qual jogo a conta vai entrar (**Pokeidle**, **LoLdle**, **One Piece** ou **DigiIdle**, com mais de um ligado). Repita para cada conta: até 4 no Pokeidle, até 5 no LoLdle, até 2 no One Piece e até 4 no DigiIdle.
 
 Se o favorito não funcionar, dá para fazer à mão: no kick.com aperte **F12** → aba **Application** → **Cookies → https://kick.com**, copie o valor de `session_token` e cole na janela **Adicionar conta**.
 
@@ -107,9 +107,10 @@ Funciona igual ao Pokeidle, com contas e canais próprios:
 3. Use contas **diferentes** das do Pokeidle (e, na Kick, também das do LoLdle): cada plataforma só conta 2 lives por conta, então a mesma conta não entra em dois jogos.
 
 ### DigiIdle
-Funciona igual ao LoLdle na Twitch: o bônus vem de estar no **chat** das lives dos parceiros.
-1. Em **Digimon** (o DigiIdle), clique em **+ Vincular conta** e confirme o código. Pode ser a mesma conta de outro jogo. Até 4 contas.
+Funciona igual ao LoLdle: na Twitch, o bônus vem de estar no **chat** das lives dos parceiros; na Kick, dos **pontos do canal**.
+1. Em **Digimon → Twitch** (o DigiIdle), clique em **+ Vincular conta** e confirme o código. Pode ser a mesma conta de outro jogo. Até 4 contas.
 2. As contas entram em silêncio no chat dos parceiros ao vivo e saem quando a live acaba. Não mandam mensagem.
+3. Em **Digimon → Kick**, clique em **+ Adicionar conta** e cole o token (até 4 contas). Elas assistem em segundo plano e juntam os pontos do canal; o botão da loja mostra as recompensas para resgatar. Use contas da Kick diferentes das dos outros jogos.
 
 Opcional: em **Configurações → App da Kick**, cole o Client ID e o Client Secret de um app da Kick (**kick.com → Configurações → Desenvolvedor**, Redirect URL `http://localhost`). Com ele, o painel vê quem está ao vivo num pedido só, em vez de canal por canal.
 
@@ -122,7 +123,7 @@ Esses arquivos são criados na pasta do projeto e **nunca devem ser enviados par
 
 | Arquivo | O que guarda |
 |---|---|
-| `kick.json` | Tokens das contas da Kick (do Pokeidle, do LoLdle e do One Piece), app da Kick, navegador escolhido e o resgate automático do LoLdle |
+| `kick.json` | Tokens das contas da Kick (do Pokeidle, do LoLdle, do One Piece e do DigiIdle), app da Kick, navegador escolhido e o resgate automático do LoLdle |
 | `stats.json` | Histórico de pontos por dia, dos últimos 30 dias |
 | `points.json` | Login das contas de pontos do canal (tokens) |
 | `lolidle.json` | Login das contas do LoLdle, que ficam no chat (tokens) |

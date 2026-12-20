@@ -19,6 +19,8 @@ test('hasGameReward: cada jogo com o seu filtro', () => {
   // One Piece: o nome varia, então qualquer recompensa vale; loja vazia não.
   assert.equal(hasGameReward('onepieceidle', shop), true);
   assert.equal(hasGameReward('onepieceidle', []), false);
+  assert.equal(hasGameReward('digiidle', shop), true);
+  assert.equal(hasGameReward('digiidle', []), false);
 });
 
 test('RewardCheck: marca só quem foi lido e não tem recompensa; lê de novo depois do TTL', async () => {

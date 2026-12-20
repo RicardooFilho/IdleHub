@@ -12,7 +12,7 @@ export const isPokeIdleReward = (r) => {
 };
 export const isLolIdleReward = (r) => /lol\s*idle|loldle/i.test(`${r.title} ${r.prompt}`);
 
-// O canal tem recompensa do jogo? No One Piece o nome das recompensas varia (a loja mostra todas quando
+// O canal tem recompensa do jogo? No One Piece e no DigiIdle o nome das recompensas varia (a loja mostra todas quando
 // nenhuma cita o jogo), então vale qualquer recompensa do canal.
 export function hasGameReward(game, rewards) {
   if (game === 'pokeidle') return rewards.some(isPokeIdleReward);

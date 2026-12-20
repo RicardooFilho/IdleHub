@@ -6,7 +6,7 @@ const path = require('path');
 const fs = require('fs');
 process.env.IDLEHUB_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'idlehub-sub-')); // antes de carregar games.js/config.js
 const {
-  MAX_SUBPAGES, GAME_TAB, SUBPAGE_ICONS, DEFAULT_ICON, normalizeUrl, sanitizeSubpages, initialTabs, selectTab, closeTab, pruneTabs,
+  MAX_SUBPAGES, GAME_TAB, SUBPAGE_ICONS, DEFAULT_ICON, normalizeUrl, sanitizeSubpages, initialTabs, selectTab, closeTab, pruneTabs, mosaicClick,
 } = require('../src/main/subpages');
 const { sanitizeGame } = require('../src/main/games');
 
@@ -112,4 +112,17 @@ test('as funções não mudam o estado que recebem', () => {
   const t = Object.freeze({ active: GAME_TAB, open: Object.freeze([]) });
   assert.doesNotThrow(() => closeTab(selectTab(t, 'a', list), 'a'));
   assert.doesNotThrow(() => pruneTabs(t, list));
+});
+
+test('clique na subpágina no mosaico abre a conta e não chega à página', () => {
+  const down = mosaicClick({ type: 'mouseDown', mode: 'mosaic', now: 1000, swallowUntil: 0 });
+  assert.deepEqual(down, { block: true, focus: true, swallowUntil: 2000 });
+  // o mouseUp do mesmo clique também fica fora (a conta já foi aberta e está em 'focus')
+  assert.deepEqual(mosaicClick({ type: 'mouseUp', mode: 'focus', now: 1100, swallowUntil: down.swallowUntil }), { block: true, focus: false, swallowUntil: 0 });
+  // com a conta aberta, os cliques seguem normais
+  assert.deepEqual(mosaicClick({ type: 'mouseDown', mode: 'focus', now: 1200, swallowUntil: 0 }), { block: false, focus: false, swallowUntil: 0 });
+  assert.deepEqual(mosaicClick({ type: 'mouseUp', mode: 'focus', now: 1300, swallowUntil: 0 }), { block: false, focus: false, swallowUntil: 0 });
+  // movimento e rodinha no mosaico não abrem a conta
+  assert.equal(mosaicClick({ type: 'mouseMove', mode: 'mosaic', now: 1400, swallowUntil: 0 }).block, false);
+  assert.equal(mosaicClick({ type: 'mouseWheel', mode: 'mosaic', now: 1400, swallowUntil: 0 }).block, false);
 });

@@ -16,13 +16,22 @@ const {
   shouldNotifySilence, countsAsActivity, fmtIdle,
 } = require('./connection');
 const { ISSUE_TYPES } = require('./events');
-const { GAME_TAB, initialTabs, selectTab, closeTab, pruneTabs } = require('./subpages');
+const { GAME_TAB, initialTabs, selectTab, closeTab, pruneTabs, mosaicClick } = require('./subpages');
 const { PICK_CODE, PICK_CANCEL_CODE } = require('./selector');
 const { extensionPage } = require('./extrisk');
+const { isAsleep } = require('./games');
 const { safeRelPath } = require('./crx');
-const { parseVoteWait, VoteStore, keyOf: voteKey } = require('./votetimer');
+const { parseVoteWait, isNewReading, VoteStore, keyOf: voteKey, isTopIdleGamesUrl, topIdleWait } = require('./votetimer');
 const { mergeLog } = require('./alerts');
 const { ECONOMY_INTERVAL_MS, ECONOMY_THUMB_WIDTH, ECONOMY_JPEG_QUALITY, shouldCaptureEconomy, economySnapGap, shouldPauseCss } = require('./economy');
+
+const safeHost = (url) => {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return '';
+  }
+};
 
 const PROBE_TIMEOUT_MS = 15000;
 const LOADING_GRACE_MS = 90000;
@@ -242,7 +251,7 @@ class AccountManager {
         };
         this.rt.set(key, rt);
       }
-      if (a.sleeping) {
+      if (isAsleep(g, a)) {
         if (rt.view) this.record(rt, 'live-stop');
         if (rt.view) {
           this.destroyView(rt);
@@ -691,10 +700,20 @@ class AccountManager {
     attachShortcuts(wc, (s) => this.onShortcut({ ...s, from: rt.key }));
     this.guardWindows(rt, wc, sub, webPreferences);
     this.guardDownloads(wc.session, rt.key);
+    // No mosaico, clicar na subpágina abre a conta nessa aba, sem o clique chegar à página (mosaicClick).
+    let swallowUntil = 0;
+    wc.on('before-mouse-event', (e, input) => {
+      const r = mosaicClick({ type: input.type, mode: rt.mode, now: Date.now(), swallowUntil });
+      swallowUntil = r.swallowUntil;
+      if (r.block) e.preventDefault();
+      if (r.focus && this.win && !this.win.isDestroyed()) this.win.webContents.send('focus-account', rt.key);
+    });
+    this.watchVoteApi(rt, sub);
     wc.on('did-stop-loading', () => {
       sub.zoom = null;
       this.applyLayout();
       // Página de votação: o tempo costuma aparecer depois que a página termina de montar.
+      sub.lastWait = undefined; // página nova: o tempo que ela mostrar vale de novo, mesmo se for igual ao de antes
       setTimeout(() => this.readVote(rt, sub), 2000);
     });
     wc.on('render-process-gone', () => {
@@ -762,9 +781,39 @@ class AccountManager {
   }
 
   // ---------- voto liberado (votetimer.js) ----------
+  // TopIdle: escuta (sem pedir nada a mais) a resposta de /api/games que a própria página busca e tira dela a hora
+  // exata do próximo voto (topIdleWait). Com isso, o texto "Volte em 13h", que só mostra horas cheias, é ignorado.
+  watchVoteApi(rt, sub) {
+    const wc = sub.view.webContents;
+    if (!this.votes || !/(^|\.)topidle\.com$/i.test(safeHost(sub.url))) return;
+    const dbg = wc.debugger;
+    try {
+      dbg.attach('1.3');
+    } catch {
+      return; // DevTools ou outro depurador já ligado: fica só a leitura do texto
+    }
+    const pending = new Set();
+    dbg.on('message', async (_e, method, params) => {
+      if (method === 'Network.responseReceived') {
+        if (isTopIdleGamesUrl(params.response?.url) && params.response.status === 200) pending.add(params.requestId);
+      } else if (method === 'Network.loadingFinished' && pending.delete(params.requestId)) {
+        try {
+          const { body, base64Encoded } = await dbg.sendCommand('Network.getResponseBody', { requestId: params.requestId });
+          const wait = topIdleWait(base64Encoded ? Buffer.from(body, 'base64').toString('utf8') : body, wc.getURL());
+          if (wait == null || rt.subs.get(sub.id) !== sub) return;
+          sub.exactVote = true;
+          if (this.votes.seen(rt.key, sub.id, wait)) this.onChange();
+        } catch {}
+      } else if (method === 'Network.loadingFailed') pending.delete(params.requestId);
+    });
+    dbg.sendCommand('Network.enable').catch(() => {});
+  }
+
   // Lê o texto da subpágina aberta e guarda quando o próximo voto libera. Só o texto: nada da página roda aqui.
   async readVote(rt, sub) {
     if (!this.votes || rt.subs.get(sub.id) !== sub) return;
+    // Já veio a hora exata (watchVoteApi) e ela ainda não passou: o texto, menos preciso, não a troca.
+    if (sub.exactVote && (this.votes.dueAt(rt.key, sub.id) ?? 0) > Date.now()) return;
     const wc = sub.view.webContents;
     if (wc.isDestroyed()) return;
     let text = '';
@@ -774,7 +823,9 @@ class AccountManager {
       return;
     }
     const wait = parseVoteWait(typeof text === 'string' ? text : '');
-    if (wait != null && this.votes.seen(rt.key, sub.id, wait)) this.onChange();
+    const fresh = isNewReading(sub.lastWait, wait);
+    sub.lastWait = wait;
+    if (fresh && this.votes.seen(rt.key, sub.id, wait)) this.onChange();
   }
 
   // A cada rodada do watchdog: relê as subpáginas abertas, esquece as que sumiram e avisa o voto que liberou.
@@ -863,6 +914,24 @@ class AccountManager {
     } catch {
       return null;
     }
+  }
+
+  // Apaga os arquivos que o site guardou nesta conta (cache do navegador, Cache Storage e service workers) e
+  // recarrega. Login, cookies e o localStorage ficam: a conta continua entrando sozinha. Serve para site que
+  // guardou um arquivo quebrado e passa a falhar em toda abertura (ex.: DigiIdle "Unexpected token '<'").
+  async clearSiteCache(rt) {
+    const [gid, aid] = rt.key.split(':');
+    const ses = session.fromPartition(partitionFor(gid, aid));
+    try {
+      await ses.clearStorageData({ storages: ['cachestorage', 'serviceworkers', 'shadercache'] });
+      await ses.clearCache();
+    } catch (e) {
+      this.log(rt, `Não consegui limpar o cache do site: ${e.message}`, 'warn');
+      return;
+    }
+    this.log(rt, 'Limpei o cache do site (o login continua salvo) e recarreguei a conta.');
+    rt.lastReload = 0;
+    this.reload(rt, null);
   }
 
   // Conta removida de vez: também apaga o login salvo dela.
@@ -1117,9 +1186,13 @@ class AccountManager {
     this.sync();
   }
 
-  // Chaves das contas dormindo: a interface compara com o que ela tem e se atualiza (a bandeja também acorda e dorme).
+  // Chaves das contas dormindo e `off:<jogo>` dos jogos desligados: a interface compara com o que ela tem e se
+  // atualiza (a bandeja também acorda e dorme).
   sleepingKeys() {
-    return this.getConfig().games.flatMap((g) => g.accounts.filter((a) => a.sleeping).map((a) => `${g.id}:${a.id}`));
+    return this.getConfig().games.flatMap((g) => [
+      ...(g.off ? [`off:${g.id}`] : []),
+      ...g.accounts.filter((a) => a.sleeping).map((a) => `${g.id}:${a.id}`),
+    ]);
   }
 
   action(key, act) {
@@ -1149,6 +1222,9 @@ class AccountManager {
       case 'devtools':
         if (rt.view) rt.view.webContents.openDevTools({ mode: 'detach' });
         return;
+      case 'clear-cache':
+        this.resetRecovery(rt);
+        return this.clearSiteCache(rt);
     }
   }
 
@@ -1157,12 +1233,22 @@ class AccountManager {
     const games = gameId ? cfg.games.filter((g) => g.id === gameId) : cfg.games;
     const optimizeKeys = [];
     for (const g of games) {
+      // Desligar e ligar o jogo: as contas param (ou voltam) todas juntas, e cada uma guarda se estava dormindo.
+      if (act === 'off' || act === 'on') {
+        g.off = act === 'off';
+        continue;
+      }
+      // "Acordar todas" de todos os jogos (bandeja, mosaico) não liga jogo desligado; no menu do próprio jogo, liga.
+      if (act === 'wake-all' && g.off) {
+        if (!gameId) continue;
+        g.off = false;
+      }
       for (const a of g.accounts) {
         const key = `${g.id}:${a.id}`;
         if (act === 'sleep-all') a.sleeping = true;
         else if (act === 'wake-all') a.sleeping = false;
         else if (act === 'reload-all') this.action(key, 'reload');
-        else if (act === 'optimize-all' && !a.sleeping && this.rt.get(key)?.view) optimizeKeys.push(key);
+        else if (act === 'optimize-all' && !isAsleep(g, a) && this.rt.get(key)?.view) optimizeKeys.push(key);
       }
     }
     if (act === 'optimize-all') this.optimizeAll(optimizeKeys);
@@ -1192,7 +1278,7 @@ class AccountManager {
   // mínimo de recarga.
   optimize(rt, reason) {
     const { g, a } = this.find(rt.key);
-    if (!g?.url || !a || a.sleeping || !rt.view) return;
+    if (!g?.url || !a || isAsleep(g, a) || !rt.view) return;
     const wc = rt.view.webContents;
     let current = '';
     try {
@@ -1225,7 +1311,7 @@ class AccountManager {
     rt.fails = 0;
     rt.blank = 0;
     const { g, a } = this.find(rt.key);
-    if (!g || !a || a.sleeping) return;
+    if (!g || !a || isAsleep(g, a)) return;
     if (reason) {
       rt.reloads++;
       this.record(rt, 'reload', reason);
@@ -1236,7 +1322,9 @@ class AccountManager {
       this.destroyView(rt);
       this.createView(rt, g);
     } else if (g.url) {
-      wc.loadURL(g.url).catch(() => {});
+      // Volta na página em que a conta estava (ex.: a tela do jogo), não na página de entrada do site.
+      // Para ir ao link do jogo existe o "Início".
+      wc.loadURL(pickReturnUrl(wc.getURL(), g.url, g.loggedOut?.urlIncludes)).catch(() => {});
     }
   }
 
@@ -1250,7 +1338,7 @@ class AccountManager {
   reloadForResume(key, reason) {
     const rt = this.rt.get(key);
     const { g, a } = this.find(key);
-    if (!rt || !g || !a || a.sleeping) return;
+    if (!rt || !g || !a || isAsleep(g, a)) return;
     if (rt.pausedUntil > Date.now()) return; // aberta em outro lugar: não derruba a outra sessão
     rt.lastReload = 0;
     this.reload(rt, null);
@@ -1340,7 +1428,7 @@ class AccountManager {
   // Carrega a página de novo (ou refaz a conta, se o processo dela morreu).
   reopen(rt) {
     const { g, a } = this.find(rt.key);
-    if (!g?.url || !a || a.sleeping) return;
+    if (!g?.url || !a || isAsleep(g, a)) return;
     const wc = rt.view?.webContents;
     if (!wc || wc.isDestroyed() || wc.isCrashed()) {
       this.destroyView(rt);

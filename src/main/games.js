@@ -26,6 +26,7 @@ function gameFromPreset(p, { url, accounts } = {}) {
     color: p.color,
     url: url ?? p.url,
     economyMode: false,
+    off: false,
     accounts: makeAccounts(Math.max(1, Math.min(12, accounts ?? p.suggestedAccounts))),
     loggedOut: JSON.parse(JSON.stringify(p.loggedOut)),
     sessionTaken: JSON.parse(JSON.stringify(p.sessionTaken)),
@@ -55,6 +56,7 @@ function sanitizeGame(g) {
     color: /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : '#7c5cff',
     url,
     economyMode: !!g.economyMode,
+    off: !!g.off,
     accounts: (g.accounts || []).slice(0, 12).map((a, i) => ({
       id: str(a.id, 40) || newId(),
       name: str(a.name, 30) || `Conta ${i + 1}`,
@@ -102,4 +104,21 @@ function migrateReconnecting(g, presets = PRESETS) {
   return true;
 }
 
-module.exports = { BUNDLED, PRESETS, newId, gameFromPreset, sanitizeGame, makeAccounts, migrateSessionTaken, migrateReconnecting };
+// Conta parada: dormindo por ela mesma ou com o jogo inteiro desligado. Desligar o jogo não mexe no
+// `sleeping` de cada conta, para que, ao ligar de novo, cada uma volte como estava.
+const isAsleep = (g, a) => !!(a?.sleeping || g?.off);
+
+// Nova ordem dos jogos (arrastar na barra lateral). `ids` vem da interface: ids que não existem são
+// ignorados e jogo que ficou de fora vai para o fim, para nunca sumir um jogo por engano.
+function reorderGames(games, ids) {
+  const byId = new Map(games.map((g) => [g.id, g]));
+  const out = [];
+  for (const id of Array.isArray(ids) ? ids : []) {
+    const g = byId.get(String(id));
+    if (g && !out.includes(g)) out.push(g);
+  }
+  for (const g of games) if (!out.includes(g)) out.push(g);
+  return out;
+}
+
+module.exports = { BUNDLED, PRESETS, newId, gameFromPreset, sanitizeGame, makeAccounts, migrateSessionTaken, migrateReconnecting, reorderGames, isAsleep };
