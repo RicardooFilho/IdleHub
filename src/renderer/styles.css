@@ -520,3 +520,11 @@ button.perf-row[aria-pressed="true"] { background: var(--brand-soft); box-shadow
 .poke-buff { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--brand-soft); font-size: 13px; }
 .poke-buff wa-icon { color: var(--brand); }
 .poke-mini { flex: none; font-size: 11px; white-space: nowrap; }
+
+/* Precificador: tabela compacta de faixas de preço. */
+.mkt-row { display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)) 50px 90px 90px; gap: var(--wa-space-xs); align-items: center; padding: 4px var(--wa-space-xs); font-size: 13px; border-bottom: 1px solid var(--wa-color-surface-border); }
+.mkt-head { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.mkt-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mkt-name wa-icon, .mkt-trend wa-icon { color: var(--brand); margin-right: 4px; }
+.mkt-trend.up wa-icon { color: var(--wa-color-success-fill-loud); }
+.mkt-trend.down wa-icon { color: var(--wa-color-danger-fill-loud); }

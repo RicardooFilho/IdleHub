@@ -5,6 +5,7 @@ Tudo que muda para quem usa o IdleHub. O histórico do IdleLive avulso, de antes
 ## 20/12/2026
 
 ### Novidades
+- **Preços no Mercado (PokeIdle)**: abra o histórico do Mercado no jogo e a janela **Estatísticas** passa a mostrar, para cada pokémon e item vendido, o preço para vender rápido (P25), o justo (P50) e o máximo (P75), quantas vendas teve na semana e se o preço está subindo ou caindo. As vendas vistas ficam guardadas por 30 dias.
 - **Estatísticas do PokeIdle**: cada conta do PokeIdle mostra no topo o XP/h e o ouro/h da última hora, e o botão de gráfico abre **Estatísticas**: XP, lucro (ouro ganho menos bolas, poções e reviver), abates e capturas por hora, os buffs ativos com o tempo que falta e gráficos das últimas 6 horas. O IdleHub só lê o que o jogo já manda para a página, sem mexer nela.
 - **Atualizações assinadas**: o IdleHub passa a conferir a assinatura de cada versão nova antes de instalar. Se a versão baixada não for a original, ela não é instalada e aparece um aviso.
 - **Layouts do mosaico**: no topo de **Todas as contas** e da tela de cada jogo, escolha como as contas ficam: **Automático** (cada conta o maior possível, como antes), **Grade**, **Colunas** (lado a lado), **Linhas** (uma embaixo da outra), **Destaque ao lado** (uma grande e as outras ao lado, o 1+3) e **Destaque em cima**. A estrela no topo de uma conta escolhe qual fica grande. Cada tela lembra o layout dela.

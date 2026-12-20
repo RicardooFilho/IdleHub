@@ -26,6 +26,7 @@ const { createIdleDeckImporter } = require('./idledeck');
 const { createMiniHud } = require('./minihud');
 const updatesig = require('./updatesig');
 const { createPokeStats } = require('./pokestats');
+const { createMarket } = require('./pokemarket');
 
 // Pasta de dados alternativa (útil para testar sem mexer na sua config real).
 if (process.env.IDLEHUB_DATA) app.setPath('userData', process.env.IDLEHUB_DATA);
@@ -101,6 +102,7 @@ let notices = null; // canal de avisos e interruptores remotos (notices.js)
 let idledeck = null; // importar contas do IdleDeck (idledeck.js)
 let hud = null; // Mini-HUD (minihud.js)
 const poke = createPokeStats(); // estatísticas do PokeIdle lidas das mensagens do jogo (pokestats.js)
+let market = null; // preços vistos no histórico do Mercado do PokeIdle (pokemarket.js)
 let quitting = false;
 // npm run dev: a interface se recarrega sozinha quando o código dela muda (devreload.js). Nunca no app instalado.
 // let: abrir o atalho dev com o app já aberto sem --dev liga o modo na hora (second-instance).
@@ -369,7 +371,7 @@ function registerIpc() {
 
   // Histórico da última hora: só quando a janela Desempenho está aberta (não vai junto com cada "state").
   ipcMain.handle('metrics:history', () => tracker.history());
-  ipcMain.handle('poke:stats', (_e, key) => ({ summary: poke.summary(String(key)), series: poke.series(String(key), 6, 10), now: Date.now() }));
+  ipcMain.handle('poke:stats', (_e, key) => ({ summary: poke.summary(String(key)), series: poke.series(String(key), 6, 10), market: market.summary({ limit: 25 }), now: Date.now() }));
 
   ipcMain.handle('idlelive:action', async (_e, action) => {
     if (action === 'reload-page') panel.reload();
@@ -855,6 +857,8 @@ function start() {
     tmpRoot: path.join(process.env.IDLEHUB_DATA || app.getPath('userData'), 'idledeck-tmp'),
     log: (...a) => console.warn('[idledeck]', ...a),
   });
+  market = createMarket({ file: path.join(process.env.IDLEHUB_DATA || app.getPath('userData'), 'pokemercado.json'), log: (...a) => console.warn('[mercado]', ...a) });
+  setInterval(() => market.save(), 5 * 60 * 1000);
   idledeck.cleanup(); // cópias da última vez (as sessões abertas prendem os arquivos até o app fechar)
   migrateConfig();
   syncCatalog();
@@ -887,7 +891,10 @@ function start() {
   const onEconomySnap = (key, url) => {
     if (win && !win.isDestroyed()) win.webContents.send('economy-snap', { key, url });
   };
-  mgr = new AccountManager({ win, getConfig: () => cfg, saveConfig, notify, onChange: scheduleEmit, onShortcut: sendShortcut, onEconomySnap, events, extensions, userscripts, votes, onWire: (key, dir, msg, at) => poke.feed(key, dir, msg, at) });
+  mgr = new AccountManager({ win, getConfig: () => cfg, saveConfig, notify, onChange: scheduleEmit, onShortcut: sendShortcut, onEconomySnap, events, extensions, userscripts, votes, onWire: (key, dir, msg, at) => {
+    poke.feed(key, dir, msg, at);
+    market.feed(dir, msg);
+  } });
   idlelive = new IdleLive({ onChange: scheduleEmit, onReady: () => panel?.onServerReady() });
   panel = new PanelView({ win, idlelive, onShortcut: sendShortcut });
   hud = createMiniHud({
@@ -1047,6 +1054,7 @@ if (!app.requestSingleInstanceLock()) {
     dailyJob?.dispose();
     catalog?.stop();
     notices?.stop();
+    market?.save();
     mgr?.closePopouts(); // janelas de contas separadas fecham sem devolver nada
     events?.add({ type: 'app-stop' });
     events?.close(); // grava o que faltava antes de fechar

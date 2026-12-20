@@ -2044,7 +2044,31 @@ function pokeHtml(d) {
       ${lineChart(pts, 1, h, { title: 'XP a cada 10 min', floor: 10, fmtV: fmtBig, xLabels: xl, emptyText: empty })}
       ${lineChart(pts, 2, h, { title: 'Lucro a cada 10 min', floor: 10, fmtV: fmtBig, xLabels: xl, emptyText: empty })}
       <p class="meta">Contado desde que o IdleHub abriu, com a conta acordada. Lucro = ouro dos abates e vendas automáticas menos bolas, poções e reviver usados.</p>
+      ${marketHtml(r.market || [])}
     </div>${close}`;
+}
+
+// Precificador (src/main/pokemarket.js): faixas das vendas vistas no histórico do Mercado.
+const TREND = { up: ['arrow-trend-up', 'subindo'], down: ['arrow-trend-down', 'caindo'], flat: ['minus', 'estável'] };
+function marketHtml(list) {
+  const head = `<span class="form-label">Preços no Mercado</span>`;
+  if (!list.length)
+    return `<div class="form-block">${head}<p class="meta">Abra o histórico do Mercado no jogo (em qualquer conta): o IdleHub guarda as vendas que aparecem e mostra aqui quanto pedir.</p></div>`;
+  const cur = (c) => (c === 'orb' ? 'orbs' : 'ouro');
+  const row = (m) => `<div class="mkt-row">
+      <span class="mkt-name">${m.shiny ? `${icon('star', 'Shiny')} ` : ''}${esc(m.name)}</span>
+      <span class="num" title="Vender rápido">${fmtBig(m.p25)}</span>
+      <span class="num" title="Preço justo"><b>${fmtBig(m.p50)}</b></span>
+      <span class="num" title="Lucro máximo">${fmtBig(m.p75)}</span>
+      <span class="meta">${cur(m.cur)}</span>
+      <span class="meta num" title="${m.liquid ? 'Vende fácil' : 'Poucas vendas: os preços são só uma ideia'}">${m.week} em 7 dias</span>
+      <span class="meta mkt-trend ${m.trend}">${icon(TREND[m.trend][0])}${TREND[m.trend][1]}</span>
+    </div>`;
+  return `<div class="form-block">${head}
+      <div class="mkt-row mkt-head meta"><span>Espécie ou item</span><span>Rápido (P25)</span><span>Justo (P50)</span><span>Máximo (P75)</span><span>Moeda</span><span>Vendas</span><span>Tendência</span></div>
+      ${list.map(row).join('')}
+      <p class="meta">Das vendas vistas nos últimos 30 dias. Pokémon de nível, IV e qualidade bem diferentes podem valer outra coisa.</p>
+    </div>`;
 }
 
 function perfHtml(d) {
