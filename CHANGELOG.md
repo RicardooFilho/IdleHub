@@ -8,6 +8,8 @@ Tudo que muda para quem usa o IdleHub. O histórico do IdleLive avulso, de antes
 - **Painel (IdleLive) → Resgate em lote nos outros jogos**: o botão **Resgate em lote** agora também aparece em **One Piece** (Twitch e Kick: XP, Selagem e Saque), **DigiIdle** na Kick (XP, Capture Boost e UX Lure) e **LoLdle** na Kick (XP). Funciona igual ao do Pokeidle: escolha a conta, o pacote e as quantidades, confira o plano e confirme.
 
 ### Mudanças
+- **Voto liberado**: a aba de votação não pisca mais. Agora ela fica amarela com um brilho que passa da esquerda para a direita, mais discreto.
+- **Abas de votação**: em vez de quanto falta, a aba agora mostra o dia e a hora do próximo voto (ex.: "21/12 10:00"). Quanto falta aparece parando o mouse na aba.
 - **Painel (IdleLive) → Resgate em lote**: cada bônus agora tem a sua linha, com o pacote (**1h**, **3h**, **5h** ou **10h**) e a quantidade. Assim dá para pedir, por exemplo, 2 XP de 10h e 3 Shiny Lure de 1h no mesmo lote. O plano usa só as recompensas do pacote escolhido em cada bônus. Se nenhuma live no ar vende um pacote, o aviso mostra o que faltou. No LoLdle, que só vende o XP de 1h, não aparece a escolha de pacote.
 - **Painel (IdleLive) → Resgate em lote**: o lote só pega recompensas que citam o jogo no nome ou na descrição. Muitos canais vendem bônus de vários jogos com nomes parecidos ("TFT Idle: +15% XP", "Naruto Idle: XP"), e antes um deles podia entrar no lote do Pokeidle por engano.
 
