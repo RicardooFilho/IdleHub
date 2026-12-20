@@ -308,7 +308,7 @@ body.picking #rail-ctx { display: none; }
 }
 .sub-tab-btn { flex: 1 1 auto; justify-content: center; padding: 0 var(--wa-space-s); overflow: hidden; border-radius: 0; }
 .sub-tab-btn span { overflow: hidden; text-overflow: ellipsis; }
-/* Quanto falta para o próximo voto: selo pequeno depois do nome, apagado; não corta (o nome corta antes). */
+/* Dia e hora do próximo voto ("21/12 10:00"): selo pequeno depois do nome, apagado; não corta (o nome corta antes). */
 .sub-tab-btn .sub-left {
   flex: none; overflow: visible; padding: 2px 5px; border-radius: 4px; font-size: 10px; font-weight: 600; line-height: 1;
   color: var(--wa-color-text-quiet); background: var(--wa-color-neutral-fill-quiet);
@@ -328,16 +328,21 @@ body.picking #rail-ctx { display: none; }
 .sub-tab:not(.open) .sub-close { display: none; }
 /* Escondido só com opacidade (o espaço fica): a aba não muda de largura quando o mouse passa. */
 .sub-tab.open:not(.active):not(:hover):not(:focus-within) .sub-close { opacity: 0; pointer-events: none; }
-/* Voto liberado (votetimer.js): a aba fica amarela, com o ícone amarelo e uma bolinha pulsando, até a pessoa votar. */
-.sub-tab.due { background: color-mix(in srgb, var(--wa-color-warning-fill-loud) 28%, transparent); }
+/* Voto liberado (votetimer.js): a aba fica amarela, com o ícone amarelo e uma bolinha parada, até a pessoa votar.
+   Um brilho passa pela aba da esquerda para a direita e descansa antes de passar de novo (sem piscar a aba toda).
+   O brilho é uma faixa no meio de um fundo 250% mais largo que a aba: mover a posição de 100% para 0% leva a
+   faixa de fora, à esquerda, até fora, à direita. */
+.sub-tab.due {
+  background-color: color-mix(in srgb, var(--wa-color-warning-fill-loud) 22%, transparent);
+  background-image: linear-gradient(100deg, transparent 38%, color-mix(in srgb, var(--wa-color-warning-fill-loud) 45%, transparent) 50%, transparent 62%);
+  background-size: 250% 100%; background-repeat: no-repeat; background-position: 100% 0;
+  animation: vote-sweep 3.2s ease-in-out infinite;
+}
+@keyframes vote-sweep { 0% { background-position: 100% 0; } 55%, 100% { background-position: 0% 0; } }
 .sub-tab.due::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--wa-color-warning-fill-loud); pointer-events: none; }
 .sub-tab.due .sub-tab-btn, .sub-tab.due .sub-tab-btn wa-icon { color: var(--wa-color-warning-on-quiet); font-weight: 600; }
-.sub-tab.due .sub-tab-btn::after {
-  content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--wa-color-warning-fill-loud);
-  animation: vote-pulse 1.4s ease-in-out infinite;
-}
-@keyframes vote-pulse { 50% { opacity: .25; transform: scale(.7); } }
-@media (prefers-reduced-motion: reduce) { .sub-tab.due .sub-tab-btn::after { animation: none; } } /* ainda não carregou: não há o que fechar */
+.sub-tab.due .sub-tab-btn::after { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--wa-color-warning-fill-loud); }
+@media (prefers-reduced-motion: reduce) { .sub-tab.due { animation: none; background-image: none; } }
 .sub-tab-btn:focus-visible, .sub-close:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 
 /* Subpáginas na janela do jogo: a lista abre embaixo do nome da conta. */
