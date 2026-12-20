@@ -114,10 +114,10 @@ function fmtWhen(ms) {
   if (day(ms) === day(Date.now() + 86400000)) return `amanhã às ${hm}`;
   return `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} às ${hm}`;
 }
-// Quanto falta, curto, para caber na aba: "2d 3h", "12h 26m", "45m", "<1m".
+// Quanto falta, por extenso curto, para a dica da aba: "2d 3h", "12h 26m", "45m", "menos de 1 min".
 function fmtLeft(ms) {
   const min = Math.floor(ms / 60000);
-  if (min < 1) return '<1m';
+  if (min < 1) return 'menos de 1 min';
   const d = Math.floor(min / 1440);
   const h = Math.floor((min % 1440) / 60);
   const m = min % 60;
@@ -125,8 +125,14 @@ function fmtLeft(ms) {
   if (h) return m ? `${h}h ${m}m` : `${h}h`;
   return `${m}m`;
 }
-// Aba de votação (votetimer.js): mostra quanto falta para o próximo voto ao lado do nome; quando acaba, a aba
-// acende (.due) até a pessoa votar. A hora vem em data-due (refreshTiles); o relógio de 30 s só refaz o texto.
+// Dia e hora do próximo voto, curto para caber na aba: "21/12 10:00".
+const fmtDayTime = (ms) => {
+  const d = new Date(ms);
+  return `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+};
+// Aba de votação (votetimer.js): mostra o dia e a hora do próximo voto ao lado do nome (quanto falta vai na dica);
+// quando chega, a aba acende (.due) até a pessoa votar. A hora vem em data-due (refreshTiles); o relógio de 30 s
+// só confere se já chegou.
 function paintVoteTab(tab) {
   const btn = $('.sub-tab-btn', tab);
   const left = $('[data-vote-left]', tab);
@@ -134,9 +140,13 @@ function paintVoteTab(tab) {
   const due = tab.dataset.due ? Number(tab.dataset.due) : null;
   const voteNow = due != null && due <= Date.now();
   tab.classList.toggle('due', voteNow);
-  left.textContent = due != null && !voteNow ? fmtLeft(due - Date.now()) : '';
+  left.textContent = due != null && !voteNow ? fmtDayTime(due) : '';
   left.hidden = !left.textContent;
-  btn.title = voteNow ? 'Já dá para votar de novo' : due != null ? `Próximo voto: ${fmtWhen(due)}` : btn.dataset.url || '';
+  btn.title = voteNow
+    ? 'Já dá para votar de novo'
+    : due != null
+      ? `Próximo voto: ${fmtWhen(due)} (falta ${fmtLeft(due - Date.now())})`
+      : btn.dataset.url || '';
 }
 // Botão só com ícone: label (leitor de tela) + title (dica), como pede o DESIGN.md.
 const iconBtn = (action, name, title, extra = '') =>
@@ -2935,7 +2945,7 @@ async function init() {
     if (e.key === 'Escape' && !S.modal && !S.asking && S.view.kind === 'focus') onAction('back', document.body);
   });
 
-  // Tempo até o próximo voto nas abas de votação: anda sozinho, sem esperar o estado do app.
+  // Abas de votação: acendem sozinhas quando chega a hora do voto, sem esperar o estado do app.
   setInterval(() => {
     if (!document.hidden) for (const tab of $$('.sub-tab[data-due]:not([data-due=""])')) paintVoteTab(tab);
   }, 30000);
