@@ -25,6 +25,7 @@ const { createNotices, activeNotices } = require('./notices');
 const { createIdleDeckImporter } = require('./idledeck');
 const { createMiniHud } = require('./minihud');
 const updatesig = require('./updatesig');
+const { createPokeStats } = require('./pokestats');
 
 // Pasta de dados alternativa (útil para testar sem mexer na sua config real).
 if (process.env.IDLEHUB_DATA) app.setPath('userData', process.env.IDLEHUB_DATA);
@@ -99,6 +100,7 @@ let catalog = null; // lista de jogos prontos (do app + baixada da internet)
 let notices = null; // canal de avisos e interruptores remotos (notices.js)
 let idledeck = null; // importar contas do IdleDeck (idledeck.js)
 let hud = null; // Mini-HUD (minihud.js)
+const poke = createPokeStats(); // estatísticas do PokeIdle lidas das mensagens do jogo (pokestats.js)
 let quitting = false;
 // npm run dev: a interface se recarrega sozinha quando o código dela muda (devreload.js). Nunca no app instalado.
 // let: abrir o atalho dev com o app já aberto sem --dev liga o modo na hora (second-instance).
@@ -204,6 +206,11 @@ function emitState() {
   mgr.updateMetrics(metrics, tracker);
   const totalMem = Math.round(metrics.reduce((s, m) => s + (m.memory?.workingSetSize || 0), 0) / 1024);
   const snap = mgr.snapshot();
+  // PokeIdle: o resumo curto (XP/h e lucro/h) vai no topo de cada conta; o resto só com a janela Estatísticas aberta.
+  for (const k of poke.keys()) {
+    const s = poke.summary(k);
+    if (snap.accounts[k] && s) snap.accounts[k].poke = { live: s.live, xpH: s.rate.xp, netH: s.rate.net };
+  }
   hud?.update(); // o Mini-HUD vale justamente com a janela na bandeja
   // As métricas acima continuam sendo guardadas (Desempenho, contas pesadas). Só a interface, que ninguém está vendo
   // na bandeja ou minimizada, não é redesenhada; 'show' e 'restore' chamam emitState na hora.
@@ -362,6 +369,7 @@ function registerIpc() {
 
   // Histórico da última hora: só quando a janela Desempenho está aberta (não vai junto com cada "state").
   ipcMain.handle('metrics:history', () => tracker.history());
+  ipcMain.handle('poke:stats', (_e, key) => ({ summary: poke.summary(String(key)), series: poke.series(String(key), 6, 10), now: Date.now() }));
 
   ipcMain.handle('idlelive:action', async (_e, action) => {
     if (action === 'reload-page') panel.reload();
@@ -879,7 +887,7 @@ function start() {
   const onEconomySnap = (key, url) => {
     if (win && !win.isDestroyed()) win.webContents.send('economy-snap', { key, url });
   };
-  mgr = new AccountManager({ win, getConfig: () => cfg, saveConfig, notify, onChange: scheduleEmit, onShortcut: sendShortcut, onEconomySnap, events, extensions, userscripts, votes });
+  mgr = new AccountManager({ win, getConfig: () => cfg, saveConfig, notify, onChange: scheduleEmit, onShortcut: sendShortcut, onEconomySnap, events, extensions, userscripts, votes, onWire: (key, dir, msg, at) => poke.feed(key, dir, msg, at) });
   idlelive = new IdleLive({ onChange: scheduleEmit, onReady: () => panel?.onServerReady() });
   panel = new PanelView({ win, idlelive, onShortcut: sendShortcut });
   hud = createMiniHud({

@@ -11,6 +11,8 @@ const S = {
   totalCpu: 0,
   perf: null, // histórico de CPU e memória (IPC metrics:history), só carregado com a janela Desempenho aberta
   perfAt: 0,
+  poke: null, // estatísticas do PokeIdle da conta aberta na janela Estatísticas (IPC poke:stats)
+  pokeAt: 0,
   view: loadView(), // panel | all | game | focus
   modal: null, // { kind: 'onboard' | 'game' | 'settings' | 'log' | 'away' | 'extensions' | 'ext-add' | 'us-add' | 'ext-risk', draft, pickInfo? }
   ext: [], // extensões instaladas (IPC ext:list)
@@ -674,6 +676,7 @@ function tileHtml({ g, a, key }, feat = '') {
       ${showBadge ? `<span class="game-badge" style="background:${g.color}">${esc(g.short)}</span>` : ''}
       <span class="tile-name">${esc(a.name)}</span>
       <span class="vals" data-vals></span>
+      ${g.preset === 'pokeidle' ? '<span class="meta num poke-mini" data-poke></span>' : ''}
       <span class="meta num tile-mem" data-mem></span>
       ${
         focus
@@ -684,6 +687,7 @@ function tileHtml({ g, a, key }, feat = '') {
         ${feat === 'small' ? iconBtn('feature', 'star', 'Destacar esta conta') : ''}
         ${iconBtn('focus', 'expand', 'Expandir')}
         ${mode === 'live' ? iconBtn('popout', 'up-right-from-square', 'Abrir em outra janela (dá para levar para outro monitor)') : ''}
+        ${g.preset === 'pokeidle' && mode !== 'sleep' ? iconBtn('poke-stats', 'chart-line', 'Estatísticas (XP/h, lucro/h, buffs)') : ''}
         ${iconBtn('reload', 'rotate-right', 'Recarregar')}
         ${mode === 'sleep' ? '' : iconBtn('optimize', 'broom', 'Otimizar (liberar memória)')}
         ${mode === 'sleep' ? iconBtn('wake', 'sun', 'Acordar') : iconBtn('sleep', 'moon', 'Dormir (libera memória)')}
@@ -704,6 +708,7 @@ function updateRuntime() {
   updateRail();
   if (S.modal?.kind === 'log') renderModalBody();
   else if (S.modal?.kind === 'perf') refreshPerf();
+  else if (S.modal?.kind === 'poke') refreshPoke();
 }
 
 // Atualiza bolinha, status, memória e valores de cada conta. Retorna true se
@@ -727,6 +732,12 @@ function refreshTiles() {
     const dotEl = $('[data-dot]', el);
     dotEl.className = `dot ${shown.st}`;
     dotEl.title = r.lastEvent ? `${shown.text}: ${r.lastEvent}` : shown.text;
+    const pk = $('[data-poke]', el);
+    if (pk) {
+      const p = r.poke;
+      pk.textContent = p?.live && p.xpH ? `${fmtBig(p.xpH)} XP/h · ${fmtBig(p.netH)} ouro/h` : '';
+      pk.title = p?.live ? 'Última hora. Clique no gráfico para ver mais.' : '';
+    }
     const memEl = $('[data-mem]', el);
     const memText = r.mem ? fmtMem(r.mem) : '';
     if (memEl.textContent !== memText) memEl.textContent = memText;
@@ -905,6 +916,7 @@ const MODAL_TITLES = {
   'ext-add': 'Instalar extensão',
   'us-add': 'Instalar script',
   'ext-risk': 'Revisar extensão',
+  poke: 'Estatísticas do PokeIdle',
   idledeck: 'Importar do IdleDeck',
 };
 
@@ -938,7 +950,8 @@ function renderModalBody() {
     m.kind === 'ext-add' ? extAddHtml() :
     m.kind === 'us-add' ? usAddHtml(m.draft) :
     m.kind === 'ext-risk' ? extRiskHtml(m.draft) :
-    m.kind === 'idledeck' ? idledeckHtml(m.draft) : '';
+    m.kind === 'idledeck' ? idledeckHtml(m.draft) :
+    m.kind === 'poke' ? pokeHtml(m.draft) : '';
   const d = dlg();
   if (d._html === html) return;
   // Trocar o conteúdo zera a rolagem da janela: guarda e devolve (a lista de Desempenho se atualiza sozinha).
@@ -1960,13 +1973,13 @@ function niceMax(v, floor) {
 
 // Gráfico de linha feito à mão em SVG. idx: 1 = CPU, 2 = memória nos pontos [t, cpu, mem].
 // Os textos ficam em HTML (o SVG estica); a linha usa vector-effect para não engrossar ao esticar.
-function lineChart(points, idx, h, { title, floor, fmtV }) {
+function lineChart(points, idx, h, { title, floor, fmtV, xLabels = ['há 60 min', 'há 30 min', 'agora'], emptyText }) {
   const W = 600, H = 120;
   const vals = points.map((p) => p[idx]);
   const peak = vals.length ? Math.max(...vals) : 0;
   const cur = vals.length ? vals[vals.length - 1] : 0;
   const head = `<div class="chart-head"><span class="form-label">${title}</span><span class="meta num">agora <b>${fmtV(cur)}</b> · pico ${fmtV(peak)}</span></div>`;
-  if (points.length < 2) return `<div class="chart">${head}<p class="meta chart-empty">Ainda sem dados: o gráfico enche a cada ${Math.round(h.sampleMs / 1000)} segundos.</p></div>`;
+  if (points.length < 2) return `<div class="chart">${head}<p class="meta chart-empty">${emptyText || `Ainda sem dados: o gráfico enche a cada ${Math.round(h.sampleMs / 1000)} segundos.`}</p></div>`;
   const max = niceMax(peak, floor);
   const t0 = h.now - h.historyMs;
   const xy = points.map((p) => [Math.max(0, ((p[0] - t0) / h.historyMs) * W), H - (p[idx] / max) * H]);
@@ -1978,7 +1991,60 @@ function lineChart(points, idx, h, { title, floor, fmtV }) {
       <span class="chart-y meta num" style="top:0">${fmtV(max)}</span><span class="chart-y meta num" style="bottom:0">0</span>
       <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(title)} na última hora">${grid}<path class="chart-area" d="${area}"/><path class="chart-line" d="${line}"/></svg>
     </div>
-    <div class="chart-x meta"><span>há 60 min</span><span>há 30 min</span><span>agora</span></div></div>`;
+    <div class="chart-x meta">${xLabels.map((l) => `<span>${esc(l)}</span>`).join('')}</div></div>`;
+}
+
+// ----- estatísticas do PokeIdle (src/main/pokestats.js): lidas das mensagens que a página já recebe, sem mexer nela.
+const fmtBig = (n) => {
+  const a = Math.abs(n);
+  const f = (v, s) => `${(Math.round(v * 10) / 10).toLocaleString('pt-BR')} ${s}`;
+  return a >= 1e9 ? f(n / 1e9, 'bi') : a >= 1e6 ? f(n / 1e6, 'mi') : a >= 1e4 ? f(n / 1e3, 'mil') : Math.round(n).toLocaleString('pt-BR');
+};
+const fmtLeft = (ms) => {
+  const m = Math.ceil(ms / 60000);
+  return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`;
+};
+
+async function refreshPoke(force = false) {
+  if (!force && Date.now() - S.pokeAt < 10000) return;
+  S.pokeAt = Date.now();
+  const key = S.modal?.draft?.key;
+  const r = await api.pokeStats(key);
+  if (S.modal?.kind !== 'poke' || S.modal.draft.key !== key) return;
+  S.poke = r;
+  renderModalBody();
+}
+
+function pokeHtml(d) {
+  const r = S.poke;
+  const close = `<wa-button slot="footer" variant="brand" data-dialog="close">Fechar</wa-button>`;
+  if (!r) return `<div class="empty">${icon('chart-line')}<p>Carregando…</p></div>${close}`;
+  const s = r.summary;
+  if (!s || !s.lastAt)
+    return `<div class="form"><wa-callout variant="neutral" size="s"><wa-icon slot="icon" name="circle-info"></wa-icon>
+      Ainda não chegou nada do jogo nesta conta. Os números aparecem com a conta acordada e jogando (o IdleHub só lê as mensagens que o jogo já manda para a página).</wa-callout></div>${close}`;
+  const stat = (label, v, sub = '') => `<div class="poke-stat"><span class="form-label">${label}</span><b class="num">${v}</b>${sub ? `<span class="meta">${sub}</span>` : ''}</div>`;
+  const pts = r.series.map((p) => [p.t, p.xp, p.net]);
+  const h = { now: r.now, historyMs: 6 * 3600000, sampleMs: 600000 };
+  const xl = ['há 6 h', 'há 3 h', 'agora'];
+  const empty = 'Ainda sem dados: o gráfico enche a cada 10 minutos de jogo.';
+  return `<div class="form">
+      ${s.live ? '' : `<wa-callout variant="warning" size="s"><wa-icon slot="icon" name="triangle-exclamation"></wa-icon>Sem mensagens do jogo há alguns minutos: os números abaixo podem estar parados.</wa-callout>`}
+      <div class="poke-stats">
+        ${stat('XP por hora', fmtBig(s.rate.xp), `${fmtBig(s.hour.xp)} na última hora`)}
+        ${stat('Lucro por hora', fmtBig(s.rate.net), `ganhou ${fmtBig(s.hour.gold)}, gastou ${fmtBig(s.hour.spent)}`)}
+        ${stat('Abates por hora', fmtBig(s.rate.kills), `${fmtBig(s.day.kills)} em 24 h`)}
+        ${stat('Capturas por hora', fmtBig(s.rate.caps), `${Math.round(s.capRate * 100)}% dos abates${s.day.shiny ? ` · ${s.day.shiny} shiny em 24 h` : ''}`)}
+      </div>
+      <p class="meta">${[s.gold != null ? `Ouro agora: <b class="num">${fmtBig(s.gold)}</b>` : '', s.level != null ? `Nível do treinador: <b class="num">${s.level}</b>` : '', s.hunt ? `Hunt: <b>${esc(s.hunt)}</b>` : ''].filter(Boolean).join(' · ')}</p>
+      <div class="form-block">
+        <span class="form-label">Buffs ativos</span>
+        ${s.buffs.length ? `<div class="poke-buffs">${s.buffs.map((b) => `<span class="poke-buff">${icon('bolt')}<b>${esc(b.name)}</b><span class="meta num">faltam ${fmtLeft(b.leftMs)}</span></span>`).join('')}</div>` : '<p class="meta">Nenhum buff ativo agora.</p>'}
+      </div>
+      ${lineChart(pts, 1, h, { title: 'XP a cada 10 min', floor: 10, fmtV: fmtBig, xLabels: xl, emptyText: empty })}
+      ${lineChart(pts, 2, h, { title: 'Lucro a cada 10 min', floor: 10, fmtV: fmtBig, xLabels: xl, emptyText: empty })}
+      <p class="meta">Contado desde que o IdleHub abriu, com a conta acordada. Lucro = ouro dos abates e vendas automáticas menos bolas, poções e reviver usados.</p>
+    </div>${close}`;
 }
 
 function perfHtml(d) {
@@ -2078,6 +2144,10 @@ async function runAction(act, el) {
     case 'view-game':
       S.view = { kind: 'game', gameId: id };
       return render();
+    case 'poke-stats':
+      S.poke = null;
+      openModal('poke', { key });
+      return refreshPoke(true);
     case 'layout':
       setLayoutPref({ mode: id });
       renderTop();

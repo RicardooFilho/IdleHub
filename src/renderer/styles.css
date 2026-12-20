@@ -511,3 +511,12 @@ button.perf-row[aria-pressed="true"] { background: var(--brand-soft); box-shadow
 .layout-switch .top-btn { width: 34px; padding: 0; justify-content: center; }
 .layout-switch .top-btn.active { background: var(--brand-soft); color: var(--wa-color-text-normal); }
 .tile.featured { border-color: var(--brand); }
+
+/* Estatísticas do PokeIdle: quatro números grandes, buffs em pílulas e os gráficos (lineChart). */
+.poke-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--wa-space-s); }
+.poke-stat { display: flex; flex-direction: column; gap: 2px; padding: var(--wa-space-s); border-radius: var(--wa-border-radius-m); background: var(--wa-color-surface-lowered); }
+.poke-stat b { font-size: 20px; }
+.poke-buffs { display: flex; flex-wrap: wrap; gap: var(--wa-space-xs); }
+.poke-buff { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--brand-soft); font-size: 13px; }
+.poke-buff wa-icon { color: var(--brand); }
+.poke-mini { flex: none; font-size: 11px; white-space: nowrap; }
