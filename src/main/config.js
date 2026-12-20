@@ -19,6 +19,8 @@ const DEFAULT_SETTINGS = {
   pauseCssAnimations: false, // pausa animações e transições CSS em contas fora de foco
   muteAll: true, // true = tudo mudo; false = só a conta expandida toca som
   closeToTray: true,
+  miniHud: false, // janelinha sempre por cima com o estado das contas (minihud.js)
+  miniHudPos: null, // { x, y } onde o Mini-HUD ficou da última vez
   notifyWindows: true,
   notifyTelegram: false, // idem: o token do bot e a conversa ficam criptografados em secrets.json
   notifyDiscord: false, // só o liga/desliga: o link do webhook fica criptografado em secrets.json (remote.js)

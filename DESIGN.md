@@ -115,6 +115,22 @@ Fora da escala só: bordas, tamanhos (larguras, alturas, ícones, fontes), a alt
 - A subpágina é desenhada no mesmo espaço `[data-live]` do jogo, por cima dele; o jogo segue rodando por baixo. Ela se esconde com janelas e confirmações abertas, como as contas.
 - Na janela do jogo, o botão **Subpáginas** (`globe`) de cada conta abre a lista (`.sub-edit`): ícone da aba (`wa-select` com o ícone de cada opção, `SUB_ICONS`; a mesma lista de `SUBPAGE_ICONS` em `src/main/subpages.js`, que descarta qualquer outro), nome da aba, link e remover (`trash`), mais **Adicionar subpágina** e **Copiar para as outras contas** (`clone`).
 
+### Layouts do mosaico
+
+- Grupo `.layout-switch` no fim das ações do cabeçalho (**Todas as contas** e tela do jogo, só com 2 contas ou mais): um `.head-btn.top-btn` de 34px por layout, só com ícone (`title` e `label` dizem o nome), e o escolhido com `--brand-soft`. Ícones: `wand-magic-sparkles` (Automático), `table-cells-large` (Grade), `grip-lines-vertical` (Colunas), `grip-lines` (Linhas), `table-columns` (Destaque ao lado), `window-maximize` (Destaque em cima). São botões diretos, nunca menu suspenso (ficaria por cima das contas).
+- Nos layouts de destaque, a conta grande tem borda `--brand` (`.tile.featured`) e as outras ganham a estrela (`star`, **Destacar esta conta**) no topo do card.
+- A escolha vale por tela e fica no `localStorage` da interface (`idlehub.layouts`).
+
+### Conta em outra janela
+
+- Botão `up-right-from-square` (**Abrir em outra janela**) no topo do card ao vivo e no botão direito da conta na barra. No lugar do card fica o estado vazio `up-right-from-square` **Em outra janela**, com **Trazer de volta** (`arrow-right-to-bracket`).
+- A janela da conta é do sistema (`BaseWindow`), com o nome da conta no título e o jogo ocupando tudo (zoom 1, sem limite de FPS, como a conta expandida).
+
+### Mini-HUD
+
+- Janela de 280px, sem moldura, sempre por cima e fora da barra de tarefas (`src/renderer/hud.html`, `hud.css`): topo de 30px (arrasta a janela) com **IdleHub**, o resumo ("Tudo certo" ou "N com problema", em `danger`) e o X; uma linha de 26px por conta (bolinha, sigla na cor do jogo, nome, `check-to-slot` com voto liberado e `bell` com o número de alertas disparados, em `--brand`); embaixo, os pontos do PokeIdle (título pequeno em maiúsculas, plataforma, login, saldo em negrito e o ganho em `success`).
+- Bolinhas: `success` conectada, `warning` carregando ou sem dados, `danger` caiu ou precisa de você, contorno vazio dormindo. Texto de 12px. A altura acompanha o conteúdo.
+
 ### Estados
 
 - Lista vazia, conta dormindo, jogo sem link e Painel abrindo: `<div class="empty">` com ícone, `h2`, uma frase que diz o que fazer e o botão da ação.

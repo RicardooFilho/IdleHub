@@ -48,7 +48,7 @@ Não troque nada disso sem medir antes (contas escondidas e minimizadas, com `se
 - Mexeu em `idlelive/`? Leia também o [idlelive/AGENTS.md](idlelive/AGENTS.md), principalmente a seção **Dentro do IdleHub**.
 - Testes usam `node:test` e `node:assert`, sem internet e sem os dados reais: defina `IDLEHUB_DATA` com uma pasta temporária **antes** de carregar `src/main/config.js`.
 - Mudou lógica em `src/main/`? Crie ou ajuste o teste do módulo. A interface não tem testes: rode o app (`npm start`) com dados de teste e confira na tela. Quem está com o app aberto em `npm run dev` vê mudanças em `src/renderer/` na hora; em `src/main/` e `src/preload/` só valem reabrindo o app (ele não avisa).
-- Para ver a interface sem abrir a janela na mão: `IDLEHUB_DEBUG=1` mostra o console da interface e o estado das contas no terminal, e `IDLEHUB_UI_EVAL` roda um trecho na interface depois de abrir.
+- Para ver a interface sem abrir a janela na mão: `IDLEHUB_DEBUG=1` mostra o console da interface e o estado das contas no terminal, e `IDLEHUB_UI_EVAL` roda um trecho na interface depois de abrir. `IDLEHUB_SCREENSHOT` (e `IDLEHUB_SCREENSHOT_HUD`, do Mini-HUD) salvam um print, e `IDLEHUB_HIDDEN_WINDOWS=1` abre escondidas as janelas extras (conta em outra janela, Mini-HUD).
 - Antes de distribuir, gere o instalador (`npm run dist`) e abra o app empacotado: o IdleLive roda de fora do `.asar` (`asarUnpack`) e isso só aparece empacotado.
 - Não abra janelas na tela do usuário sem avisar.
 

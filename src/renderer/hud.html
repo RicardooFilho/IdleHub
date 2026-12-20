@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR" class="wa-dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' data:"
+    />
+    <title>Mini-HUD · IdleHub</title>
+    <!-- Mesma base da janela principal (DESIGN.md), sem os componentes: aqui é só texto, bolinhas e ícones. -->
+    <link rel="stylesheet" href="/node_modules/@fontsource/montserrat/500.css" />
+    <link rel="stylesheet" href="/node_modules/@fontsource/montserrat/700.css" />
+    <link rel="stylesheet" href="/node_modules/@awesome.me/webawesome/dist-cdn/styles/webawesome.css" />
+    <script type="module" src="icons.js"></script>
+    <script type="module" src="/node_modules/@awesome.me/webawesome/dist-cdn/webawesome.loader.js"></script>
+    <link rel="stylesheet" href="hud.css" />
+  </head>
+  <body>
+    <header class="hud-head">
+      <span class="hud-title">IdleHub</span>
+      <span class="hud-sum" id="sum"></span>
+      <button class="hud-x" id="close" title="Fechar o Mini-HUD" aria-label="Fechar o Mini-HUD"><wa-icon name="xmark"></wa-icon></button>
+    </header>
+    <ul class="hud-list" id="rows"></ul>
+    <section class="hud-points" id="points" hidden></section>
+    <script type="module" src="hud.js"></script>
+  </body>
+</html>

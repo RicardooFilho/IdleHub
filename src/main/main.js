@@ -23,6 +23,7 @@ const { resolveUiPath } = require('./uipath');
 const alerts = require('./alerts');
 const { createNotices, activeNotices } = require('./notices');
 const { createIdleDeckImporter } = require('./idledeck');
+const { createMiniHud } = require('./minihud');
 
 // Pasta de dados alternativa (útil para testar sem mexer na sua config real).
 if (process.env.IDLEHUB_DATA) app.setPath('userData', process.env.IDLEHUB_DATA);
@@ -96,6 +97,7 @@ let dailyJob = null;
 let catalog = null; // lista de jogos prontos (do app + baixada da internet)
 let notices = null; // canal de avisos e interruptores remotos (notices.js)
 let idledeck = null; // importar contas do IdleDeck (idledeck.js)
+let hud = null; // Mini-HUD (minihud.js)
 let quitting = false;
 // npm run dev: a interface se recarrega sozinha quando o código dela muda (devreload.js). Nunca no app instalado.
 // let: abrir o atalho dev com o app já aberto sem --dev liga o modo na hora (second-instance).
@@ -201,6 +203,7 @@ function emitState() {
   mgr.updateMetrics(metrics, tracker);
   const totalMem = Math.round(metrics.reduce((s, m) => s + (m.memory?.workingSetSize || 0), 0) / 1024);
   const snap = mgr.snapshot();
+  hud?.update(); // o Mini-HUD vale justamente com a janela na bandeja
   // As métricas acima continuam sendo guardadas (Desempenho, contas pesadas). Só a interface, que ninguém está vendo
   // na bandeja ou minimizada, não é redesenhada; 'show' e 'restore' chamam emitState na hora.
   if (win.isVisible() && !win.isMinimized()) {
@@ -235,6 +238,7 @@ function buildTrayMenu() {
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: 'Abrir painel', click: showWindow },
+      { label: 'Mini-HUD', type: 'checkbox', checked: !!cfg.settings.miniHud, click: (item) => setMiniHud(item.checked) },
       { type: 'separator' },
       { label: 'Acordar todas as contas', click: () => mgr.gameAction(null, 'wake-all') },
       { label: 'Dormir todas as contas', click: () => mgr.gameAction(null, 'sleep-all') },
@@ -364,6 +368,11 @@ function registerIpc() {
     if (action === 'restart') await idlelive.restart();
     return idlelive.snapshot();
   });
+
+  // Mini-HUD: só a página dele pode mandar estes pedidos.
+  ipcMain.on('hud:focus', (e, key) => hud.owns(e.sender) && hud.focus(key));
+  ipcMain.on('hud:close', (e) => hud.owns(e.sender) && setMiniHud(false));
+  ipcMain.on('hud:height', (e, h) => hud.owns(e.sender) && hud.setHeight(h));
 
   // Importar do IdleDeck (src/main/idledeck.js): procurar mostra nick e validade; importar grava o login nas contas.
   ipcMain.handle('idledeck:scan', async () => {
@@ -500,6 +509,7 @@ function registerIpc() {
       tileBaseWidth: num(s.tileBaseWidth, d.tileBaseWidth, 480, 3840),
       muteAll: !!s.muteAll,
       closeToTray: !!s.closeToTray,
+      miniHud: !!s.miniHud,
       notifyWindows: !!s.notifyWindows,
       notifyDiscord: !!s.notifyDiscord,
       notifyTelegram: !!s.notifyTelegram,
@@ -514,6 +524,8 @@ function registerIpc() {
     setOpenAtLogin(s.openAtLogin);
     saveConfig();
     mgr.startWatchdog();
+    if (cfg.settings.miniHud !== hud.isOpen()) cfg.settings.miniHud ? hud.open() : hud.close();
+    buildTrayMenu();
     for (const rt of mgr.rt.values()) {
       rt.fps = undefined;
       rt.cssPaused = undefined;
@@ -841,6 +853,27 @@ function start() {
   mgr = new AccountManager({ win, getConfig: () => cfg, saveConfig, notify, onChange: scheduleEmit, onShortcut: sendShortcut, onEconomySnap, events, extensions, userscripts, votes });
   idlelive = new IdleLive({ onChange: scheduleEmit, onReady: () => panel?.onServerReady() });
   panel = new PanelView({ win, idlelive, onShortcut: sendShortcut });
+  hud = createMiniHud({
+    electron: require('electron'),
+    getModel: () => ({ games: cfg.games, runtime: mgr.snapshot().accounts }),
+    idlelive,
+    getBounds: () => cfg.settings.miniHudPos,
+    saveBounds: (b) => {
+      cfg.settings.miniHudPos = b;
+      saveConfig();
+    },
+    onFocus: (key) => {
+      showWindow();
+      sendShortcut({ action: 'focus', key });
+    },
+    // Fechou pelo X do Mini-HUD: fica desligado (ao sair do app, continua ligado para a próxima vez).
+    onClosed: () => {
+      if (quitting || !cfg.settings.miniHud) return;
+      cfg.settings.miniHud = false;
+      saveConfig();
+      buildTrayMenu();
+    },
+  });
   registerIpc();
   idlelive.start();
   mgr.sync();
@@ -868,6 +901,16 @@ function start() {
   catalog.start(); // baixa a lista de jogos agora e a cada 6 horas
   onNoticesChange(); // avisos que vieram com o app ou da cópia salva também avisam uma vez
   notices.start(); // baixa os avisos agora e a cada 30 minutos
+  if (cfg.settings.miniHud) hud.open();
+}
+
+// Liga ou desliga o Mini-HUD (Configurações e bandeja) e guarda a escolha.
+function setMiniHud(on) {
+  cfg.settings.miniHud = !!on;
+  saveConfig();
+  if (on) hud.open();
+  else hud.close();
+  buildTrayMenu();
 }
 
 // O IdleDeck aberto com a mesma conta derruba as duas ("aberta em outro lugar"): a tela avisa para fechar antes.
@@ -967,6 +1010,7 @@ if (!app.requestSingleInstanceLock()) {
     dailyJob?.dispose();
     catalog?.stop();
     notices?.stop();
+    mgr?.closePopouts(); // janelas de contas separadas fecham sem devolver nada
     events?.add({ type: 'app-stop' });
     events?.close(); // grava o que faltava antes de fechar
     userscripts?.flush(); // grava os dados dos scripts (GM_setValue) que ainda não foram para o disco

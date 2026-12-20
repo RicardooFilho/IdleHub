@@ -1,6 +1,6 @@
 // Gerencia as contas: uma WebContentsView por conta, cada uma com sua própria
 // sessão (cookies/login separados), mais o watchdog e os alertas.
-const { BrowserWindow, WebContentsView, session, shell } = require('electron');
+const { BaseWindow, BrowserWindow, WebContentsView, session, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { attachShortcuts } = require('./shortcuts');
@@ -229,7 +229,7 @@ class AccountManager {
         rt = {
           key, view: null, status: 'sleeping', fails: 0, blank: 0, mem: 0, reloads: 0,
           lastReload: 0, values: {}, trig: {}, baseUrl: null, zoom: null, fps: undefined, cssPaused: undefined,
-          muted: undefined, visible: false, detached: false, mode: 'hidden', lastSnapAt: 0, loadStart: 0, loggedOutNotified: false,
+          muted: undefined, visible: false, detached: false, popout: null, popoutBounds: null, mode: 'hidden', lastSnapAt: 0, loadStart: 0, loggedOutNotified: false,
           pausedUntil: 0, sessionTakenNotified: false,
           lastEvent: '', title: '', failures: [], gaveUp: false, retryAttempt: 0, retryTimer: null,
           crashTimer: null, downNotified: false, challengeSince: 0, challengeNotified: false, reconnectingSince: 0,
@@ -633,6 +633,7 @@ class AccountManager {
     this.userscripts?.stop(rt.key); // e cancelam os pedidos de rede dos scripts de usuário
     if (!rt.view) return;
     const view = rt.view;
+    this.closePopout(rt, false);
     rt.view = null;
     rt.visible = false;
     rt.detached = false;
@@ -878,7 +879,7 @@ class AccountManager {
       if (!this.getConfig().settings.trayEconomy || this.trayDetached) return;
       this.trayDetached = true;
       for (const rt of this.rt.values()) {
-        if (rt.view && !rt.detached) {
+        if (rt.view && !rt.detached && !rt.popout) {
           try {
             this.win.contentView.removeChildView(rt.view);
           } catch {}
@@ -925,6 +926,10 @@ class AccountManager {
       if (!rt.view) continue;
       const wc = rt.view.webContents;
       if (wc.isDestroyed()) continue;
+      if (rt.popout) {
+        this.layoutPopout(rt, s);
+        continue;
+      }
       const t = this.trayDetached ? null : vis.get(rt.key);
       if (t) {
         rt.view.setBounds({
@@ -968,6 +973,101 @@ class AccountManager {
       }
       for (const sub of rt.subs.values()) this.layoutSub(rt, sub, sub === front ? t : null, s);
     }
+  }
+
+  // ---------- conta em outra janela ----------
+  // A view da conta muda de janela (sai do mosaico e entra numa janela só dela): a página não recarrega, então o
+  // jogo segue do mesmo ponto e os temporizadores não param. Fechar essa janela devolve a conta ao mosaico.
+  popOut(rt) {
+    if (!rt.view || rt.popout) return rt.popout?.focus();
+    const b = rt.popoutBounds || { width: 1280, height: 760 };
+    // IDLEHUB_HIDDEN_WINDOWS=1: testes sem abrir janela na tela de ninguém.
+    const w = new BaseWindow({ ...b, show: !process.env.IDLEHUB_HIDDEN_WINDOWS, minWidth: 480, minHeight: 320, title: `${this.label(rt)} · IdleHub`, backgroundColor: '#0f1117', autoHideMenuBar: true, icon: path.join(__dirname, '../../build/icon.ico') });
+    try {
+      if (!rt.detached) this.win.contentView.removeChildView(rt.view);
+    } catch {}
+    for (const sub of rt.subs.values()) {
+      sub.view.setVisible(false); // subpáginas ficam no mosaico, escondidas, até a conta voltar
+      sub.visible = false;
+    }
+    rt.detached = false;
+    w.contentView.addChildView(rt.view);
+    rt.popout = w;
+    const relayout = () => this.layoutPopout(rt, this.getConfig().settings);
+    w.on('resize', relayout);
+    w.on('close', () => this.closePopout(rt, true, true));
+    this.log(rt, 'Abriu em outra janela');
+    this.applyLayout();
+    this.onChange();
+  }
+
+  // back: devolve a view ao mosaico (fechou a janela). Sem back, a view vai ser fechada (dormir, otimizar).
+  closePopout(rt, back, closing = false) {
+    const w = rt.popout;
+    if (!w) return;
+    rt.popout = null;
+    try {
+      if (!w.isDestroyed()) rt.popoutBounds = w.getBounds();
+    } catch {}
+    try {
+      if (rt.view) w.contentView.removeChildView(rt.view);
+    } catch {}
+    if (back && rt.view) {
+      rt.visible = false;
+      rt.zoom = null;
+      if (this.trayDetached) rt.detached = true;
+      else {
+        try {
+          this.win.contentView.addChildView(rt.view);
+        } catch {}
+      }
+    }
+    try {
+      if (!closing && !w.isDestroyed()) {
+        w.removeAllListeners('close');
+        w.close();
+      }
+    } catch {}
+    if (back) {
+      this.applyLayout();
+      this.onChange();
+    }
+  }
+
+  // A janela separada é tratada como conta aberta: sem limite de FPS, com som (se não estiver tudo mudo).
+  layoutPopout(rt, s) {
+    const w = rt.popout;
+    const wc = rt.view.webContents;
+    if (!w || w.isDestroyed()) return;
+    const { width, height } = w.getContentBounds();
+    rt.view.setBounds({ x: 0, y: 0, width: Math.max(1, width), height: Math.max(1, height) });
+    if (rt.zoom !== 1) {
+      rt.zoom = 1;
+      wc.setZoomFactor(1);
+    }
+    if (!rt.visible) {
+      rt.view.setVisible(true);
+      rt.visible = true;
+    }
+    rt.mode = 'focus';
+    if (rt.fps !== 0) {
+      rt.fps = 0;
+      wc.executeJavaScript('window.__idleHubSetFps && window.__idleHubSetFps(0)', true).catch(() => {});
+    }
+    if (rt.cssPaused !== false) {
+      rt.cssPaused = false;
+      wc.executeJavaScript('window.__idleHubSetCssPause && window.__idleHubSetCssPause(false)', true).catch(() => {});
+    }
+    const muted = !!s.muteAll;
+    if (rt.muted !== muted) {
+      rt.muted = muted;
+      wc.setAudioMuted(muted);
+    }
+  }
+
+  // Ao fechar o app: as janelas separadas fecham sem devolver nada.
+  closePopouts() {
+    for (const rt of this.rt.values()) this.closePopout(rt, false);
   }
 
   // `t`: o espaço da conta, se esta subpágina é a que aparece; senão fica escondida (continua carregada).
@@ -1019,6 +1119,10 @@ class AccountManager {
         return this.setSleeping(key, true);
       case 'wake':
         return this.setSleeping(key, false);
+      case 'popout':
+        return this.popOut(rt);
+      case 'popin':
+        return this.closePopout(rt, true);
       case 'reload':
         rt.lastReload = 0;
         this.resetRecovery(rt); // recarregar à mão zera as quedas
@@ -1600,6 +1704,7 @@ class AccountManager {
         ...this.tabState(rt),
         votes: this.voteState(rt.key, this.find(rt.key).a),
         conn: rt.conn,
+        popout: !!rt.popout,
       };
     }
     return { accounts, log: this.logs.slice(-150) };

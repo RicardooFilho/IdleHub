@@ -123,6 +123,7 @@ function rtOf(key, a) {
 function tileMode(g, a, r) {
   if (a.sleeping || r.status === 'sleeping') return 'sleep';
   if (!g.url) return 'nourl';
+  if (r.popout) return 'popout'; // a conta está numa janela só dela (outro monitor, por exemplo)
   // Modo econômico no mosaico: mostra foto em vez da view ao vivo (subpágina aberta continua ao vivo).
   if (S.view.kind !== 'focus' && g.economyMode && (r.tab || 'game') === 'game') return 'economy';
   return 'live';
@@ -325,6 +326,7 @@ function railCtxAccount(key, anchor, below = false) {
   const live = !a.sleeping && !!g.url;
   railCtxShow(anchor, `<div class="rail-ctx-title">${esc(a.name)}</div>
     ${ctxItem('rail-focus', 'expand', 'Abrir só esta conta', k)}
+    ${live ? (S.runtime.accounts[key]?.popout ? ctxItem('popin', 'arrow-right-to-bracket', 'Trazer de volta da outra janela', k) : ctxItem('popout', 'up-right-from-square', 'Abrir em outra janela', `${k} title="Dá para levar para outro monitor"`)) : ''}
     <div class="rail-ctx-sep"></div>
     ${live ? `${ctxItem('home', 'house', 'Início', `${k} title="Volta para o link inicial do jogo"`)}
     ${ctxItem('reload', 'rotate-right', 'Recarregar', k)}
@@ -407,10 +409,12 @@ function renderTop() {
       ${btn('game-wake', 'sun', 'Acordar todas')}
       ${btn('game-sleep', 'moon', 'Dormir todas')}
       ${btn('game-reload', 'rotate-right', 'Recarregar todas')}
-      ${btn('game-optimize', 'broom', 'Otimizar todas', 'title="Reabre cada conta num processo novo para liberar memória, uma por vez"')}`;
+      ${btn('game-optimize', 'broom', 'Otimizar todas', 'title="Reabre cada conta num processo novo para liberar memória, uma por vez"')}
+      ${layoutSwitch()}`;
   } else if (v.kind === 'game') {
-    // As ações do jogo ficam no botão direito do jogo na barra lateral (railCtx).
+    // As ações do jogo ficam no botão direito do jogo na barra lateral (railCtx); aqui só o layout do mosaico.
     title = esc(gameById(v.gameId).name);
+    actions = layoutSwitch();
   } else {
     const it = scope()[0];
     title = `<span class="game-badge" style="background:${it.g.color}">${esc(it.g.short)}</span>${esc(it.a.name)}`;
@@ -488,6 +492,74 @@ function bestCols(n, W, H) {
   return best;
 }
 
+// Layouts do mosaico (botões no cabeçalho, sem menu suspenso: ele ficaria por cima das contas). A escolha vale por
+// tela (Todas as contas ou cada jogo) e fica guardada na interface, como a ordenação do Painel.
+const LAYOUTS = [
+  ['auto', 'wand-magic-sparkles', 'Automático: cada conta o maior possível'],
+  ['grid', 'table-cells-large', 'Grade'],
+  ['cols', 'grip-lines-vertical', 'Colunas: todas lado a lado'],
+  ['rows', 'grip-lines', 'Linhas: uma embaixo da outra'],
+  ['side', 'table-columns', 'Destaque: uma grande e as outras ao lado'],
+  ['top', 'window-maximize', 'Destaque: uma grande em cima e as outras embaixo'],
+];
+const LAYOUT_KEY = 'idlehub.layouts';
+function layoutPrefs() {
+  try {
+    return JSON.parse(localStorage.getItem(LAYOUT_KEY)) || {};
+  } catch {
+    return {};
+  }
+}
+const layoutSlot = () => (S.view.kind === 'game' ? S.view.gameId : 'all');
+function setLayoutPref(patch) {
+  const p = layoutPrefs();
+  p[layoutSlot()] = { ...p[layoutSlot()], ...patch };
+  localStorage.setItem(LAYOUT_KEY, JSON.stringify(p));
+}
+function layoutOf() {
+  if (S.view.kind === 'focus') return 'auto';
+  const m = layoutPrefs()[layoutSlot()]?.mode;
+  return LAYOUTS.some(([id]) => id === m) ? m : 'auto';
+}
+// Conta em destaque (estrela no card): a escolhida, se ainda estiver na tela, ou a primeira.
+function featuredOf(list) {
+  const k = layoutPrefs()[layoutSlot()]?.featured;
+  return list.some((x) => x.key === k) ? k : list[0]?.key;
+}
+
+// Grade de cada layout: colunas, linhas e o lugar da conta em destaque. `sig` só muda quando a grade muda
+// (o ResizeObserver compara para não redesenhar à toa).
+function gridFor(n) {
+  const mode = n > 1 ? layoutOf() : 'auto';
+  const fr = (k) => `repeat(${k}, minmax(0, 1fr))`;
+  if (mode === 'grid') {
+    const c = Math.ceil(Math.sqrt(n));
+    return { mode, cols: fr(c), rows: fr(Math.ceil(n / c)), sig: `grid${c}` };
+  }
+  if (mode === 'cols') return { mode, cols: fr(n), rows: fr(1), sig: 'cols' };
+  if (mode === 'rows') return { mode, cols: fr(1), rows: fr(n), sig: 'rows' };
+  if (mode === 'side') {
+    const sc = n - 1 <= 4 ? 1 : 2; // até 4 ao lado numa coluna; mais que isso, duas
+    const r = Math.ceil((n - 1) / sc);
+    return { mode, cols: `minmax(0, 3fr) ${fr(sc)}`, rows: fr(r), big: `grid-row: 1 / span ${r}; grid-column: 1`, sig: `side${sc}` };
+  }
+  if (mode === 'top') {
+    const c = Math.min(n - 1, 4);
+    return { mode, cols: fr(c), rows: `minmax(0, 3fr) ${fr(Math.ceil((n - 1) / c))}`, big: 'grid-column: 1 / -1; grid-row: 1', sig: `top${c}` };
+  }
+  const c = contentCols(n);
+  return { mode: 'auto', cols: fr(c), rows: fr(Math.ceil(n / c)), sig: `auto${c}` };
+}
+
+function layoutSwitch() {
+  if (scope().length < 2) return '';
+  const cur = layoutOf();
+  return `<div class="layout-switch" role="group" aria-label="Layout do mosaico">${LAYOUTS.map(
+    ([id, ic, label]) =>
+      `<button class="head-btn top-btn ${cur === id ? 'active' : ''}" data-action="layout" data-id="${id}" title="${esc(label)}" aria-pressed="${cur === id}">${icon(ic, label)}</button>`,
+  ).join('')}</div>`;
+}
+
 // Colunas do mosaico para o tamanho atual da área das contas (1 no modo expandido).
 function contentCols(n) {
   if (S.view.kind === 'focus') return 1;
@@ -512,12 +584,14 @@ function renderContent() {
     scheduleLayout();
     return;
   }
-  const cols = contentCols(list.length);
-  const rows = Math.ceil(list.length / cols);
-  c.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
-  c.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
-  c.dataset.cols = cols;
-  c.innerHTML = list.map(tileHtml).join('');
+  const lay = gridFor(list.length);
+  c.style.gridTemplateColumns = lay.cols;
+  c.style.gridTemplateRows = lay.rows;
+  c.dataset.cols = lay.sig;
+  // Destaque: a conta grande vai primeiro, no lugar dela; as outras preenchem o resto da grade.
+  const feat = lay.big ? featuredOf(list) : null;
+  const ordered = feat ? [list.find((x) => x.key === feat), ...list.filter((x) => x.key !== feat)] : list;
+  c.innerHTML = ordered.map((it) => tileHtml(it, lay.big ? (it.key === feat ? lay.big : 'small') : '')).join('');
   refreshTiles();
   scheduleLayout();
 }
@@ -555,7 +629,8 @@ function renderPanel(c) {
   scheduleLayout();
 }
 
-function tileHtml({ g, a, key }) {
+// feat: '' (sem destaque), 'small' (pode virar destaque) ou o estilo da grade da conta em destaque.
+function tileHtml({ g, a, key }, feat = '') {
   const r = rtOf(key, a);
   const mode = tileMode(g, a, r);
   const focus = S.view.kind === 'focus';
@@ -569,7 +644,10 @@ function tileHtml({ g, a, key }) {
       <div class="eco-placeholder" data-eco-empty ${snap ? 'hidden' : ''}>${icon('leaf')}<span>Modo econômico · foto em breve…</span></div>
       <div class="eco-pill">${icon('leaf')}<span>Modo econômico · clique para abrir</span></div>
     </div>`;
-  } else if (mode === 'sleep')
+  } else if (mode === 'popout')
+    body = `<div class="tile-body"><div class="empty">${icon('up-right-from-square')}<h2>Em outra janela</h2><p>A conta continua rodando na janela dela.</p>
+      <wa-button size="s" variant="brand" appearance="outlined" data-action="popin"><wa-icon slot="start" name="arrow-right-to-bracket"></wa-icon>Trazer de volta</wa-button></div></div>`;
+  else if (mode === 'sleep')
     body = `<div class="tile-body"><div class="empty">${icon('moon')}<h2>Conta dormindo</h2><p>Não gasta memória. O login continua salvo.</p>
       <wa-button size="s" variant="brand" appearance="outlined" data-action="wake"><wa-icon slot="start" name="sun"></wa-icon>Acordar</wa-button></div></div>`;
   else
@@ -589,7 +667,8 @@ function tileHtml({ g, a, key }) {
     </div>`
     : '';
 
-  return `<div class="tile" data-key="${key}" data-mode="${mode}">
+  const big = feat && feat !== 'small';
+  return `<div class="tile ${big ? 'featured' : ''}" data-key="${key}" data-mode="${mode}" ${big ? `style="${feat}"` : ''}>
     <div class="tile-head" title="Clique duas vezes para expandir">
       <span class="dot" data-dot></span>
       ${showBadge ? `<span class="game-badge" style="background:${g.color}">${esc(g.short)}</span>` : ''}
@@ -602,7 +681,9 @@ function tileHtml({ g, a, key }) {
             ? `<div class="tile-actions spaced">${popupButtons(key)}</div>`
             : ''
           : `<div class="tile-actions">
+        ${feat === 'small' ? iconBtn('feature', 'star', 'Destacar esta conta') : ''}
         ${iconBtn('focus', 'expand', 'Expandir')}
+        ${mode === 'live' ? iconBtn('popout', 'up-right-from-square', 'Abrir em outra janela (dá para levar para outro monitor)') : ''}
         ${iconBtn('reload', 'rotate-right', 'Recarregar')}
         ${mode === 'sleep' ? '' : iconBtn('optimize', 'broom', 'Otimizar (liberar memória)')}
         ${mode === 'sleep' ? iconBtn('wake', 'sun', 'Acordar') : iconBtn('sleep', 'moon', 'Dormir (libera memória)')}
@@ -1248,6 +1329,7 @@ function settingsHtml(d) {
         ${sw('muteAll', 'Deixar todas as contas sem som', 'Desligado: só a conta expandida toca som.')}
         ${sw('notifyWindows', 'Mostrar notificações do Windows')}
         ${sw('closeToTray', 'Continuar rodando ao fechar a janela', 'O IdleHub fica no ícone perto do relógio.')}
+        ${sw('miniHud', 'Mini-HUD', 'Janelinha sempre por cima com cada conta (conectada ou caiu, alertas, voto liberado) e os pontos do IdleLive. Arraste pelo topo; clique numa conta para abrir. Também liga pelo ícone perto do relógio.')}
         ${sw('openAtLogin', 'Abrir junto com o Windows')}
         ${sw('startMinimized', 'Começar minimizado', 'Só o ícone perto do relógio.')}
         <div class="form-row">
@@ -1996,6 +2078,15 @@ async function runAction(act, el) {
     case 'view-game':
       S.view = { kind: 'game', gameId: id };
       return render();
+    case 'layout':
+      setLayoutPref({ mode: id });
+      renderTop();
+      renderContent();
+      return updateRuntime();
+    case 'feature':
+      setLayoutPref({ featured: key });
+      renderContent();
+      return updateRuntime();
     case 'focus':
       return focusAccount(key);
     case 'rail-focus':
@@ -2024,6 +2115,8 @@ async function runAction(act, el) {
     case 'devtools':
     case 'sleep':
     case 'wake':
+    case 'popout':
+    case 'popin':
       await api.accountAction(key, act);
       if (act === 'optimize') toast('Otimizando a conta…', 'info');
       if (act === 'sleep' || act === 'wake') await refreshConfig();
@@ -2044,6 +2137,7 @@ async function runAction(act, el) {
       return openModal('game', clone(gameById(id)));
     case 'open-settings':
       S.remote = await api.remoteStatus();
+      await refreshConfig(); // o Mini-HUD pode ter sido ligado ou desligado pela bandeja ou pelo X dele
       return openModal('settings', { ...clone(S.config.settings), openAtLogin: S.openAtLogin });
     case 'remote-save': {
       const tg = el.dataset.channel === 'telegram';
@@ -2441,6 +2535,10 @@ async function onShortcut(s) {
       i = (i + list.length) % list.length;
     }
     if (list[i] && !(S.view.kind === 'focus' && S.view.key === list[i].key)) focusAccount(list[i].key);
+  } else if (s.action === 'focus') {
+    // Clique numa conta do Mini-HUD.
+    const [gid, aid] = String(s.key || '').split(':');
+    if (gameById(gid)?.accounts.some((a) => a.id === aid)) focusAccount(s.key);
   } else if (s.action === 'reload') {
     // Vindo de dentro de uma conta, recarrega essa; senão, a que está expandida.
     const key = s.from || (S.view.kind === 'focus' ? S.view.key : null);
@@ -2609,7 +2707,7 @@ async function init() {
     resizeTimer = setTimeout(() => {
       // Mesmo número de colunas: o mosaico não muda, só a posição das contas (scheduleLayout acima).
       const n = scope().length;
-      const same = S.view.kind !== 'panel' && n && $$('[data-live]').length === n && Number($('#content').dataset.cols) === contentCols(n);
+      const same = S.view.kind !== 'panel' && n && $$('[data-live]').length === n && $('#content').dataset.cols === gridFor(n).sig;
       if (same) return;
       renderContent();
       updateRuntime();
