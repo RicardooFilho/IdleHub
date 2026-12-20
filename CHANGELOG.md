@@ -25,6 +25,7 @@ Tudo que muda para quem usa o IdleHub. O histórico do IdleLive avulso, de antes
 - **Painel (IdleLive) → Resgate em lote**: o lote só pega recompensas que citam o jogo no nome ou na descrição. Muitos canais vendem bônus de vários jogos com nomes parecidos ("TFT Idle: +15% XP", "Naruto Idle: XP"), e antes um deles podia entrar no lote do Pokeidle por engano.
 
 ### Correções
+- **Tela de boas-vindas**: a caixinha de marcar e o nome de cada jogo agora ficam alinhados com as caixas de **Contas** e **Link do jogo**.
 - **Aviso de voto liberado**: a aba de votação não atrasa mais quando fica aberta muito tempo sem recarregar. O tempo que a página mostra ("O próximo voto libera em 12 h 26 min") é de quando ela carregou, e o IdleHub contava esse tempo de novo a cada leitura, empurrando o voto para frente (ex.: a aba dizia 29 min enquanto o site já deixava votar).
 
 ## 19/12/2026

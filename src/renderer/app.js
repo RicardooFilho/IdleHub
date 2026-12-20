@@ -1163,8 +1163,7 @@ function onboardHtml(d) {
         .map(
           (p, i) => `
         <div class="pick ${p.on ? '' : 'off'}" data-i="${i}">
-          <wa-checkbox data-f="on" ${p.on ? 'checked' : ''} title="Usar este jogo"></wa-checkbox>
-          <span class="pick-name"><span class="game-badge" style="background:${p.color}">${esc(p.short)}</span>${esc(p.name)}</span>
+          <span class="pick-name"><wa-checkbox data-f="on" ${p.on ? 'checked' : ''} title="Usar este jogo"></wa-checkbox><span class="game-badge" style="background:${p.color}">${esc(p.short)}</span>${esc(p.name)}</span>
           <wa-input size="s" type="number" min="1" max="12" label="Contas" data-f="accounts" value="${p.accounts}"></wa-input>
           <wa-input size="s" label="Link do jogo" data-f="url" value="${esc(p.url)}" placeholder="https://…"></wa-input>
         </div>`
