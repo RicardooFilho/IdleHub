@@ -20,6 +20,7 @@ const { PICK_CODE, PICK_CANCEL_CODE } = require('./selector');
 const { extensionPage } = require('./extrisk');
 const { safeRelPath } = require('./crx');
 const { parseVoteWait, VoteStore, keyOf: voteKey } = require('./votetimer');
+const { mergeLog } = require('./alerts');
 const { ECONOMY_INTERVAL_MS, ECONOMY_THUMB_WIDTH, ECONOMY_JPEG_QUALITY, shouldCaptureEconomy, economySnapGap, shouldPauseCss } = require('./economy');
 
 const PROBE_TIMEOUT_MS = 15000;
@@ -188,7 +189,8 @@ class AccountManager {
   }
 
   log(rt, text, level = 'info') {
-    this.logs.push({ t: Date.now(), key: rt?.key || null, who: rt ? this.label(rt) : 'IdleHub', text, level });
+    // Linha igual à última (mesma conta e texto) só conta mais uma (alerts.js), em vez de encher a Atividade.
+    mergeLog(this.logs, { t: Date.now(), key: rt?.key || null, who: rt ? this.label(rt) : 'IdleHub', text, level });
     if (this.logs.length > 300) this.logs.splice(0, this.logs.length - 300);
     rt && (rt.lastEvent = text);
     this.onChange();
@@ -201,9 +203,10 @@ class AccountManager {
     this.events.add({ key: rt?.key || null, game: g?.name, who: a?.name, type, detail });
   }
 
-  alert(rt, text) {
+  // kind: tipo do aviso (alerts.js), que decide o som e agrupa as notificações.
+  alert(rt, text, kind = 'drop') {
     this.log(rt, text, 'alert');
-    this.notify(this.label(rt), text, rt.key);
+    this.notify(this.label(rt), text, rt.key, { kind });
   }
 
   // ---------- ciclo de vida das views ----------
@@ -589,7 +592,7 @@ class AccountManager {
       item.cancel();
       if (!rt) return;
       if (isDangerousFile(filename)) {
-        this.alert(rt, `Bloqueei o download de um programa (${filename}). O IdleHub nunca baixa programas dentro dos jogos.`);
+        this.alert(rt, `Bloqueei o download de um programa (${filename}). O IdleHub nunca baixa programas dentro dos jogos.`, 'attention');
       } else {
         this.log(rt, `Bloqueei um download que o jogo tentou fazer sozinho (${filename}).`, 'info');
       }
@@ -775,8 +778,8 @@ class AccountManager {
       const rt = s && this.rt.get(`${s.g.id}:${s.a.id}`);
       if (!s) continue;
       const text = `Já dá para votar de novo (${s.sp.title}).`;
-      if (rt) this.alert(rt, text);
-      else this.notify(`${s.g.name} · ${s.a.name}`, text);
+      if (rt) this.alert(rt, text, 'vote');
+      else this.notify(`${s.g.name} · ${s.a.name}`, text, undefined, { kind: 'vote' });
     }
   }
 
@@ -1163,7 +1166,7 @@ class AccountManager {
     if (!rt.gaveUp) {
       rt.gaveUp = true;
       this.record(rt, 'gave-up');
-      this.alert(rt, 'Esta conta caiu várias vezes seguidas e parei de recarregar. Precisa da sua atenção.');
+      this.alert(rt, 'Esta conta caiu várias vezes seguidas e parei de recarregar. Precisa da sua atenção.', 'attention');
     }
     return true;
   }
@@ -1192,7 +1195,7 @@ class AccountManager {
       const text = 'A internet do PC caiu. As contas voltam sozinhas quando ela voltar.';
       this.record(null, 'offline');
       this.log(null, text, 'alert');
-      this.notify('IdleHub', text);
+      this.notify('IdleHub', text, undefined, { kind: 'internet' });
     } else if (up && this.internetDown) {
       this.internetDown = false;
       this.record(null, 'online');
@@ -1410,7 +1413,7 @@ class AccountManager {
       if (!rt.sessionTakenNotified) {
         rt.sessionTakenNotified = true;
         this.record(rt, 'session-taken');
-        this.alert(rt, 'A conta foi aberta em outro lugar. Pausei o watchdog dela por 10 minutos para não derrubar a outra sessão.');
+        this.alert(rt, 'A conta foi aberta em outro lugar. Pausei o watchdog dela por 10 minutos para não derrubar a outra sessão.', 'attention');
       }
       return;
     }
@@ -1425,7 +1428,7 @@ class AccountManager {
       if (!rt.challengeNotified && Date.now() - rt.challengeSince >= CHALLENGE_NOTIFY_MS) {
         rt.challengeNotified = true;
         this.record(rt, 'challenge');
-        this.alert(rt, 'O site pediu uma verificação. Abra a conta e clique na caixa.');
+        this.alert(rt, 'O site pediu uma verificação. Abra a conta e clique na caixa.', 'attention');
       }
       return;
     }
@@ -1461,7 +1464,7 @@ class AccountManager {
       if (!rt.loggedOutNotified) {
         rt.loggedOutNotified = true;
         this.record(rt, 'logged-out');
-        this.alert(rt, 'A conta saiu do login. Entre de novo nela.');
+        this.alert(rt, 'A conta saiu do login. Entre de novo nela.', 'attention');
       }
     } else {
       rt.loggedOutNotified = false;
@@ -1498,7 +1501,7 @@ class AccountManager {
       rt.trig[w.id] = hit;
       if (hit && (!was || w.op === 'change')) {
         this.record(rt, 'alert', w.name);
-        this.alert(rt, w.kind === 'text' ? `${w.name}` : `${w.name}: ${fmtNum(v)}`);
+        this.alert(rt, w.kind === 'text' ? `${w.name}` : `${w.name}: ${fmtNum(v)}`, 'watch');
       }
     }
 

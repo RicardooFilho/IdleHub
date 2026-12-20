@@ -64,7 +64,7 @@ class PanelView {
     });
     if (!this.loaded) {
       this.loaded = true;
-      this.view.webContents.loadURL(this.idlelive.url).catch(() => (this.loaded = false));
+      this.view.webContents.loadURL(this.idlelive.panelUrl).catch(() => (this.loaded = false));
     }
     if (!this.visible) {
       this.view.setVisible(true);
@@ -98,7 +98,7 @@ class PanelView {
   reload() {
     if (!this.view) return;
     this.loaded = true;
-    this.view.webContents.loadURL(this.idlelive.url).catch(() => (this.loaded = false));
+    this.view.webContents.loadURL(this.idlelive.panelUrl).catch(() => (this.loaded = false));
   }
 
   // Servidor voltou depois de cair ou de ficar com a porta ocupada: recarrega se a página tinha falhado.

@@ -19,6 +19,7 @@ import { sleep, setRestEnabled } from './src/human.js';
 import { addEvent, recentEvents } from './src/events.js';
 import { Updater } from './src/update.js';
 import { readJsonBody } from './src/body.js';
+import { createAuth } from './src/auth.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const LIVE_INTERVAL = 60 * 1000;
@@ -31,6 +32,9 @@ const CAN_RESTART = process.env.IDLELIVE_LAUNCHER === '1' || EMBEDDED;
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
 const PANEL_FILE = path.join(PUBLIC_DIR, 'index.html');
 const FAVICON_FILE = path.join(PUBLIC_DIR, 'favicon.ico');
+// Senha da API, só dentro do IdleHub (src/auth.js). Sai do ambiente para nenhum processo filho herdar.
+const auth = createAuth(process.env.IDLELIVE_API_TOKEN);
+delete process.env.IDLELIVE_API_TOKEN;
 
 // Descanso das contas (Configurações → Geral): vale antes de qualquer conta começar.
 setRestEnabled(restEnabled());
@@ -405,6 +409,7 @@ function state() {
     autostart: autostartEnabled(),
     canRestart: CAN_RESTART,
     embedded: EMBEDDED,
+    kickHandoff: auth.hasKick(), // conta da Kick do favorito esperando confirmação (src/auth.js)
     update: EMBEDDED ? null : updater.state(),
     games: Object.fromEntries(GAMES.map((g) => [g, gameEnabled(g)])),
     rest: restEnabled(),
@@ -651,7 +656,22 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname.startsWith('/api/')) {
       if (origin && origin !== `http://${host}`) return send(res, 403, { error: 'Pedido de fora do painel' });
+      if (!auth.allows(req)) {
+        // Sem a senha, só dá para deixar uma conta da Kick esperando: quem decide é o painel do IdleHub.
+        if (req.method === 'POST' && url.pathname === '/api/kick-handoff') {
+          const ok = auth.offerKick((await readBody(req))?.token);
+          return send(res, ok ? 200 : 400, ok ? { ok: true } : { error: 'Token inválido' });
+        }
+        return send(res, 401, { error: 'Abra o painel pelo IdleHub', auth: true });
+      }
+      if (req.method === 'GET' && url.pathname === '/api/kick-handoff') return send(res, 200, { token: auth.takeKick() });
       return await handleApi(req, res, url);
+    }
+    if (url.pathname === '/' && url.searchParams.has('auth')) {
+      // Troca a senha do endereço por um cookie e tira ela da barra de endereço.
+      const cookie = auth.login(url.searchParams.get('auth'));
+      res.writeHead(302, { Location: '/', 'Referrer-Policy': 'no-referrer', ...(cookie && { 'Set-Cookie': cookie }) });
+      return res.end();
     }
     if (url.pathname === '/') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });

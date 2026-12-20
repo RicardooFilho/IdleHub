@@ -11,3 +11,4 @@ votes.json
 *.json.quebrado-*
 eventos.jsonl*
 config.json
+*.json.sem-chave-*

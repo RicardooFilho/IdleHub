@@ -46,6 +46,10 @@ contextBridge.exposeInMainWorld('idle', {
   usRemove: (id) => ipcRenderer.invoke('us:remove', id),
   usSetAccount: (id, key, on) => ipcRenderer.invoke('us:set-account', id, key, on),
   openData: () => ipcRenderer.invoke('open:data'),
+  noticeDismiss: (id) => ipcRenderer.invoke('notice:dismiss', id),
+  soundPick: (kind) => ipcRenderer.invoke('sound:pick', kind),
+  soundClear: (kind) => ipcRenderer.invoke('sound:clear', kind),
+  soundData: (kind) => ipcRenderer.invoke('sound:data', kind),
   idleliveAction: (action) => ipcRenderer.invoke('idlelive:action', action),
   idleliveImport: () => ipcRenderer.invoke('idlelive:import'),
   onState: (cb) => ipcRenderer.on('state', (_e, d) => cb(d)),
@@ -55,4 +59,6 @@ contextBridge.exposeInMainWorld('idle', {
   onCatalog: (cb) => ipcRenderer.on('catalog', (_e, d) => cb(d)),
   onFocusAccount: (cb) => ipcRenderer.on('focus-account', (_e, k) => cb(k)),
   onEconomySnap: (cb) => ipcRenderer.on('economy-snap', (_e, d) => cb(d)),
+  onPlaySound: (cb) => ipcRenderer.on('play-sound', (_e, d) => cb(d)),
+  onNotices: (cb) => ipcRenderer.on('notices', (_e, d) => cb(d)),
 });

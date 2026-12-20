@@ -2,6 +2,16 @@
 
 Tudo que muda para quem usa o IdleHub. O histórico do IdleLive avulso, de antes de entrar no IdleHub, está em [idlelive/CHANGELOG.md](idlelive/CHANGELOG.md).
 
+## 20/12/2026
+
+### Novidades
+- **Sons dos avisos**: em **Configurações → Sons dos avisos**, cada tipo de aviso (alertas que você criou, voto liberado, conta precisa de você, quedas e recargas, internet do PC, scripts) tem o seu som, que pode ser ligado ou desligado. O volume pode ser ajustado no geral e em cada tipo, e o ▶ deixa ouvir antes. Dá para trocar o som do app por um arquivo seu (mp3, wav, ogg ou m4a, até 2 MB). Por padrão tocam só os avisos que pedem você: alertas, voto e conta precisando de ajuda.
+- **Avisos do IdleHub**: quando houver algo importante (manutenção de um jogo, versão nova, um cuidado com alguma função), aparece uma faixa em cima das contas, com **Saber mais** e **Entendi**. Cada aviso também entra na **Atividade** e aparece uma vez no Windows. O IdleHub confere se há aviso novo a cada 30 minutos.
+
+### Mudanças
+- **Avisos agrupados**: avisos do mesmo tipo que chegam juntos viram uma notificação só ("IdleHub · 3 avisos"), e o mesmo aviso repetido em menos de 1 minuto não aparece de novo. Na **Atividade**, a mesma mensagem da mesma conta em menos de 10 minutos vira uma linha só, com um ×2, ×3…
+- **Painel (IdleLive) mais protegido**: os logins da Twitch e da Kick agora ficam guardados criptografados no PC (só a sua conta do Windows consegue abrir), e o Painel só responde ao próprio IdleHub. Aberto direto no navegador, sem passar pelo IdleHub, ele mostra "Abra o painel pelo IdleHub". O favorito **Enviar para o IdleLive** da Kick continua funcionando: a conta entra quando você abrir o Painel no IdleHub. Se um dia o Windows for reinstalado, será preciso vincular as contas de novo.
+
 ## 05/12/2026
 
 ### Novidades

@@ -433,7 +433,28 @@ function renderTop() {
   $('#top').innerHTML = `<h1>${title}</h1>${nav}<div class="stats" id="stats"></div><div class="top-actions">${actions}</div>`;
   if (nav) updateRail(); // bolinhas de status das abas já na primeira pintura
   renderGameNote();
+  renderNotices();
   updateStats();
+}
+
+// Canal de avisos (src/main/notices.js): faixa acima do mosaico, na ordem do arquivo, até o "Entendi".
+// Fica no fluxo da página (empurra o mosaico), nunca por cima das contas.
+const NOTICE_ICONS = { info: 'circle-info', ok: 'circle-check', warning: 'triangle-exclamation', danger: 'circle-exclamation' };
+const NOTICE_VARIANTS = { info: 'brand', ok: 'success', warning: 'warning', danger: 'danger' };
+function renderNotices() {
+  const el = $('#notice-bar');
+  const list = S.notices || [];
+  el.hidden = !list.length;
+  el.innerHTML = list
+    .map((n) => `<wa-callout size="s" variant="${NOTICE_VARIANTS[n.kind] || 'brand'}" class="notice">
+      <wa-icon slot="icon" name="${NOTICE_ICONS[n.kind] || 'circle-info'}"></wa-icon>
+      <div class="notice-body"><b>${esc(n.title)}</b><span>${esc(n.text)}</span></div>
+      <div class="notice-actions">
+        ${n.link ? `<wa-button size="s" appearance="outlined" variant="brand" data-action="notice-open" data-link="${esc(n.link)}">Saber mais</wa-button>` : ''}
+        <wa-button size="s" appearance="plain" data-action="notice-dismiss" data-id="${esc(n.id)}">Entendi</wa-button>
+      </div>
+    </wa-callout>`)
+    .join('');
 }
 
 // Linha de aviso do jogo aberto: limite de contas e o que o catálogo diz sobre punição.
@@ -1231,6 +1252,7 @@ function settingsHtml(d) {
           ${num('awaySummaryHours', 'Mostrar o resumo ao voltar depois de (horas)', 'Se você ficar parado esse tempo, o IdleHub mostra o que aconteceu com as contas quando você voltar. 0 = desligado.', 0, 72)}
         </div>
       </div>
+      ${soundsHtml(d.sounds)}
       <div class="form-block">
         <span class="form-label">Resumo do dia</span>
         ${sw('dailySummary', 'Montar um resumo do dia', 'No horário escolhido, mostra aqui no app e manda para o Discord e o Telegram que estiverem ligados em Avisos no celular. Tem as quedas, alertas, tempo rodando e internet das últimas 24 horas.')}
@@ -1327,6 +1349,95 @@ function telegramHtml(d) {
 function collectSettings() {
   const d = S.modal.draft;
   for (const el of $$('#dialog [data-f]')) d[el.dataset.f] = el.localName === 'wa-switch' ? el.checked : el.dataset.f === 'dailySummaryTime' ? el.value : Number(el.value);
+  // Sons: [data-snd="campo"] no geral e [data-snd="campo"][data-kind] em cada tipo de aviso.
+  const snd = (d.sounds = clone(d.sounds || {}));
+  snd.cats ||= {};
+  for (const el of $$('#dialog [data-snd]')) {
+    const v = el.localName === 'wa-switch' ? el.checked : el.dataset.snd === 'tone' ? el.value : Number(el.value);
+    if (el.dataset.kind) (snd.cats[el.dataset.kind] ||= {})[el.dataset.snd] = v;
+    else snd[el.dataset.snd] = v;
+  }
+}
+
+// ----- sons dos avisos
+// Mesma lista de CATEGORIES em src/main/alerts.js (o principal confere e descarta o que não conhece).
+const SOUND_CATS = [
+  ['watch', 'Alertas que você criou'],
+  ['vote', 'Voto liberado'],
+  ['attention', 'Conta precisa de você', 'Saiu do login, pediu verificação, caiu várias vezes ou foi aberta em outro lugar.'],
+  ['drop', 'Quedas e recargas', 'Conta recarregada, jogo fora do ar, sem dados do servidor.'],
+  ['internet', 'Internet do PC'],
+  ['script', 'Scripts e extensões'],
+];
+const TONE_NAMES = [['sino', 'Sino'], ['bip', 'Bip'], ['alarme', 'Alarme'], ['suave', 'Suave']];
+
+function soundsHtml(snd = {}) {
+  const cats = snd.cats || {};
+  const row = ([id, label, hint]) => {
+    const c = cats[id] || {};
+    return `<div class="sound-row">
+      <wa-switch size="s" data-snd="on" data-kind="${id}" ${c.on ? 'checked' : ''} ${hint ? `hint="${esc(hint)}"` : ''}>${esc(label)}</wa-switch>
+      <wa-select size="s" data-snd="tone" data-kind="${id}" value="${esc(c.tone || 'sino')}" aria-label="Som de ${esc(label)}">
+        ${TONE_NAMES.map(([v, l]) => `<wa-option value="${v}">${l}</wa-option>`).join('')}
+        ${c.file ? `<wa-option value="file">Arquivo escolhido</wa-option>` : ''}
+      </wa-select>
+      <wa-slider size="s" min="0" max="100" step="5" value="${Number(c.volume ?? 100)}" data-snd="volume" data-kind="${id}" aria-label="Volume de ${esc(label)}"></wa-slider>
+      ${iconBtn('sound-test', 'play', 'Ouvir', `data-kind="${id}"`)}
+      ${iconBtn('sound-pick', 'folder-open', 'Escolher um som do PC', `data-kind="${id}"`)}
+      ${c.file ? iconBtn('sound-clear', 'trash', 'Tirar o som escolhido', `data-kind="${id}"`) : ''}
+    </div>`;
+  };
+  return `<div class="form-block">
+        <span class="form-label">Sons dos avisos</span>
+        <wa-switch data-snd="enabled" ${snd.enabled ? 'checked' : ''} hint="Toca um som quando o aviso chega, mesmo com o IdleHub perto do relógio. Com o som ligado, a notificação do Windows fica muda.">Tocar sons nos avisos</wa-switch>
+        <div class="sound-volume"><span class="meta">Volume geral</span>
+          <wa-slider size="s" min="0" max="100" step="5" value="${Number(snd.volume ?? 70)}" data-snd="volume" aria-label="Volume geral"></wa-slider></div>
+        <div class="sound-list">${SOUND_CATS.map(row).join('')}</div>
+        <p class="meta">Pode usar um som seu (MP3, WAV, OGG ou M4A, até 2 MB): o IdleHub guarda uma cópia na pasta de dados.</p>
+      </div>`;
+}
+
+// Sons gerados aqui mesmo (Web Audio): nenhum arquivo de terceiros vai junto com o app.
+let audioCtx = null;
+const soundFiles = new Map(); // tipo -> data URL do arquivo escolhido (o principal lê da pasta de sons)
+const TONES = {
+  sino: [[880, 0, 1.2, 'sine'], [1320, 0.02, 1.0, 'sine']],
+  bip: [[1000, 0, 0.12, 'square'], [1000, 0.2, 0.12, 'square']],
+  alarme: [[660, 0, 0.15, 'triangle'], [880, 0.18, 0.15, 'triangle'], [660, 0.36, 0.15, 'triangle'], [880, 0.54, 0.2, 'triangle']],
+  suave: [[523, 0, 0.45, 'sine'], [659, 0.22, 0.6, 'sine']],
+};
+function playTone(tone, volume) {
+  // Fone tirado ou placa de som trocada fecham o contexto: abre outro no próximo aviso.
+  if (!audioCtx || audioCtx.state === 'closed') audioCtx = new AudioContext();
+  if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  const t0 = audioCtx.currentTime + 0.02;
+  for (const [freq, at, dur, type] of TONES[tone] || TONES.sino) {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    // Square é mais alto que senoide: abaixa para os sons ficarem parecidos no mesmo volume.
+    const peak = volume * (type === 'square' ? 0.12 : 0.35);
+    gain.gain.setValueAtTime(0.0001, t0 + at);
+    gain.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t0 + at + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + at + dur);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(t0 + at);
+    osc.stop(t0 + at + dur + 0.05);
+  }
+}
+async function playSound({ kind, volume, tone }) {
+  if (!(volume > 0)) return;
+  if (tone === 'file') {
+    if (!soundFiles.has(kind)) soundFiles.set(kind, await api.soundData(kind));
+    const src = soundFiles.get(kind);
+    if (src) {
+      const a = new Audio(src);
+      a.volume = Math.min(1, volume);
+      return a.play().catch(() => playTone('sino', volume));
+    }
+  }
+  playTone(tone, volume);
 }
 
 // ----- enquanto você estava fora
@@ -1658,7 +1769,7 @@ function logHtml() {
   return `<p class="meta" style="margin:0 0 var(--wa-space-s)">Recargas automáticas, logouts e alertas desde que o IdleHub abriu.</p>
     ${
       items.length
-        ? `<div class="log">${items.map((l) => `<div class="log-item ${l.level}"><span class="meta num">${t(l.t)}</span><span class="who">${esc(l.who)}</span><span class="msg">${esc(l.text)}</span></div>`).join('')}</div>`
+        ? `<div class="log">${items.map((l) => `<div class="log-item ${l.level}"><span class="meta num">${t(l.t)}</span><span class="who">${esc(l.who)}</span><span class="msg">${esc(l.text)}${l.count > 1 ? ` <wa-badge variant="neutral" pill class="log-count">×${l.count}</wa-badge>` : ''}</span></div>`).join('')}</div>`
         : `<div class="empty">${icon('bell')}<p>Nada aconteceu ainda. Quando uma conta for recarregada ou um alerta disparar, aparece aqui.</p></div>`
     }
     <wa-button slot="footer" variant="brand" data-dialog="close">Fechar</wa-button>`;
@@ -2170,6 +2281,32 @@ async function runAction(act, el) {
       S.view = { kind: 'all' };
       return render();
     }
+    case 'sound-test': {
+      collectSettings();
+      const snd = S.modal.draft.sounds;
+      const c = snd.cats[el.dataset.kind] || {};
+      // Testa com o volume da tela, mesmo com o som desligado (é o "ouvir antes de ligar").
+      return playSound({ kind: el.dataset.kind, tone: c.tone, volume: ((snd.volume ?? 70) / 100) * ((c.volume ?? 100) / 100) || 0.5 });
+    }
+    case 'sound-pick':
+    case 'sound-clear': {
+      collectSettings();
+      const kind = el.dataset.kind;
+      const r = await (act === 'sound-pick' ? api.soundPick(kind) : api.soundClear(kind));
+      if (!r.ok) return r.cancelled ? undefined : toast(r.error || 'Não deu certo. Tente de novo.');
+      soundFiles.delete(kind);
+      // O arquivo fica salvo na hora; o resto da tela continua como a pessoa deixou.
+      const draft = S.modal.draft.sounds;
+      draft.cats[kind] = { ...draft.cats[kind], file: r.sounds.cats[kind].file, tone: r.sounds.cats[kind].tone, on: r.sounds.cats[kind].on };
+      S.config.settings.sounds = r.sounds;
+      renderModalBody();
+      return toast(act === 'sound-pick' ? 'Som escolhido. Clique em ▶ para ouvir.' : 'Som tirado. Voltou para o som do app.', 'info');
+    }
+    case 'notice-dismiss':
+      S.notices = await api.noticeDismiss(id);
+      return renderNotices();
+    case 'notice-open':
+      return window.open(el.dataset.link, '_blank'); // vai para o navegador do PC (setWindowOpenHandler)
     case 'settings-save': {
       collectSettings();
       S.openAtLogin = !!S.modal.draft.openAtLogin;
@@ -2269,7 +2406,7 @@ async function refreshConfig() {
 // ---------------------------------------------------------------- início
 async function init() {
   const st = await api.getState();
-  Object.assign(S, { config: st.config, presets: st.presets, runtime: st.runtime, version: st.version, openAtLogin: st.openAtLogin, rev: st.rev });
+  Object.assign(S, { config: st.config, presets: st.presets, runtime: st.runtime, version: st.version, openAtLogin: st.openAtLogin, rev: st.rev, notices: st.notices || [] });
   if (st.idlelive) S.idlelive = st.idlelive;
   [S.ext, S.us] = await Promise.all([api.extensionsList(), api.userscriptsList()]);
   // Espera a janela (já na página) ficar pronta, para as boas-vindas abrirem. O carregador do Web Awesome
@@ -2293,6 +2430,11 @@ async function init() {
     if (!S.modal && !S.asking) render();
   });
   api.onFocusAccount(focusAccount);
+  api.onPlaySound?.((d) => playSound(d).catch(() => {}));
+  api.onNotices?.((list) => {
+    S.notices = list;
+    renderNotices();
+  });
   api.onEconomySnap?.(({ key, url }) => {
     if (!key || !url) return;
     S.snaps.set(key, url);

@@ -172,6 +172,35 @@ Ao passar de `maxAccounts`, o IdleHub avisa com o `banWarning` e pede confirmaç
 - Os arquivos ficam em `%APPDATA%/IdleHub/userscripts/<id>` (o script e os dados dele por conta); quais contas usam cada script fica no
   `config.json` (`userscripts`). Nada disso entra no git.
 
+## Avisos do IdleHub (canal de avisos)
+
+Recados para todo mundo que usa o IdleHub (manutenção de um jogo, versão nova, um cuidado com alguma função) ficam em `catalog/avisos.json`. O IdleHub baixa esse arquivo de `https://raw.githubusercontent.com/RicardooFilho/IdleHub/main/catalog/avisos.json` ao abrir e a cada 30 minutos, guarda uma cópia em `%APPDATA%/IdleHub/avisos.json` e usa a maior `version` (como o catálogo). Cada aviso aparece numa faixa em cima das contas até a pessoa clicar em **Entendi**, entra na Atividade e aparece uma vez no Windows (não vai para o Discord nem para o Telegram).
+
+**Para mandar um aviso** (sem lançar versão): inclua um item em `notices`, suba a `version` e faça o merge na `main`. Para tirar, apague o item e suba a `version` de novo.
+
+```jsonc
+{
+  "version": 2,
+  "notices": [{
+    "id": "manutencao-pokeidle-2112",  // letras minúsculas, números, "." e "-"; um id novo para cada aviso
+    "title": "Manutenção do PokeIdle",  // até 80 caracteres
+    "text": "O jogo pode cair entre 22h e 23h.", // até 400 caracteres
+    "kind": "warning",                  // info, ok, warning ou danger
+    "link": "https://…",                // opcional, só https: vira o botão "Saber mais"
+    "until": "2026-12-22",              // opcional: some depois desse dia
+    "minVersion": "1.4.0", "maxVersion": "1.9.9" // opcionais: só para quem tem essas versões
+  }],
+  "switches": { "pokeidle.capture": false } // interruptores: só desligam uma função (veja abaixo)
+}
+```
+
+- O arquivo é só dado: até 64 KB e 20 avisos, e o que não passa na conferência (`src/main/notices.js`) é ignorado. Nada dele é executado.
+- **Interruptores (`switches`)**: servem para desligar à distância uma função automática (por exemplo, se o jogo mudar e uma automação passar a dar problema). Só aceitam `false`: o arquivo nunca liga nada. Tirar o interruptor devolve a função para a escolha de cada pessoa.
+
+## Sons dos avisos
+
+Em **Configurações → Sons dos avisos**: um volume geral e, para cada tipo de aviso, ligar ou desligar, escolher o som e o volume. Os sons são gerados pelo app; o som próprio (mp3, wav, ogg ou m4a, até 2 MB) é copiado para `%APPDATA%/IdleHub/sons`. Com som ligado, a notificação do Windows sai sem o som padrão dele, para não tocar dois. Os tipos estão em `CATEGORIES` de `src/main/alerts.js`.
+
 ## Avisos no celular
 
 - **Configurações → Avisos no celular → Discord:** cole o link de um webhook (no Discord:
@@ -194,7 +223,13 @@ Ao passar de `maxAccounts`, o IdleHub avisa com o `banWarning` e pede confirmaç
   ficam desligados, porque o IdleHub cuida disso. O "Reiniciar" (em Configurações → Geral do Painel) funciona.
 - Se ele cair, o IdleHub abre de novo sozinho. Os jogos não são afetados.
 - Os dados (tokens da Twitch/Kick, canais, histórico) ficam em `%APPDATA%/IdleHub/idlelive`,
-  **nunca** na pasta do projeto nem no git.
+  **nunca** na pasta do projeto nem no git. Os arquivos com logins (`kick.json`, `points.json`, `lolidle.json`,
+  `onepiece.json`, `digiidle.json`) ficam criptografados (AES-256-GCM); a chave fica em `%APPDATA%/IdleHub/idlelive-chave.bin`,
+  protegida pelo `safeStorage` (só a sua conta do Windows abre). Sem a chave certa, o arquivo é guardado como `.sem-chave-…`
+  e as contas precisam ser vinculadas de novo.
+- O Painel só atende quem tem a senha que o IdleHub cria a cada vez que abre (vai no endereço do Painel e vira um cookie).
+  Aberto direto em `localhost:3000` no navegador, ele mostra "Abra o painel pelo IdleHub". O favorito da Kick entrega a conta
+  pelo `POST /api/kick-handoff`, e o Painel pega quando é aberto no IdleHub.
 - **Porta 3000 ocupada** = IdleLive avulso (`iniciar.bat`) aberto. O IdleHub espera e
   assume quando ele fechar. Os dois juntos com as mesmas contas fariam a Twitch pedir
   para vincular de novo (o refresh token só vale uma vez).

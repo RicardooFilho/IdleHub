@@ -426,6 +426,7 @@
   .toolbar { display: flex; align-items: center; gap: var(--wa-space-xs); flex-wrap: wrap; margin-bottom: var(--wa-space-m); }
   .toolbar wa-input { flex: 1; min-width: 200px; max-width: 320px; }
   /* Janela de adicionar conta da Kick */
+  .locked-out { max-width: 32rem; margin: 20vh auto; padding: var(--wa-space-l); text-align: center; font-size: var(--wa-font-size-l); line-height: 1.5; }
   .bookmarklet {
     display: inline-flex; align-items: center; gap: var(--wa-space-xs); padding: var(--wa-space-xs) var(--wa-space-m); border-radius: 8px; cursor: grab;
     background: var(--kick); color: #0b1a05; font-weight: 700; text-decoration: none; font-size: 14px;
@@ -1528,6 +1529,9 @@
       toast('O servidor respondeu algo inesperado. Tente de novo em alguns segundos.');
       return;
     }
+    // Dentro do IdleHub a API pede a senha que só o painel do IdleHub tem (src/auth.js): aberto no navegador do PC,
+    // o painel só serve para entregar a conta da Kick do favorito.
+    if (res.status === 401 && data.auth) return lockedOut();
     if (!res.ok) {
       toast(data.error || 'Algo deu errado');
       return;
@@ -1535,7 +1539,40 @@
     state = data;
     setServerStatus(true);
     render();
+    if (state.kickHandoff) takeKickHandoff();
     return true;
+  }
+
+  let locked = false;
+  async function lockedOut() {
+    if (locked) return;
+    locked = true;
+    const token = bookmarkToken;
+    bookmarkToken = null;
+    let text = 'Este painel abre dentro do IdleHub. Pode fechar esta aba.';
+    if (token) {
+      const res = await fetch('/api/kick-handoff', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) }).catch(() => null);
+      text = res?.ok
+        ? 'A conta da Kick foi enviada. Volte para o IdleHub e confirme no Painel. Pode fechar esta aba.'
+        : 'Não consegui enviar a conta da Kick para o IdleHub. Confira se ele está aberto e clique no favorito de novo.';
+    }
+    const box = document.createElement('div');
+    box.className = 'locked-out';
+    box.textContent = text;
+    document.body.replaceChildren(box);
+  }
+
+  // Conta da Kick que chegou pelo favorito aberto no navegador do PC: este painel (com a senha) busca e pergunta.
+  let handoffBusy = false;
+  async function takeKickHandoff() {
+    if (handoffBusy) return;
+    handoffBusy = true;
+    try {
+      const data = await fetch('/api/kick-handoff').then((r) => r.json()).catch(() => null);
+      if (data?.token) await addKickFromBookmark(data.token);
+    } finally {
+      handoffBusy = false;
+    }
   }
 
   function setServerStatus(up) {

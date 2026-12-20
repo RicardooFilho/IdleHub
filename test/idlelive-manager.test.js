@@ -127,3 +127,53 @@ test('stop() com processo: done roda uma vez e o timer de 5s é limpo', async (t
   t.mock.timers.tick(6000);
   assert.strictEqual(il.stopping, true);
 });
+
+// safeStorage de mentira: "criptografa" com um prefixo, para dar para conferir o que foi gravado.
+const fakeSafe = (available = true) => ({
+  isEncryptionAvailable: () => available,
+  encryptString: (s) => Buffer.from(`enc:${s}`),
+  decryptString: (b) => {
+    const s = b.toString();
+    if (!s.startsWith('enc:')) throw new Error('outra chave');
+    return s.slice(4);
+  },
+});
+const keyFile = () => path.join(tmp, 'idlelive-chave.bin');
+
+test('senha da API: 64 caracteres, vai no ambiente e no endereço do painel', async () => {
+  reset();
+  let env = null;
+  const il = new IdleLive({ fork: (_m, _a, opts) => { env = opts.env; return fakeProc(); }, portFree: async () => true, getSafeStorage: () => fakeSafe(false) });
+  await il.start();
+  assert.match(il.apiToken, /^[0-9a-f]{64}$/);
+  assert.strictEqual(env.IDLELIVE_API_TOKEN, il.apiToken);
+  assert.strictEqual(il.panelUrl, `${il.url}/?auth=${il.apiToken}`);
+  assert.ok(!('IDLELIVE_DATA_KEY' in env), 'sem criptografia no Windows, não manda chave');
+  assert.notStrictEqual(new IdleLive().apiToken, il.apiToken);
+});
+
+test('chave dos tokens: criada uma vez, guardada protegida e reaproveitada', () => {
+  fs.rmSync(keyFile(), { force: true });
+  const il = new IdleLive({ getSafeStorage: () => fakeSafe() });
+  const key = il.dataKey();
+  assert.match(key, /^[0-9a-f]{64}$/);
+  assert.strictEqual(fs.readFileSync(keyFile(), 'utf8'), `enc:${key}`);
+  assert.strictEqual(new IdleLive({ getSafeStorage: () => fakeSafe() }).dataKey(), key);
+});
+
+test('chave que não abre neste Windows é trocada e avisa no log', () => {
+  fs.writeFileSync(keyFile(), 'de-outro-windows');
+  const il = new IdleLive({ getSafeStorage: () => fakeSafe() });
+  const key = il.dataKey();
+  assert.match(key, /^[0-9a-f]{64}$/);
+  assert.ok(il.logs.some((l) => /vinculadas de novo/.test(l)));
+});
+
+test('chave vai para o IdleLive no ambiente', async () => {
+  reset();
+  fs.rmSync(keyFile(), { force: true });
+  let env = null;
+  const il = new IdleLive({ fork: (_m, _a, opts) => { env = opts.env; return fakeProc(); }, portFree: async () => true, getSafeStorage: () => fakeSafe() });
+  await il.start();
+  assert.strictEqual(env.IDLELIVE_DATA_KEY, il.dataKey());
+});

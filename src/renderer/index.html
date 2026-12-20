@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' data:"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' data:; media-src 'self' data:"
     />
     <title>IdleHub</title>
     <!-- Componentes (Web Awesome 3.14.0), ícones (Font Awesome grátis) e fonte (Montserrat) vêm junto com o
@@ -26,6 +26,7 @@
       <div id="rail-ctx" role="menu"></div>
       <main id="main">
         <header id="top"></header>
+        <div id="notice-bar" hidden></div>
         <div id="game-note" hidden></div>
         <section id="content"></section>
       </main>

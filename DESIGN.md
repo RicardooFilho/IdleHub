@@ -63,7 +63,11 @@ Fora da escala só: bordas, tamanhos (larguras, alturas, ícones, fontes), a alt
 |---|---|
 | Dica ou informação numa janela | `<wa-callout variant="neutral" size="s">` com `<wa-icon slot="icon" name="circle-info">` |
 | Resposta rápida de uma ação (salvo, erro) | `toast(msg)` (erro) ou `toast(msg, 'info')` |
-| O que aconteceu com as contas (recargas, logouts, alertas) | Lista de **Atividade** (sino), alimentada pelo `log()` do `AccountManager`, e notificação do Windows. Não crie outra lista. |
+| O que aconteceu com as contas (recargas, logouts, alertas) | Lista de **Atividade** (sino), alimentada pelo `log()` do `AccountManager`, e notificação do Windows. Não crie outra lista. A mesma linha repetida em 10 minutos ganha o selo `.log-count` (×N) em vez de outra linha. |
+| Recado para todo mundo (canal de avisos) | Faixa `#notice-bar` entre o cabeçalho e as contas, no fluxo da página (empurra o mosaico, nunca fica por cima): um `wa-callout size="s"` por aviso, com ícone por tipo, título em negrito, texto e os botões **Saber mais** (`outlined brand`) e **Entendi** (`plain`). |
+
+- **Notificações do Windows** passam por `notify(…, { kind })`: o `kind` é um tipo de `CATEGORIES` (`src/main/alerts.js`) e decide o som. Tipo novo de aviso: acrescente lá, com o som desligado por padrão se não pedir a pessoa.
+- **Sons**: gerados com Web Audio (sino, bip, alarme, suave), curtos (menos de 1 s). Na tela, cada tipo é uma linha `.sound-row`: interruptor, nome, tom, volume, ▶ para ouvir e botão de arquivo próprio.
 
 ### Aviso do jogo
 

@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseKey, isEncrypted, encryptJson, decryptJson } from './secret.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Pasta dos arquivos de dados. Os testes trocam por uma pasta temporária, para nunca tocar nas contas reais.
@@ -18,24 +19,50 @@ export const MAX_LOL_ACCOUNTS = 5; // contas do LoLdle: até 5 no chat da Twitch
 export const MAX_OP_ACCOUNTS = 2; // contas de pontos do One Piece: até 2 na Twitch e até 2 na Kick
 export const MAX_DIGI_ACCOUNTS = 4; // contas do DigiIdle no chat da Twitch
 
+// Chave dos arquivos com tokens (src/secret.js). Só o IdleHub manda; sai do ambiente logo aqui, para nenhum
+// processo filho (navegador do botão ▶) herdar.
+const KEY = parseKey(process.env.IDLELIVE_DATA_KEY);
+delete process.env.IDLELIVE_DATA_KEY;
+const SECRET_FILES = new Set([KICK_FILE, POINTS_FILE, LOLIDLE_FILE, ONEPIECE_FILE, DIGIIDLE_FILE]);
+const isSecret = (file) => !!KEY && SECRET_FILES.has(path.resolve(file));
+
 // Lê um JSON. Se o arquivo estiver quebrado (ex.: o PC desligou no meio de uma gravação antiga), guarda uma cópia
 // com ".quebrado" no nome e segue com o valor padrão, em vez de o painel não abrir.
 export function readJson(file, fallback) {
   if (!fs.existsSync(file)) return fallback;
+  let data;
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
+    data = JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch (err) {
-    const copy = `${file}.quebrado-${Date.now()}`;
-    fs.renameSync(file, copy);
-    console.log(`${path.basename(file)} estava quebrado (${err.message}). Guardei uma cópia em ${path.basename(copy)} e comecei de novo.`);
-    return fallback;
+    return setAside(file, 'quebrado', `estava quebrado (${err.message})`, fallback);
   }
+  if (isEncrypted(data)) {
+    // Sem a chave certa (Windows reinstalado, pasta de outro PC) não dá para abrir: guarda o arquivo e começa
+    // de novo, em vez de gravar por cima. As contas precisam ser vinculadas de novo.
+    if (!KEY) return setAside(file, 'sem-chave', 'está criptografado e só abre no IdleHub', fallback);
+    try {
+      return decryptJson(KEY, path.basename(file), data);
+    } catch {
+      return setAside(file, 'sem-chave', 'não abriu com a chave deste Windows', fallback);
+    }
+  }
+  // Arquivo antigo (ou importado do IdleLive avulso) em texto puro: já grava criptografado.
+  if (isSecret(file)) writeJson(file, data);
+  return data;
+}
+
+function setAside(file, tag, why, fallback) {
+  const copy = `${file}.${tag}-${Date.now()}`;
+  fs.renameSync(file, copy);
+  console.log(`${path.basename(file)} ${why}. Guardei uma cópia em ${path.basename(copy)} e comecei de novo.`);
+  return fallback;
 }
 
 // Grava num arquivo temporário e troca de uma vez: fechar o painel no meio da gravação não deixa o arquivo pela metade.
 export function writeJson(file, data, space = 2) {
   const tmp = `${file}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(data, null, space) + '\n');
+  const out = isSecret(file) ? encryptJson(KEY, path.basename(file), data) : data;
+  fs.writeFileSync(tmp, JSON.stringify(out, null, space) + '\n');
   fs.renameSync(tmp, file);
 }
 

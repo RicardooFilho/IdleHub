@@ -186,6 +186,13 @@ body.picking #rail-ctx { display: none; }
 #game-note[hidden] { display: none; }
 #game-note.over { color: var(--wa-color-warning-on-quiet); background: color-mix(in srgb, var(--wa-color-warning-fill-loud) 22%, transparent); }
 
+/* Canal de avisos do IdleHub (catalog/avisos.json): no fluxo, empurra o mosaico, nunca fica por cima das contas. */
+#notice-bar { flex: none; display: flex; flex-direction: column; gap: var(--wa-space-xs); margin: 0 var(--wa-space-l) var(--wa-space-s); }
+#notice-bar[hidden] { display: none; }
+.notice::part(message) { display: flex; align-items: center; gap: var(--wa-space-s); }
+.notice-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; white-space: pre-line; }
+.notice-actions { flex: none; display: flex; gap: var(--wa-space-xs); }
+
 /* ---------- mosaico de contas ---------- */
 #content {
   flex: 1; min-height: 0; display: grid; gap: var(--wa-space-s); overflow: hidden;
@@ -395,6 +402,13 @@ kbd {
 .log-item .who { color: var(--wa-color-text-quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .log-item.alert .msg { color: var(--wa-color-warning-on-quiet); }
 .log-item.warn .msg { color: var(--error-text); }
+.log-count { font-size: 11px; vertical-align: middle; }
+
+/* Sons dos avisos (Configurações): uma linha por tipo, com som, volume e botões. */
+.sound-volume { display: flex; align-items: center; gap: var(--wa-space-s); }
+.sound-volume wa-slider { flex: 1; max-width: 320px; }
+.sound-list { display: flex; flex-direction: column; gap: var(--wa-space-xs); }
+.sound-row { display: grid; grid-template-columns: minmax(180px, 1fr) 130px minmax(90px, 160px) auto auto auto; align-items: center; gap: var(--wa-space-s); }
 
 .member-game { display: flex; flex-direction: column; gap: var(--wa-space-xs); }
 .member-game .pick-name { align-self: flex-start; }

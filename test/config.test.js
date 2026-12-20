@@ -48,3 +48,20 @@ test('opções de economia agressiva vêm desligadas por padrão', () => {
   assert.equal(config.DEFAULT_SETTINGS.trayEconomy, false);
   assert.equal(config.DEFAULT_SETTINGS.pauseCssAnimations, false);
 });
+
+test('sons: completa o que falta e mantém o arquivo escolhido', () => {
+  config.save({ version: 1, settings: { sounds: { enabled: false, cats: { watch: { tone: 'file', file: 'C:/x/sons/watch.mp3', volume: 40 } } } }, games: [] });
+  const s = config.load().settings.sounds;
+  assert.equal(s.enabled, false);
+  assert.equal(s.cats.watch.file, 'C:/x/sons/watch.mp3');
+  assert.equal(s.cats.watch.tone, 'file');
+  assert.equal(s.cats.watch.volume, 40);
+  assert.equal(s.cats.vote.on, true);
+});
+
+test('config nova não divide o objeto de sons com o padrão', () => {
+  fs.rmSync(file, { force: true });
+  const c = config.load();
+  c.settings.sounds.cats.watch.file = 'mexido';
+  assert.equal(config.DEFAULT_SETTINGS.sounds.cats.watch.file, null);
+});

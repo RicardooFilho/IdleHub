@@ -20,6 +20,8 @@ const { ExtensionStore } = require('./extensions');
 const { UserScriptStore } = require('./userscript-store');
 const { createManualFetch } = require('./netfetch');
 const { resolveUiPath } = require('./uipath');
+const alerts = require('./alerts');
+const { createNotices, activeNotices } = require('./notices');
 
 // Pasta de dados alternativa (útil para testar sem mexer na sua config real).
 if (process.env.IDLEHUB_DATA) app.setPath('userData', process.env.IDLEHUB_DATA);
@@ -91,6 +93,7 @@ let events = null;
 let away = null;
 let dailyJob = null;
 let catalog = null; // lista de jogos prontos (do app + baixada da internet)
+let notices = null; // canal de avisos e interruptores remotos (notices.js)
 let quitting = false;
 // npm run dev: a interface se recarrega sozinha quando o código dela muda (devreload.js). Nunca no app instalado.
 // let: abrir o atalho dev com o app já aberto sem --dev liga o modo na hora (second-instance).
@@ -132,10 +135,21 @@ function showWindow() {
 }
 
 // phone=false: avisos só do app (ex.: "continua rodando") não vão para o Discord e afins.
-function notify(title, body, key, { phone = true, onClick } = {}) {
+// kind: tipo do aviso (alerts.js), que escolhe o som. Avisos que chegam juntos viram um só por tipo (fila abaixo).
+function notify(title, body, key, { phone = true, onClick, kind = 'app' } = {}) {
+  notifyQueue.push({ title, body, key, phone, onClick, kind });
+}
+
+const notifyQueue = alerts.createNotifyQueue({ show: showNotification });
+
+function showNotification({ title, body, key, phone, onClick, kind }) {
   if (phone) remote?.sendAll({ title, body }); // não espera e não lança; vale mesmo com notifyWindows desligado
+  const volume = alerts.soundFor(cfg.settings.sounds, kind);
+  const sound = cfg.settings.sounds?.cats?.[kind];
+  if (volume > 0 && win && !win.isDestroyed()) win.webContents.send('play-sound', { kind, volume, tone: sound.tone });
   if (!cfg.settings.notifyWindows || !Notification.isSupported()) return;
-  const n = new Notification({ title, body, icon: ICON });
+  // Com o som do IdleHub tocando, a notificação fica muda (senão tocam os dois).
+  const n = new Notification({ title, body, icon: ICON, silent: volume > 0 });
   n.on('click', () => {
     if (!win || win.isDestroyed()) return; // janela já fechada: não há o que mostrar
     showWindow();
@@ -252,6 +266,7 @@ function createWindow() {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
+      autoplayPolicy: 'no-user-gesture-required', // sons dos avisos tocam com a janela escondida, sem clique antes
     },
   });
   win.removeMenu();
@@ -321,7 +336,15 @@ function registerIpc() {
     openAtLogin: getOpenAtLogin(),
     rev,
     idlelive: idlelive.snapshot(),
+    notices: visibleNotices(),
   }));
+
+  // "Entendi" num aviso do canal de avisos: some e não volta.
+  ipcMain.handle('notice:dismiss', (_e, id) => {
+    cfg.noticesDismissed = [...new Set([...(cfg.noticesDismissed || []), String(id)])].slice(-100);
+    saveConfig();
+    return visibleNotices();
+  });
 
   // A página do IdleLive vem com a chave "__panel"; o resto são contas dos jogos.
   ipcMain.on('layout:set', (_e, tiles) => {
@@ -335,7 +358,7 @@ function registerIpc() {
 
   ipcMain.handle('idlelive:action', async (_e, action) => {
     if (action === 'reload-page') panel.reload();
-    if (action === 'open-browser') shell.openExternal(`http://localhost:${idlelive.snapshot().port}`);
+    if (action === 'open-browser') shell.openExternal(idlelive.panelUrl); // com a senha da API (idlelive/src/auth.js)
     if (action === 'restart') await idlelive.restart();
     return idlelive.snapshot();
   });
@@ -465,6 +488,7 @@ function registerIpc() {
       awaySummaryHours: num(s.awaySummaryHours, d.awaySummaryHours, 0, 72),
       dailySummary: !!s.dailySummary,
       dailySummaryTime: daily.normalizeTime(s.dailySummaryTime, prev.dailySummaryTime),
+      sounds: alerts.normalizeSounds(s.sounds, prev.sounds),
     };
     // Ligou, ou mudou o horário: o primeiro resumo é o do próximo horário (nada de mandar o de ontem agora).
     if (cfg.settings.dailySummary && (!prev.dailySummary || cfg.settings.dailySummaryTime !== prev.dailySummaryTime)) cfg.lastDailySummaryAt = Date.now();
@@ -637,6 +661,66 @@ function registerIpc() {
   });
 
   ipcMain.handle('open:data', () => shell.openPath(app.getPath('userData')));
+  setupSoundIpc();
+}
+
+// Som próprio de um tipo de aviso: a pessoa escolhe um arquivo do PC e o IdleHub guarda uma cópia em
+// %APPDATA%/IdleHub/sons (nada é baixado da internet). A tela pede o som pronto para tocar (data URL).
+const SOUND_TYPES = { '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4' };
+const SOUND_MAX_BYTES = 2 * 1024 * 1024;
+const soundsDir = () => path.join(app.getPath('userData'), 'sons');
+
+function setupSoundIpc() {
+  const fs = require('fs');
+  const inSoundsDir = (file) => typeof file === 'string' && path.dirname(path.resolve(file)) === path.resolve(soundsDir());
+  const removeOld = (kind) => {
+    for (const ext of Object.keys(SOUND_TYPES)) fs.rmSync(path.join(soundsDir(), kind + ext), { force: true });
+  };
+  ipcMain.handle('sound:pick', async (_e, kind) => {
+    if (!alerts.CATEGORY_IDS.has(kind)) return { ok: false, error: 'Tipo de aviso desconhecido.' };
+    const pick = await dialog.showOpenDialog(win, {
+      title: 'Escolha um som (MP3, WAV, OGG ou M4A)',
+      properties: ['openFile'],
+      filters: [{ name: 'Sons', extensions: ['mp3', 'wav', 'ogg', 'm4a'] }],
+    });
+    if (pick.canceled || !pick.filePaths[0]) return { ok: false, cancelled: true };
+    const src = pick.filePaths[0];
+    const ext = path.extname(src).toLowerCase();
+    if (!SOUND_TYPES[ext]) return { ok: false, error: 'Escolha um arquivo MP3, WAV, OGG ou M4A.' };
+    try {
+      if (fs.statSync(src).size > SOUND_MAX_BYTES) return { ok: false, error: 'O som é grande demais (máximo 2 MB). Escolha um som curto.' };
+      fs.mkdirSync(soundsDir(), { recursive: true });
+      removeOld(kind);
+      const dest = path.join(soundsDir(), kind + ext);
+      fs.copyFileSync(src, dest);
+      const sounds = cfg.settings.sounds;
+      sounds.cats[kind] = { ...sounds.cats[kind], file: dest, tone: 'file', on: true };
+      saveConfig();
+      return { ok: true, sounds };
+    } catch {
+      return { ok: false, error: 'Não consegui copiar o som. Tente outro arquivo.' };
+    }
+  });
+  ipcMain.handle('sound:clear', (_e, kind) => {
+    if (!alerts.CATEGORY_IDS.has(kind)) return { ok: false };
+    removeOld(kind);
+    const sounds = cfg.settings.sounds;
+    sounds.cats[kind] = { ...sounds.cats[kind], file: null };
+    cfg.settings.sounds = alerts.normalizeSounds({}, sounds); // "arquivo" sem arquivo volta para o som do app
+    saveConfig();
+    return { ok: true, sounds: cfg.settings.sounds };
+  });
+  ipcMain.handle('sound:data', (_e, kind) => {
+    const file = cfg.settings.sounds?.cats?.[kind]?.file;
+    const type = SOUND_TYPES[path.extname(String(file)).toLowerCase()];
+    // Só lê de dentro da pasta de sons: um caminho mexido à mão no config.json não lê outro arquivo do PC.
+    if (!type || !inSoundsDir(file)) return null;
+    try {
+      return `data:${type};base64,${fs.readFileSync(file).toString('base64')}`;
+    } catch {
+      return null;
+    }
+  });
 }
 
 function checkUpdates() {
@@ -691,6 +775,13 @@ function start() {
     log: (...a) => console.warn('[catalog]', ...a),
   });
   catalog.load();
+  notices = createNotices({
+    file: path.join(process.env.IDLEHUB_DATA || app.getPath('userData'), 'avisos.json'),
+    bundled: require('../../catalog/avisos.json'),
+    onChange: () => onNoticesChange(),
+    log: (...a) => console.warn('[avisos]', ...a),
+  });
+  notices.load();
   migrateConfig();
   syncCatalog();
   fixLoginItem();
@@ -715,7 +806,7 @@ function start() {
     fetch: createManualFetch(net), // cada redirecionamento é conferido pelo store (net.fetch não deixa)
     appVersion: app.getVersion(),
     // GM_notification passa pelo mesmo caminho dos avisos do app, mas não vai para o Discord/Telegram.
-    notify: (key, script, title, text) => notify(title ? `${script} · ${title}` : script, text, key, { phone: false }),
+    notify: (key, script, title, text) => notify(title ? `${script} · ${title}` : script, text, key, { phone: false, kind: 'script' }),
     onProblem: (key, text) => mgr?.log(mgr.rt.get(key), text, 'warn'),
   });
   const votes = new VoteStore(path.join(config.dataDir(), 'votes.json'));
@@ -750,6 +841,29 @@ function start() {
   setInterval(emitState, 3000);
   checkUpdates();
   catalog.start(); // baixa a lista de jogos agora e a cada 6 horas
+  onNoticesChange(); // avisos que vieram com o app ou da cópia salva também avisam uma vez
+  notices.start(); // baixa os avisos agora e a cada 30 minutos
+}
+
+// Avisos do canal (notices.js) que valem para esta versão e a pessoa ainda não dispensou.
+function visibleNotices() {
+  const dismissed = new Set(cfg.noticesDismissed || []);
+  return activeNotices(notices.get(), { appVersion: app.getVersion() }).filter((n) => !dismissed.has(n.id));
+}
+
+// Aviso novo: uma linha na Atividade e uma notificação, uma vez só por aviso. A faixa fica até o "Entendi".
+function onNoticesChange() {
+  const seen = new Set(cfg.noticesSeen || []);
+  const fresh = visibleNotices().filter((n) => !seen.has(n.id));
+  if (fresh.length) {
+    for (const n of fresh) {
+      mgr.log(null, `Aviso do IdleHub: ${n.title}. ${n.text}`, n.kind === 'danger' || n.kind === 'warning' ? 'alert' : 'info');
+      notify(n.title, n.text, undefined, { phone: false });
+    }
+    cfg.noticesSeen = [...seen, ...fresh.map((n) => n.id)].slice(-100);
+    saveConfig();
+  }
+  if (win && !win.isDestroyed()) win.webContents.send('notices', visibleNotices());
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -762,6 +876,7 @@ if (!app.requestSingleInstanceLock()) {
     away?.dispose();
     dailyJob?.dispose();
     catalog?.stop();
+    notices?.stop();
     events?.add({ type: 'app-stop' });
     events?.close(); // grava o que faltava antes de fechar
     userscripts?.flush(); // grava os dados dos scripts (GM_setValue) que ainda não foram para o disco

@@ -5,6 +5,7 @@
 // IdleLive" continua valendo e as duas versões nunca rodam juntas com os mesmos
 // tokens (o refresh token da Twitch só vale uma vez).
 const { app, utilityProcess } = require('electron');
+const crypto = require('crypto');
 const fs = require('fs');
 const net = require('net');
 const path = require('path');
@@ -14,6 +15,9 @@ const PORT = Number(process.env.IDLEHUB_IDLELIVE_PORT) || 3000;
 const RESTART_CODE = 75; // "Reiniciar servidor" do painel
 const RETRY_BUSY_MS = 10000;
 // Arquivos de dados do IdleLive (contas, tokens, canais, histórico). Nunca vão para o git.
+// Chave que criptografa os arquivos com tokens (idlelive/src/secret.js), guardada com a proteção do Windows.
+// Fica fora da pasta do IdleLive: copiar só aquela pasta não leva junto o que abre os tokens.
+const KEY_FILE = 'idlelive-chave.bin';
 const DATA_FILES = ['config.json', 'kick.json', 'points.json', 'lolidle.json', 'onepiece.json', 'digiidle.json', 'stats.json', 'eventos.jsonl'];
 
 // Empacotado, a pasta fica fora do .asar (asarUnpack), porque o IdleLive lê e grava arquivos nela.
@@ -39,8 +43,17 @@ function sameFolder(a, b) {
 
 class IdleLive {
   // fork e portFree podem ser trocados (só nos testes); o app usa o utilityProcess e a checagem real.
-  constructor({ onChange = () => {}, onReady = () => {}, fork = (...a) => utilityProcess.fork(...a), portFree: checkPort = portFree } = {}) {
+  constructor({
+    onChange = () => {},
+    onReady = () => {},
+    fork = (...a) => utilityProcess.fork(...a),
+    portFree: checkPort = portFree,
+    getSafeStorage = () => require('electron').safeStorage,
+  } = {}) {
     this.fork = fork;
+    this.getSafeStorage = getSafeStorage;
+    // Senha da API do IdleLive (idlelive/src/auth.js): nova a cada vez que o IdleHub abre, só na memória.
+    this.apiToken = crypto.randomBytes(32).toString('hex');
     this.portFree = checkPort;
     this.gen = 0; // sobe a cada stop(): um start() que ainda espera a porta percebe e desiste
     this.onChange = onChange;
@@ -59,6 +72,41 @@ class IdleLive {
 
   get port() {
     return PORT;
+  }
+
+  // Endereço com a senha: o servidor troca por um cookie e tira a senha da barra de endereço.
+  get panelUrl() {
+    return `${this.url}/?auth=${this.apiToken}`;
+  }
+
+  // Chave dos arquivos com tokens, em hexadecimal, ou null se o Windows não deixar guardar com segurança (aí o
+  // IdleLive grava como sempre gravou). Chave que não abre mais (Windows reinstalado) é trocada por uma nova:
+  // os arquivos antigos ficam guardados de lado e as contas precisam ser vinculadas de novo.
+  dataKey() {
+    let ss;
+    try {
+      ss = this.getSafeStorage();
+      if (!ss?.isEncryptionAvailable()) return null;
+    } catch {
+      return null;
+    }
+    const file = path.join(process.env.IDLEHUB_DATA || app.getPath('userData'), KEY_FILE);
+    if (fs.existsSync(file)) {
+      try {
+        const key = ss.decryptString(fs.readFileSync(file));
+        if (/^[0-9a-f]{64}$/.test(key)) return key;
+      } catch {}
+      this.pushLog('A chave dos tokens do IdleLive não abriu neste Windows. As contas da Twitch e da Kick precisam ser vinculadas de novo.');
+    }
+    try {
+      const key = crypto.randomBytes(32).toString('hex');
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(`${file}.tmp`, ss.encryptString(key));
+      fs.renameSync(`${file}.tmp`, file);
+      return key;
+    } catch {
+      return null;
+    }
   }
 
   dataDir() {
@@ -123,6 +171,8 @@ class IdleLive {
         PORT: String(PORT),
         IDLELIVE_DATA_DIR: this.dataDir(),
         IDLELIVE_EMBEDDED: '1',
+        IDLELIVE_API_TOKEN: this.apiToken,
+        ...((key) => (key ? { IDLELIVE_DATA_KEY: key } : {}))(this.dataKey()),
       },
     });
     this.proc = proc;

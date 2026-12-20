@@ -3,6 +3,7 @@
 const { app } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const { defaultSounds, normalizeSounds } = require('./alerts');
 
 const DEFAULT_SETTINGS = {
   watchdogIntervalSec: 30, // de quanto em quanto tempo cada conta é verificada
@@ -26,6 +27,7 @@ const DEFAULT_SETTINGS = {
   dailySummary: false, // manda o resumo das últimas 24 h no horário abaixo (no app e nos canais Discord/Telegram ligados)
   dailySummaryTime: '21:00', // HH:MM, hora do PC
   awaySummaryHours: 2, // ao voltar de uma ausência de pelo menos tantas horas, mostra o resumo do que aconteceu (0 = desligado)
+  sounds: defaultSounds(), // som de cada tipo de aviso (alerts.js)
 };
 
 // IDLEHUB_DATA: pasta de dados de teste (o main.js também usa) e o que os testes usam, fora do Electron.
@@ -33,13 +35,14 @@ const dataDir = () => process.env.IDLEHUB_DATA || app.getPath('userData');
 const file = () => path.join(dataDir(), 'config.json');
 
 function empty() {
-  return { version: 1, onboarded: false, settings: { ...DEFAULT_SETTINGS }, games: [] };
+  return { version: 1, onboarded: false, settings: structuredClone(DEFAULT_SETTINGS), games: [] };
 }
 
 function load() {
   try {
     const c = JSON.parse(fs.readFileSync(file(), 'utf8').replace(/^﻿/, ''));
     c.settings = { ...DEFAULT_SETTINGS, ...(c.settings || {}) };
+    c.settings.sounds = normalizeSounds(c.settings.sounds, c.settings.sounds); // config antiga ou mexida à mão: completa o que faltar
     c.games = Array.isArray(c.games) ? c.games : [];
     // Grupos e perfis saíram do app: configs antigas perdem essas chaves na próxima gravação.
     delete c.groups;
