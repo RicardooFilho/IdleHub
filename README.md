@@ -44,7 +44,23 @@ cada 6 horas, baixa a versão nova e instala ao fechar.
    ```powershell
    $env:GH_TOKEN = (gh auth token); npm run release
    ```
-3. Publique o rascunho de release que aparece em GitHub → Releases.
+3. Assine o instalador e suba a assinatura no rascunho:
+   ```powershell
+   npm run assinar
+   ```
+4. Publique o rascunho de release que aparece em GitHub → Releases.
+
+**Releases assinadas (Ed25519, `src/main/updatesig.js`).** Com a chave pública em `src/main/update-key.json`, o app
+só instala a atualização baixada se o `<instalador>.sig` da release bater com ela (assinatura sobre a versão, o nome
+e o SHA-512 do instalador). Sem `.sig`, ou com ele errado, a atualização é recusada e aparece um aviso. Sem chave
+pública (`"publicKey": null`), tudo funciona como antes, sem conferir.
+
+- **Gerar a chave (uma vez só):** `npm run gerar-chave`. A chave privada vai para `%USERPROFILE%\.idlehub-assinatura\chave-privada.pem`
+  e a pública para `src/main/update-key.json` (faça o commit dela). Guarde cópias da privada numa Nota segura do
+  gerenciador de senhas e num pendrive: perdida, os apps instalados não aceitam mais nenhuma versão nova
+  (todos teriam de reinstalar). Nunca coloque a privada no repositório.
+- `npm run assinar` confere se o instalador em `dist/` bate com o `latest.yml` e se a chave privada é a par da pública,
+  e envia o `.sig` com o `gh`.
 
 ## Como funciona
 

@@ -5,6 +5,7 @@ Tudo que muda para quem usa o IdleHub. O histórico do IdleLive avulso, de antes
 ## 20/12/2026
 
 ### Novidades
+- **Atualizações assinadas**: o IdleHub passa a conferir a assinatura de cada versão nova antes de instalar. Se a versão baixada não for a original, ela não é instalada e aparece um aviso.
 - **Layouts do mosaico**: no topo de **Todas as contas** e da tela de cada jogo, escolha como as contas ficam: **Automático** (cada conta o maior possível, como antes), **Grade**, **Colunas** (lado a lado), **Linhas** (uma embaixo da outra), **Destaque ao lado** (uma grande e as outras ao lado, o 1+3) e **Destaque em cima**. A estrela no topo de uma conta escolhe qual fica grande. Cada tela lembra o layout dela.
 - **Conta em outra janela**: o botão ↗ no topo da conta (ou **Abrir em outra janela** no botão direito dela na barra) abre a conta numa janela só dela, que dá para levar para outro monitor. O jogo não recarrega nem para. Fechar essa janela, ou clicar em **Trazer de volta**, devolve a conta ao mosaico.
 - **Mini-HUD**: em **Configurações → Comportamento** (ou no ícone perto do relógio), uma janelinha sempre por cima mostra cada conta (conectada, carregando ou caiu), os alertas disparados, o voto liberado e os pontos do PokeIdle no IdleLive (Twitch e Kick). Arraste pelo topo; clicar numa conta abre ela no IdleHub.

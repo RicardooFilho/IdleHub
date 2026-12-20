@@ -1,6 +1,7 @@
 // Gerencia as contas: uma WebContentsView por conta, cada uma com sua própria
 // sessão (cookies/login separados), mais o watchdog e os alertas.
 const { BaseWindow, BrowserWindow, WebContentsView, session, shell } = require('electron');
+const { attachWire } = require('./pokewire');
 const fs = require('fs');
 const path = require('path');
 const { attachShortcuts } = require('./shortcuts');
@@ -145,7 +146,7 @@ function fmtNum(v) {
 }
 
 class AccountManager {
-  constructor({ win, getConfig, saveConfig, notify, onChange, onShortcut, onEconomySnap, events, extensions, userscripts, votes }) {
+  constructor({ win, getConfig, saveConfig, notify, onChange, onShortcut, onEconomySnap, events, extensions, userscripts, votes, onWire }) {
     this.win = win;
     this.getConfig = getConfig;
     this.saveConfig = saveConfig;
@@ -157,6 +158,7 @@ class AccountManager {
     this.extensions = extensions || null; // extensões do Chrome por conta (extensions.js)
     this.userscripts = userscripts || null; // scripts de usuário por conta (userscript-store.js)
     this.votes = votes || null; // quando o voto libera em cada subpágina de votação (votetimer.js)
+    this.onWire = onWire || null; // mensagens do PokeIdle lidas pelo pokewire.js (estatísticas)
     this.rt = new Map(); // key -> runtime
     this.layout = [];
     this.logs = [];
@@ -300,6 +302,14 @@ class AccountManager {
     this.guardWindows(rt, wc, rt, webPreferences);
     this.guardDownloads(wc.session, rt.key);
     this.guardConnection(wc.session, rt.key);
+    // PokeIdle: ouve as mensagens que a página troca com o servidor (pokewire.js), só leitura, para as estatísticas.
+    if (g.preset === 'pokeidle' && this.onWire && this.getConfig().settings.pokeListen !== false) {
+      rt.wire = attachWire(wc, {
+        onFrame: (dir, msg, at) => this.onWire(rt.key, dir, msg, at),
+        onSocket: (state) => this.onWire(rt.key, 'socket', state, Date.now()),
+        log: (m) => console.warn('[pokewire]', rt.key, m),
+      });
+    }
     // Página nova = conexões novas: a contagem recomeça (a recarga não pode herdar a "queda" da página anterior).
     wc.on('did-start-navigation', (details) => {
       if (details?.isMainFrame && !details.isSameDocument) this.resetConnection(rt);
@@ -634,6 +644,8 @@ class AccountManager {
     if (!rt.view) return;
     const view = rt.view;
     this.closePopout(rt, false);
+    rt.wire?.detach();
+    rt.wire = null;
     rt.view = null;
     rt.visible = false;
     rt.detached = false;

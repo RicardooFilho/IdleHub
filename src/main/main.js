@@ -24,6 +24,7 @@ const alerts = require('./alerts');
 const { createNotices, activeNotices } = require('./notices');
 const { createIdleDeckImporter } = require('./idledeck');
 const { createMiniHud } = require('./minihud');
+const updatesig = require('./updatesig');
 
 // Pasta de dados alternativa (útil para testar sem mexer na sua config real).
 if (process.env.IDLEHUB_DATA) app.setPath('userData', process.env.IDLEHUB_DATA);
@@ -759,10 +760,38 @@ function checkUpdates() {
   if (!app.isPackaged || !require('fs').existsSync(path.join(process.resourcesPath, 'app-update.yml'))) return;
   try {
     const { autoUpdater } = require('electron-updater');
+    const key = updatesig.loadPublicKey();
     autoUpdater.on('error', () => {});
-    autoUpdater.checkForUpdatesAndNotify().catch(() => {});
-    setInterval(() => autoUpdater.checkForUpdatesAndNotify().catch(() => {}), 6 * 60 * 60 * 1000);
+    if (key) {
+      // Releases assinadas (updatesig.js): baixa, confere a assinatura e só então deixa instalar ao fechar.
+      autoUpdater.autoInstallOnAppQuit = false;
+      autoUpdater.on('update-downloaded', (info) => verifyUpdate(autoUpdater, key, info));
+    }
+    const check = () => (key ? autoUpdater.checkForUpdates() : autoUpdater.checkForUpdatesAndNotify()).catch(() => {});
+    check();
+    setInterval(check, 6 * 60 * 60 * 1000);
   } catch {}
+}
+
+async function verifyUpdate(autoUpdater, key, info) {
+  const version = info.version;
+  const file = info.path || info.files?.[0]?.url;
+  try {
+    const res = await net.fetch(`https://github.com/RicardooFilho/IdleHub/releases/download/v${version}/${encodeURIComponent(file)}.sig`);
+    if (!res.ok) throw new Error(`a versão veio sem assinatura (HTTP ${res.status})`);
+    const sig = (await res.text()).slice(0, 200);
+    const sha512 = await updatesig.sha512File(info.downloadedFile);
+    if (!updatesig.verifyRelease(key, updatesig.releaseMessage({ version, file, sha512 }), sig)) throw new Error('a assinatura não confere');
+    autoUpdater.autoInstallOnAppQuit = true;
+    notify('IdleHub', `A versão ${version} foi baixada e conferida. Ela entra quando você fechar o IdleHub.`, 'update', { phone: false });
+  } catch (err) {
+    autoUpdater.autoInstallOnAppQuit = false;
+    try {
+      require('fs').unlinkSync(info.downloadedFile);
+    } catch {}
+    mgr?.log(null, `Atualização ${version} recusada: ${err.message}`, 'alert');
+    notify('IdleHub', `A atualização ${version} foi recusada (${err.message}). Continue nesta versão e avise quem te passou o IdleHub.`, 'update', { phone: false, kind: 'attention' });
+  }
 }
 
 // "LoL Idle" virou "LoLdle", o mesmo nome do Painel (IdleLive). Só troca se o nome não foi mudado à mão.

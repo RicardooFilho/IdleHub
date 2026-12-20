@@ -14,7 +14,9 @@
     "test": "node --test \"test/*.test.js\"",
     "test:idlelive": "cd idlelive && node scripts/check.js && node --test",
     "dist": "electron-builder --win",
-    "release": "electron-builder --win --publish always"
+    "release": "electron-builder --win --publish always",
+    "gerar-chave": "node scripts/gerar-chave.js",
+    "assinar": "node scripts/assinar.js"
   },
   "build": {
     "appId": "com.idlehub.app",
