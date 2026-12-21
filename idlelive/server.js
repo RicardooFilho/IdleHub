@@ -8,7 +8,7 @@ import { config, partnerChanges, kick, pointsAccounts, onepiece, digiidle, saveC
 import { fetchLive, fetchRewards, isNetworkError } from './src/twitch.js';
 import { fetchKickLive, fetchKickChannel, fetchKickRewards, resetKickToken } from './src/kick.js';
 import { RewardCheck } from './src/rewards.js';
-import { planBulk } from './src/bulk.js';
+import { planBulk, bulkChannels } from './src/bulk.js';
 import { installedBrowsers, browserName, listProfiles, openInProfile } from './src/browser.js';
 import { saveStats, saveStatsAndExit, pointsHistory } from './src/stats.js';
 import { autostartEnabled, setAutostart } from './src/autostart.js';
@@ -107,16 +107,18 @@ function checkRewards(platform, lists, sync) {
 }
 
 // Plano do resgate em lote numa seção de pontos do painel (cada jogo e plataforma tem o seu lote, com as próprias
-// contas), nas lives no ar, com as lojas lidas há no máximo 2 min. Os nomes são os do painel: 'twitch' e 'kick'
+// contas), com as lojas lidas há no máximo 2 min. Os nomes são os do painel: 'twitch' e 'kick'
 // (Pokeidle), 'optwitch' e 'opkick' (One Piece), 'digikick' (DigiIdle) e 'lolkick' (LoLdle).
+// Só nas lives no ar, menos no Pokeidle da Kick (offline: true): lá o resgate com o canal offline vale e o bônus
+// chega no jogo, então entram também os canais offline onde a conta tem saldo (bulkChannels em src/bulk.js).
 const BULK_SHOP_AGE = 2 * 60 * 1000;
-const twitchSource = (game, m, listKey) => ({ game, site: 'twitch', miner: m, channels: () => config[listKey].filter((c) => live.has(c)),
+const twitchSource = (game, m, listKey) => ({ game, site: 'twitch', miner: m, list: () => config[listKey], isLive: (c) => live.has(c),
   key: (a) => a.account.login, login: (a) => a.account.login });
-const kickSource = (game, m, listKey) => ({ game, site: 'kick', miner: m, channels: () => config[listKey].filter((s) => kickLive.get(s)?.livestreamId),
-  key: (a) => String(a.account.id), login: (a) => a.account.username });
+const kickSource = (game, m, listKey, offline = false) => ({ game, site: 'kick', miner: m, list: () => config[listKey],
+  isLive: (s) => !!kickLive.get(s)?.livestreamId, offline, key: (a) => String(a.account.id), login: (a) => a.account.username });
 const BULK_SOURCES = {
   twitch: twitchSource('pokeidle', miner, 'channels'),
-  kick: kickSource('pokeidle', kickMiner, 'kickChannels'),
+  kick: kickSource('pokeidle', kickMiner, 'kickChannels', true),
   optwitch: twitchSource('onepieceidle', opMiner, 'onepieceChannels'),
   opkick: kickSource('onepieceidle', opKickMiner, 'onepieceKickChannels'),
   digikick: kickSource('digiidle', digiKickMiner, 'digiidleKickChannels'),
@@ -127,9 +129,10 @@ async function bulkPlan(platformWanted, want, hours, exclude, only = []) {
   if (!source || !gameEnabled(source.game)) return { items: [], missing: {} };
   const { game, site, miner: m, key, login } = source;
   const platform = platformWanted; // nos itens vai o nome do painel, que é como ele acha a rota de resgate da conta
-  const channels = source.channels();
   // Só a conta escolhida: cada conta é um jogador do jogo, e o bônus vai para quem resgata.
   const usable = m.accounts.filter((a) => !a.account.needsRelink && only.includes(`${platform}:${key(a)}`));
+  const balanceOf = (c) => Math.max(0, ...usable.map((a) => a.channel(c).balance ?? 0));
+  const channels = bulkChannels(source.list(), { isLive: source.isLive, offline: source.offline, balanceOf });
   if (!usable.length || !channels.length) return planBulk({ game, want, hours, shops: [], accounts: [] });
   await rewardCheck.refresh(site, channels, BULK_SHOP_AGE);
   const shops = channels.flatMap((channel) => {

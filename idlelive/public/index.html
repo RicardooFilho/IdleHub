@@ -1434,7 +1434,7 @@
 <wa-dialog id="points-dialog" label="Pontos do canal" class="brand-twitch" light-dismiss><div class="points-wrap" id="points-all"></div></wa-dialog>
 <wa-dialog id="rewards-dialog" label="Loja" class="brand-twitch" light-dismiss><div id="rewards"></div></wa-dialog>
 <wa-dialog id="bulk-dialog" label="Resgate em lote" class="brand-twitch" light-dismiss>
-  <p class="meta" style="margin-top:0">Para cada bônus do <span class="bulk-game">Pokeidle</span>, escolha o pacote e quantos você quer. O painel procura nas lives da <span id="bulk-where">Twitch</span> que estão no ar onde a conta escolhida tem saldo, começando pela recompensa mais barata. Você confere o plano antes de resgatar.</p>
+  <p class="meta" style="margin-top:0">Para cada bônus do <span class="bulk-game">Pokeidle</span>, escolha o pacote e quantos você quer. O painel procura <span id="bulk-where">nas lives da Twitch que estão no ar</span> onde a conta escolhida tem saldo, começando pela recompensa mais barata. Você confere o plano antes de resgatar.</p>
   <wa-select id="bulk-accounts" label="Conta" size="small" hint="Os bônus vão para a conta do jogo de quem resgata, então o lote usa só o saldo desta conta." style="margin-bottom:var(--wa-space-m)"></wa-select>
   <div class="bulk-want" id="bulk-want"></div>
   <p class="meta bulk-hint">Cada resgate dá o tempo do pacote escolhido. As horas se somam no jogo.</p>
@@ -2745,6 +2745,8 @@
 
   // Um lote por seção e por conta: cada conta da Twitch ou da Kick é um jogador do jogo, e o bônus vai
   // para quem resgata. Por isso o plano usa só o saldo da conta escolhida, nunca o de outra.
+  // Lotes que usam também os canais offline (offline: true em BULK_SOURCES no server.js).
+  const BULK_OFFLINE = ['kick'];
   function openBulk(platform) {
     if (!BULK_GAMES[platform]) return;
     const info = BULK_GAMES[platform];
@@ -2772,7 +2774,7 @@
     select.value = account ?? '';
     $('bulk-dialog').label = `Resgate em lote · ${whereOf(platform)}`;
     $('bulk-dialog').querySelector('.bulk-game').textContent = info.game;
-    $('bulk-where').textContent = platformLabel(platform);
+    $('bulk-where').textContent = BULK_OFFLINE.includes(platform) ? `nos canais da ${platformLabel(platform)}, no ar ou offline,` : `nas lives da ${platformLabel(platform)} que estão no ar`;
     $('bulk-dialog').className = `brand-${brandOf(platform)}`;
     // Abriu já com quantidades da última vez: o plano aparece sem precisar mexer.
     if (account) scheduleBulkPlan();
@@ -2850,7 +2852,7 @@
         : bulkRow(r.item, '<wa-icon class="fail" name="circle-xmark" label="falhou"></wa-icon>') + `<div class="bulk-fail">${esc(r.error)}</div>`).join('')}</div>`);
     } else if (plan) {
       const missing = Object.entries(plan.missing ?? {}).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${bulkLabel(k)} de ${bulk.hours[k] ?? 1}h`);
-      if (missing.length) parts.push(callout('warning', 'triangle-exclamation', `Faltaram ${missing.join(', ')}: a conta não tem saldo para isso nas lives no ar, ou nenhuma delas tem esse pacote agora.`));
+      if (missing.length) parts.push(callout('warning', 'triangle-exclamation', `Faltaram ${missing.join(', ')}: ${BULK_OFFLINE.includes(bulk.platform) ? 'a conta não tem saldo para isso nos canais, ou nenhum deles tem esse pacote agora' : 'a conta não tem saldo para isso nas lives no ar, ou nenhuma delas tem esse pacote agora'}.`));
       const total = plan.items.reduce((sum, o) => sum + o.cost, 0);
       parts.push(plan.items.length
         ? `<div class="meta">${plural(plan.items.length, 'resgate', 'resgates')}, ${fmt(total)} pontos no total:</div>

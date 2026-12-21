@@ -55,9 +55,16 @@ const usable = (r, game, now) => BULK_GAMES[game].match(r) && !r.paused && r.inS
 // Identificador de uma escolha (conta + canal + recompensa), para o painel pular as que já falharam.
 export const offerKey = (o) => `${o.platform}:${o.key}:${o.channel}:${o.rewardId}`;
 
+// Canais onde o lote procura: as lives no ar e, com offline (Pokeidle na Kick, onde resgatar com o canal offline
+// vale), também os canais offline onde a conta tem saldo. Offline sem saldo fica de fora: ler a loja dele só atrasaria
+// o plano. isLive(canal) e balanceOf(canal) vêm do servidor.
+export function bulkChannels(list, { isLive, offline = false, balanceOf = () => 0 }) {
+  return list.filter((c) => isLive(c) || (offline && balanceOf(c) > 0));
+}
+
 // game = jogo do lote; want = { xp: 5, … }; hours = pacote de cada bônus ({ xp: 10, lure: 1 }; um número vale para
 // todos), porque cada bônus tem o seu preço e o jogador escolhe o pacote de cada um;
-// shops = [{ platform, channel, rewards }] (só lives no ar); accounts = [{ platform, key, login, balances: { canal: saldo } }];
+// shops = [{ platform, channel, rewards }] (os canais de bulkChannels); accounts = [{ platform, key, login, balances: { canal: saldo } }];
 // exclude = offerKeys que já falharam.
 // Cada resgate vai para a recompensa mais barata daquele bônus que alguma conta paga; no empate, para a conta
 // com mais saldo sobrando (assim os resgates se espalham entre as contas). Devolve os resgates e o que faltou.

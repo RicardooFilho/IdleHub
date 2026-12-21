@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planBulk, kindOf, offerKey, hoursOf } from '../src/bulk.js';
+import { planBulk, kindOf, offerKey, hoursOf, bulkChannels } from '../src/bulk.js';
 
 const reward = (id, title, cost, extra = {}) => ({ id, title, prompt: 'Bônus no PokeIdle', cost, paused: false, inStock: true, subOnly: false, inputRequired: false, cooldownUntil: null, ...extra });
 const acc = (platform, key, balances) => ({ platform, key, login: key, balances });
@@ -121,4 +121,12 @@ test('planBulk: cada bônus com o seu pacote', () => {
   assert.deepEqual(missing, { capture: 1 });
   // Bônus sem pacote na lista fica com o de 1h.
   assert.deepEqual(summary(planBulk({ want: { lure: 1 }, hours: { xp: 10 }, shops, accounts }).items), ['1@k:s1']);
+});
+
+test('bulkChannels: só lives no ar, ou também offline com saldo quando o lote aceita', () => {
+  const list = ['clovao', 'dersin', 'vazio', 'cogu'];
+  const isLive = (c) => c === 'clovao' || c === 'cogu';
+  const balanceOf = (c) => ({ clovao: 4640, dersin: 2550, vazio: 0, cogu: 0 })[c];
+  assert.deepEqual(bulkChannels(list, { isLive, balanceOf }), ['clovao', 'cogu']);
+  assert.deepEqual(bulkChannels(list, { isLive, balanceOf, offline: true }), ['clovao', 'dersin', 'cogu']);
 });

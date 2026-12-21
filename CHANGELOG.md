@@ -2,6 +2,11 @@
 
 Tudo que muda para quem usa o IdleHub. O histórico do IdleLive avulso, de antes de entrar no IdleHub, está em [idlelive/CHANGELOG.md](idlelive/CHANGELOG.md).
 
+## 21/12/2026
+
+### Mudanças
+- **Painel (IdleLive) → Resgate em lote do Pokeidle na Kick**: o lote agora usa também os canais offline onde a conta tem saldo, e não só as lives no ar. Na Kick, o resgate com o canal offline funciona e o bônus chega no jogo, então os pontos parados nesses canais também entram no plano.
+
 ## 20/12/2026
 
 ### Novidades
