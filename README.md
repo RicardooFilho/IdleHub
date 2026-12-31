@@ -159,6 +159,8 @@ Ao passar de `maxAccounts`, o IdleHub avisa com o `banWarning` e pede confirmaç
   a conta recarrega ao ligar ou desligar).
 - Só entram extensões **Manifest V3** que agem **só nos sites dos seus jogos** (adicione o jogo antes). Ficam de fora as que querem
   qualquer site, os cookies, os pedidos de rede (`webRequest`), `debugger` ou programas do PC (`nativeMessaging`).
+  Exceção: algumas APIs conhecidas (lista `KNOWN_APIS` em `src/main/extrisk.js`, hoje só a API de PvP da guilda BRUTALITY) são aceitas
+  em `host_permissions`, só pelo endereço exato e por `https`, com aviso na tela de risco. Nos content scripts, nunca.
 - **Popup, painel lateral e janela:** extensão com popup, painel lateral ou janela própria (a página que ela abre ao clicar no ícone,
   como o cockpit da Rotom Sniper) ganha um botão com o nome dela no topo da conta **expandida**.
   Ele abre a tela da extensão numa janela própria, ligada àquela conta (a extensão vê a conta como a aba ativa). Páginas que ela

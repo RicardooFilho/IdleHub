@@ -89,6 +89,22 @@ function patternAllowed(pat, gameHosts) {
   return sites.has(siteOf(host));
 }
 
+// APIs de fora dos jogos que o IdleHub aceita em host_permissions (nunca nos content scripts): só o endereço
+// exato, por https e sem curinga. Elas só deixam o código de fundo da extensão falar com esse servidor; não
+// dão acesso a nenhuma página. Cada uma vira aviso na tela de risco, para a pessoa saber para onde vão os dados.
+const KNOWN_APIS = {
+  'api-v2-production-9f90187b.up.railway.app': 'API de PvP da guilda BRUTALITY, usada pela extensão "PokeIdle PvP squares"',
+};
+
+// O padrão aponta para uma API da lista? Só https e o endereço exato (um "*." no começo não vale:
+// up.railway.app é de muita gente).
+function knownApiOf(pat) {
+  const p = parsePattern(pat);
+  if (!p || p.scheme !== 'https') return null;
+  const host = p.host.replace(/:443$/, '');
+  return Object.hasOwn(KNOWN_APIS, host) ? host : null;
+}
+
 // Caminho de arquivo dentro da extensão: sem .., sem barra no começo, sem letra de unidade.
 const badPath = (p) => typeof p !== 'string' || !p || /^([a-z]:|[\\/])/i.test(p) || p.split(/[\\/]/).includes('..');
 
@@ -126,7 +142,9 @@ function analyzeManifest(manifest, { gameHosts = [], files = null } = {}) {
 
   for (const p of [...perms, ...optional]) if (BLOCKED[p]) errors.push(`Pede a permissão "${p}": ${BLOCKED[p]}. O IdleHub não instala extensões assim.`);
   if (!gameHosts.length && (scriptHosts.length || hostsAll.length)) errors.push('Adicione primeiro o jogo no IdleHub: a extensão só pode agir nos sites dos seus jogos.');
-  const outside = [...new Set([...scriptHosts, ...hostsAll].filter((h) => !patternAllowed(h, gameHosts)))];
+  const apis = [...new Set(hostsAll.filter((h) => !patternAllowed(h, gameHosts)).map(knownApiOf).filter(Boolean))];
+  for (const host of apis) warnings.push(`Envia dados para fora do jogo: ${host} (${KNOWN_APIS[host]}).`);
+  const outside = [...new Set([...scriptHosts, ...hostsAll.filter((h) => !knownApiOf(h))].filter((h) => !patternAllowed(h, gameHosts)))];
   if (gameHosts.length && outside.length) {
     errors.push(`Quer acessar sites que não são dos seus jogos (${outside.slice(0, 4).join(', ')}${outside.length > 4 ? '…' : ''}). Isso incluiria até o login do Google. O IdleHub só instala extensões que ficam no site do jogo.`);
   }
@@ -310,6 +328,6 @@ function diffVersions(oldSum, newSum, oldFiles, newFiles) {
 }
 
 module.exports = {
-  BLOCKED, PERMS, UNSUPPORTED, PARTIAL, TESTED, siteOf, parsePattern, hostOfPattern, patternAllowed,
+  BLOCKED, PERMS, UNSUPPORTED, PARTIAL, TESTED, KNOWN_APIS, knownApiOf, siteOf, parsePattern, hostOfPattern, patternAllowed,
   analyzeManifest, extensionPage, compatibility, scanCode, buildSummary, diffVersions,
 };

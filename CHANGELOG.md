@@ -7,6 +7,9 @@ Tudo que muda para quem usa o IdleHub. O histórico do IdleLive avulso, de antes
 ### Novidades
 - **Mercado do PokeIdle**: uma conta aberta do PokeIdle lê o Mercado sozinha: a cada 15 minutos, o preço de cada item (menor preço e média de venda), os anúncios novos e as vendas recentes; a cada 3 horas, todos os anúncios de Pokémon abertos, para tirar os que já foram vendidos. Vai devagar, um pedido por vez, nunca compra nada e para enquanto você usa o Mercado na conta. Fica guardado só no seu PC, sem o nick de quem vende. Vem ligado, com liberação do dono do jogo, e dá para desligar em Ajustes, "Buscar o Mercado do PokeIdle". Também em Ajustes dá para escolher qual conta faz a busca. Uma vez por dia ela também traz a planilha de vendas do jogo (até 5.000 vendas dos últimos 30 dias), para o histórico de preços já começar cheio. Esses dados vão alimentar a sugestão de time do PvP por orçamento.
 
+### Mudanças
+- **Extensões**: a extensão de PvP da guilda BRUTALITY ("PokeIdle PvP squares") agora pode ser instalada pela pasta. Ela fala com a API da guilda (`api-v2-production-9f90187b.up.railway.app`), e a tela de risco avisa que ela envia dados para esse endereço. Outros sites fora dos jogos continuam recusados.
+
 ## 25/12/2026
 
 ### Novidades

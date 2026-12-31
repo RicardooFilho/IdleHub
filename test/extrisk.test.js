@@ -181,3 +181,18 @@ test('recusa caminho com ".." no popup (MV2 e MV3) e no painel lateral', () => {
   ]) assert.ok(analyze(over).errors.some((e) => e.includes('caminho de arquivo inválido')), JSON.stringify(over));
   assert.deepEqual(analyze({ side_panel: { default_path: 'p.html' }, browser_action: { default_popup: 'p.html' } }).errors, []);
 });
+
+test('aceita a API conhecida só em host_permissions, com aviso', () => {
+  const api = 'https://api-v2-production-9f90187b.up.railway.app/*';
+  const ok = analyze({ permissions: ['offscreen'], host_permissions: [api], content_scripts: [{ matches: ['https://pokeidle.io/*'], js: ['content.js'] }] });
+  assert.deepEqual(ok.errors, []);
+  assert.ok(ok.warnings.some((w) => w.includes('api-v2-production-9f90187b.up.railway.app')));
+  // nos content scripts continua proibida: lá ela rodaria código numa página de fora
+  assert.ok(analyze({ content_scripts: [{ matches: [api], js: ['content.js'] }] }).errors.length);
+  // só o endereço exato e por https: o resto do railway.app é de outras pessoas
+  for (const pat of ['http://api-v2-production-9f90187b.up.railway.app/*', 'https://*.up.railway.app/*', 'https://*.api-v2-production-9f90187b.up.railway.app/*', 'https://brutality-pvp-api-production.up.railway.app/*', '*://api-v2-production-9f90187b.up.railway.app/*']) {
+    assert.ok(analyze({ host_permissions: [pat] }).errors.length, pat);
+  }
+  // a API não abre a porta para outros sites junto com ela
+  assert.ok(analyze({ host_permissions: [api, 'https://accounts.google.com/*'] }).errors.length);
+});
