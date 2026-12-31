@@ -633,6 +633,23 @@ test('One Piece: até 2 contas da Kick, com acontecimentos marcados "One Piece:"
   kick.onepieceAccounts.length = 0;
 });
 
+test('CraftIdle e NarutoIdle: até 4 contas da Kick cada, com acontecimentos marcados com o nome do jogo', async () => {
+  const { KickMiner } = await import('../src/kickpoints.js');
+  const { kick } = await import('../src/store.js');
+  let next = 90;
+  respond = (url) => (url.endsWith('/v1/user') ? json({ id: next, username: `g${next}` }) : json({}));
+  for (const [game, name, key] of [['craftidle', 'CraftIdle', 'craftidleAccounts'], ['narutoidle', 'NarutoIdle', 'narutoidleAccounts']]) {
+    const m = new KickMiner({ log: () => {}, game, saved: kick[key] });
+    assert.equal(m.state().max, 4);
+    await m.addAccount(`tok${next}`);
+    next++;
+    assert.equal(kick[key].length, 1);
+    m.accounts[0].markRelink();
+    assert.ok(recentEvents().bad.some((e) => e.text === `${name}: o token foi recusado; cole um token novo em ${name} → Kick`));
+    kick[key].length = 0;
+  }
+});
+
 test('DigiIdle: até 4 contas da Kick, com acontecimentos marcados "DigiIdle:"', async () => {
   const { KickMiner } = await import('../src/kickpoints.js');
   const { kick } = await import('../src/store.js');

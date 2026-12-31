@@ -5,7 +5,7 @@ watchdog que recarrega conta travada, contas "dormindo" para liberar memória e
 alertas lendo valores da página. Tudo roda no PC de cada pessoa; não há servidor.
 
 Inclui o **Painel** (o [IdleLive](idlelive/README.md)): contas da Twitch e da Kick
-juntando pontos do canal nas lives dos parceiros (Pokeidle, LoLdle, One Piece e DigiIdle) e histórico. As contas dos
+juntando pontos do canal nas lives dos parceiros (Pokeidle, LoLdle, One Piece, CraftIdle, NarutoIdle e DigiIdle) e histórico. As contas dos
 jogos continuam rodando enquanto você usa o Painel.
 
 ## Rodar no seu PC (desenvolvimento)
@@ -265,7 +265,7 @@ Em **Configurações → Sons dos avisos**: um volume geral e, para cada tipo de
 - Se ele cair, o IdleHub abre de novo sozinho. Os jogos não são afetados.
 - Os dados (tokens da Twitch/Kick, canais, histórico) ficam em `%APPDATA%/IdleHub/idlelive`,
   **nunca** na pasta do projeto nem no git. Os arquivos com logins (`kick.json`, `points.json`, `lolidle.json`,
-  `onepiece.json`, `digiidle.json`) ficam criptografados (AES-256-GCM); a chave fica em `%APPDATA%/IdleHub/idlelive-chave.bin`,
+  `onepiece.json`, `digiidle.json`, `craftidle.json`, `narutoidle.json`) ficam criptografados (AES-256-GCM); a chave fica em `%APPDATA%/IdleHub/idlelive-chave.bin`,
   protegida pelo `safeStorage` (só a sua conta do Windows abre). Sem a chave certa, o arquivo é guardado como `.sem-chave-…`
   e as contas precisam ser vinculadas de novo.
 - O Painel só atende quem tem a senha que o IdleHub cria a cada vez que abre (vai no endereço do Painel e vira um cookie).

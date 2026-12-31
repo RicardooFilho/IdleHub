@@ -29,10 +29,15 @@ test('sem config.json, começa com as listas do parceiros.json e grava', () => {
   }
   assert.deepEqual(store.partnerChanges, {});
   assert.deepEqual(JSON.parse(fs.readFileSync(file('config.json'), 'utf8')).channels, partners.channels);
-  assert.deepEqual(store.kick, { accounts: [], lolidleAccounts: [], onepieceAccounts: [], digiidleAccounts: [] });
+  assert.deepEqual(store.kick, { accounts: [], lolidleAccounts: [], onepieceAccounts: [], digiidleAccounts: [], craftidleAccounts: [], narutoidleAccounts: [] });
   assert.deepEqual(store.lolidle, { accounts: [] });
   assert.deepEqual(store.onepiece, { accounts: [] });
   assert.deepEqual(store.digiidle, { accounts: [] });
+  assert.deepEqual(store.craftidle, { accounts: [] });
+  assert.deepEqual(store.narutoidle, { accounts: [] });
+  // CraftIdle e NarutoIdle começam com os parceiros deles, nas duas plataformas.
+  for (const key of ['craftidleChannels', 'craftidleKickChannels', 'narutoidleChannels', 'narutoidleKickChannels']) assert.ok(store.config[key].length > 0, key);
+  assert.ok(store.GAMES.includes('craftidle') && store.GAMES.includes('narutoidle'));
 });
 
 test('points.json antigo (objeto) vira lista', () => {

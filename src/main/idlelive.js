@@ -18,7 +18,7 @@ const RETRY_BUSY_MS = 10000;
 // Chave que criptografa os arquivos com tokens (idlelive/src/secret.js), guardada com a proteção do Windows.
 // Fica fora da pasta do IdleLive: copiar só aquela pasta não leva junto o que abre os tokens.
 const KEY_FILE = 'idlelive-chave.bin';
-const DATA_FILES = ['config.json', 'kick.json', 'points.json', 'lolidle.json', 'onepiece.json', 'digiidle.json', 'stats.json', 'eventos.jsonl'];
+const DATA_FILES = ['config.json', 'kick.json', 'points.json', 'lolidle.json', 'onepiece.json', 'digiidle.json', 'craftidle.json', 'narutoidle.json', 'stats.json', 'eventos.jsonl'];
 
 // Empacotado, a pasta fica fora do .asar (asarUnpack), porque o IdleLive lê e grava arquivos nela.
 const ROOT = path.join(__dirname, '..', '..', 'idlelive').replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`);
@@ -114,7 +114,7 @@ class IdleLive {
   }
 
   hasData() {
-    return ['points.json', 'kick.json', 'lolidle.json', 'onepiece.json', 'digiidle.json'].some((f) => fs.existsSync(path.join(this.dataDir(), f)));
+    return ['points.json', 'kick.json', 'lolidle.json', 'onepiece.json', 'digiidle.json', 'craftidle.json', 'narutoidle.json'].some((f) => fs.existsSync(path.join(this.dataDir(), f)));
   }
 
   setStatus(s) {

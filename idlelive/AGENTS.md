@@ -27,8 +27,9 @@ IdleLive é um painel local (Node.js) para jogadores de jogos idle que dão bôn
 - **LoLdle:** até 5 contas da Twitch ficam em silêncio no **chat** (IRC) dos parceiros que estão ao vivo (`src/lolidle.js` e `src/chat.js`). É a presença no chat que dá o bônus desse jogo na Twitch; não assistem a live nem juntam pontos. Na Kick, até 5 contas próprias (`kick.lolidleAccounts`) juntam pontos nos canais de `config.lolidleKickChannels`, com o mesmo `KickMiner` do Pokeidle (`game: 'lolidle'`). Só aqui existe o **resgate automático** (`autoRedeem` no `KickMiner`, `account.auto` em `kick.json`): desligado por padrão, pede a recompensa escolhida pelo título; resgata no canal escolhido (ao vivo) ou nas lives assistidas, uma vez por live ou a cada `every` minutos.
 - **One Piece:** igual ao Pokeidle, com até 2 contas em cada plataforma: Twitch com o mesmo `PointsMiner` (`game: 'onepieceidle'`, contas em `onepiece.json`, canais em `config.onepieceChannels`) e Kick com o `KickMiner` (`kick.onepieceAccounts`, `config.onepieceKickChannels`).
 - **DigiIdle:** igual ao LoLdle: na Twitch, só o chat, com até 4 contas: o mesmo `LolIdleMiner` (`game: 'digiidle'`, contas em `digiidle.json`, canais em `config.digiidleChannels`). Na Kick, até 4 contas próprias (`kick.digiidleAccounts`) juntam pontos nos canais de `config.digiidleKickChannels`, com o `KickMiner` (`game: 'digiidle'`, rotas `/api/digikick/…`).
+- **CraftIdle** e **NarutoIdle:** iguais ao One Piece, com até 4 contas em cada plataforma: Twitch com o `PointsMiner` (`game: 'craftidle'`/`'narutoidle'`, contas em `craftidle.json`/`narutoidle.json`, canais em `config.craftidleChannels`/`config.narutoidleChannels`) e Kick com o `KickMiner` (`kick.craftidleAccounts`/`kick.narutoidleAccounts`, `config.craftidleKickChannels`/`config.narutoidleKickChannels`). Os três jogos desse tipo ficam em `PAIR_GAMES` (no `server.js` e no `public/index.html`): jogo novo igual a eles entra lá, com as listas no `store.js`, os textos em `TWITCH_GAMES`/`KICK_GAMES` e as páginas copiadas no HTML.
 
-Os acontecimentos de cada jogo começam com o nome dele (`LoLdle:`, `One Piece:`, `DigiIdle:`; os do Pokeidle sem prefixo): é assim que o painel separa os jogos. Uma conta não fica em dois jogos de pontos na mesma plataforma (`isTaken`), porque cada uma só conta 2 lives.
+Os acontecimentos de cada jogo começam com o nome dele (`LoLdle:`, `One Piece:`, `CraftIdle:`, `NarutoIdle:`, `DigiIdle:`; os do Pokeidle sem prefixo): é assim que o painel separa os jogos. Uma conta não fica em dois jogos de pontos na mesma plataforma (`isTaken`), porque cada uma só conta 2 lives.
 
 Cada jogo pode ser desligado em Configurações → Jogos (`gameEnabled` em `src/store.js`).
 
@@ -36,7 +37,7 @@ O público é de jogadores, não programadores. Veja o [README.md](README.md).
 
 ## Segurança e dados
 
-- **Nunca** leia em voz alta, copie, faça commit ou envie `accounts.json`, `kick.json`, `points.json`, `lolidle.json`, `onepiece.json`, `digiidle.json`, `stats.json` ou `.token.json`. Eles têm tokens, segredos e dados das contas e estão no `.gitignore`. Antes de cada commit, confira com `git status` que nenhum deles entrou.
+- **Nunca** leia em voz alta, copie, faça commit ou envie `accounts.json`, `kick.json`, `points.json`, `lolidle.json`, `onepiece.json`, `digiidle.json`, `craftidle.json`, `narutoidle.json`, `stats.json` ou `.token.json`. Eles têm tokens, segredos e dados das contas e estão no `.gitignore`. Antes de cada commit, confira com `git status` que nenhum deles entrou.
 - Não peça para o usuário colar segredos (Client Secret, tokens) no chat. Eles são colados só no painel local.
 - O servidor escuta só em `127.0.0.1`. Não mude para `0.0.0.0`.
 - O servidor só atende o próprio painel: confere o `Host` (tem de ser `localhost` ou `127.0.0.1`) e, na API, o `Origin` (`server.js`). Sem isso, qualquer site aberto no navegador mandaria pedidos para o painel. Não tire essas checagens nem adicione cabeçalhos de CORS.

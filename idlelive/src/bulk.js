@@ -1,4 +1,4 @@
-// Resgate em lote dos jogos de pontos (Pokeidle, One Piece, DigiIdle e LoLdle): o jogador escolhe o pacote
+// Resgate em lote dos jogos de pontos (Pokeidle, One Piece, CraftIdle, NarutoIdle, DigiIdle e LoLdle): o jogador escolhe o pacote
 // (1h, 3h, 5h ou 10h) e diz quantos de cada bônus quer ("5 XP, 5 Shiny Lure, 5 Capture Boost"), e o painel escolhe
 // de quais contas e lives sai cada um. Só monta o plano; quem resgata é o painel, um por vez, pelo mesmo resgate
 // da loja (redeem), depois de o jogador conferir e confirmar.
@@ -30,6 +30,24 @@ export const BULK_GAMES = {
       xp: { label: 'XP', match: /\bxp\b/i },
       capture: { label: 'Capture Boost', match: /captur/i },
       lure: { label: 'UX Lure', match: /lure/i },
+    },
+  },
+  // CraftIdle: "CraftIdle: +10% XP (1 h)", "+10% Mineração (1 h)" e "+5% Drop (1 h)".
+  craftidle: {
+    match: cites(/craft\s*idle/i),
+    kinds: {
+      xp: { label: 'XP', match: /\bxp\b/i },
+      mining: { label: 'Mineração', match: /minera/i },
+      drop: { label: 'Drop', match: /\bdrop\b/i },
+    },
+  },
+  // NarutoIdle: "Naruto Idle: +10% de XP por 5 h", "+10% de Selamento por 5 h" e "+10% de Desperto por 5 h".
+  narutoidle: {
+    match: cites(/naruto\s*idle/i),
+    kinds: {
+      xp: { label: 'XP', match: /\bxp\b/i },
+      seal: { label: 'Selamento', match: /selam/i },
+      awaken: { label: 'Desperto', match: /despert/i },
     },
   },
   // LoLdle só vende o bônus de XP (a moldura não é bônus).

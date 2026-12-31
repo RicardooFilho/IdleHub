@@ -13,17 +13,21 @@ const POINTS_FILE = path.join(DATA_DIR, 'points.json');
 const LOLIDLE_FILE = path.join(DATA_DIR, 'lolidle.json');
 const ONEPIECE_FILE = path.join(DATA_DIR, 'onepiece.json');
 const DIGIIDLE_FILE = path.join(DATA_DIR, 'digiidle.json');
+const CRAFTIDLE_FILE = path.join(DATA_DIR, 'craftidle.json');
+const NARUTOIDLE_FILE = path.join(DATA_DIR, 'narutoidle.json');
 
 export const MAX_ACCOUNTS = 4; // contas de pontos, na Twitch e na Kick
 export const MAX_LOL_ACCOUNTS = 5; // contas do LoLdle: até 5 no chat da Twitch e até 5 na Kick
 export const MAX_OP_ACCOUNTS = 2; // contas de pontos do One Piece: até 2 na Twitch e até 2 na Kick
 export const MAX_DIGI_ACCOUNTS = 4; // contas do DigiIdle: até 4 no chat da Twitch e até 4 na Kick
+export const MAX_CRAFT_ACCOUNTS = 4; // contas de pontos do CraftIdle: até 4 na Twitch e até 4 na Kick
+export const MAX_NARUTO_ACCOUNTS = 4; // contas de pontos do NarutoIdle: até 4 na Twitch e até 4 na Kick
 
 // Chave dos arquivos com tokens (src/secret.js). Só o IdleHub manda; sai do ambiente logo aqui, para nenhum
 // processo filho (navegador do botão ▶) herdar.
 const KEY = parseKey(process.env.IDLELIVE_DATA_KEY);
 delete process.env.IDLELIVE_DATA_KEY;
-const SECRET_FILES = new Set([KICK_FILE, POINTS_FILE, LOLIDLE_FILE, ONEPIECE_FILE, DIGIIDLE_FILE]);
+const SECRET_FILES = new Set([KICK_FILE, POINTS_FILE, LOLIDLE_FILE, ONEPIECE_FILE, DIGIIDLE_FILE, CRAFTIDLE_FILE, NARUTOIDLE_FILE]);
 const isSecret = (file) => !!KEY && SECRET_FILES.has(path.resolve(file));
 
 // Lê um JSON. Se o arquivo estiver quebrado (ex.: o PC desligou no meio de uma gravação antiga), guarda uma cópia
@@ -68,7 +72,8 @@ export function writeJson(file, data, space = 2) {
 
 // Listas de parceiros dos jogos. O parceiros.json vem em cada versão e o atualizador troca ele; o config.json é do
 // jogador e nunca é trocado. Ao abrir, entra no config.json quem virou parceiro e sai quem deixou de ser.
-export const PARTNER_LISTS = ['channels', 'kickChannels', 'lolidleChannels', 'lolidleKickChannels', 'onepieceChannels', 'onepieceKickChannels', 'digiidleChannels', 'digiidleKickChannels'];
+export const PARTNER_LISTS = ['channels', 'kickChannels', 'lolidleChannels', 'lolidleKickChannels', 'onepieceChannels', 'onepieceKickChannels', 'digiidleChannels', 'digiidleKickChannels',
+  'craftidleChannels', 'craftidleKickChannels', 'narutoidleChannels', 'narutoidleKickChannels'];
 const PARTNERS_FILE = path.join(ROOT, 'parceiros.json');
 // Mudanças desde a versão 1.5.0, a última antes do parceiros.json. Num config.json dessa época, que ainda não
 // guarda a lista em "partners", é assim que se sabe o que mudou desde a versão que o jogador tinha.
@@ -117,20 +122,27 @@ config.onepieceChannels ??= []; // canais da Twitch do One Piece (pontos do cana
 config.onepieceKickChannels ??= []; // canais da Kick do One Piece
 config.digiidleChannels ??= []; // canais da Twitch do DigiIdle (só presença no chat, como no LoLdle)
 config.digiidleKickChannels ??= []; // canais da Kick do DigiIdle (pontos do canal, como no Pokeidle)
+config.craftidleChannels ??= []; // canais da Twitch do CraftIdle (pontos do canal, como no One Piece)
+config.craftidleKickChannels ??= []; // canais da Kick do CraftIdle
+config.narutoidleChannels ??= []; // canais da Twitch do NarutoIdle (pontos do canal, como no One Piece)
+config.narutoidleKickChannels ??= []; // canais da Kick do NarutoIdle
 const partnersBefore = JSON.stringify(config.partners);
 // O que entrou e saiu da lista ao abrir, para o servidor avisar no painel.
 export const partnerChanges = applyPartners(config, readJson(PARTNERS_FILE, {}), fresh);
 if (JSON.stringify(config.partners) !== partnersBefore) writeJson(CONFIG_FILE, config);
 
-// { clientId, clientSecret, browser: 'chrome' | 'brave' | 'edge', accounts: [{ id, username, token, profile, needsRelink }], lolidleAccounts: [...], onepieceAccounts: [...], digiidleAccounts: [...] }
+// { clientId, clientSecret, browser: 'chrome' | 'brave' | 'edge', accounts: [{ id, username, token, profile, needsRelink }], lolidleAccounts: [...], onepieceAccounts: [...], digiidleAccounts: [...], craftidleAccounts: [...], narutoidleAccounts: [...] }
 // App da Kick (opcional), navegador do botão ▶ e as contas da Kick que juntam pontos (login pelo token da conta):
-// accounts nos canais do Pokeidle, lolidleAccounts nos do LoLdle, onepieceAccounts nos do One Piece e digiidleAccounts nos do DigiIdle.
+// accounts nos canais do Pokeidle, lolidleAccounts nos do LoLdle, onepieceAccounts nos do One Piece, digiidleAccounts nos do DigiIdle,
+// craftidleAccounts nos do CraftIdle e narutoidleAccounts nos do NarutoIdle.
 export const kick = readJson(KICK_FILE, {});
 delete kick.profiles; // perfis das janelas antigas da Kick, que não existem mais
 kick.accounts ??= [];
 kick.lolidleAccounts ??= [];
 kick.onepieceAccounts ??= [];
 kick.digiidleAccounts ??= [];
+kick.craftidleAccounts ??= [];
+kick.narutoidleAccounts ??= [];
 
 // [{ login, userId, accessToken, refreshToken, deviceId, needsRelink, streakDone: [ids das lives com a sequência garantida] }]
 // Contas que juntam pontos do canal (login do app de TV da Twitch). Versões antigas guardavam uma conta só, como objeto.
@@ -146,6 +158,12 @@ lolidle.accounts ??= [];
 export const onepiece = readJson(ONEPIECE_FILE, {});
 onepiece.accounts ??= [];
 
+// { accounts: [...] }: contas de pontos da Twitch do CraftIdle e do NarutoIdle, no mesmo formato do onepiece.json.
+export const craftidle = readJson(CRAFTIDLE_FILE, {});
+craftidle.accounts ??= [];
+export const narutoidle = readJson(NARUTOIDLE_FILE, {});
+narutoidle.accounts ??= [];
+
 // { accounts: [...] }: contas da Twitch no chat dos canais do DigiIdle, no mesmo formato do lolidle.json.
 export const digiidle = readJson(DIGIIDLE_FILE, {});
 digiidle.accounts ??= [];
@@ -156,9 +174,11 @@ export const saveKick = () => writeJson(KICK_FILE, kick);
 export const savePoints = () => writeJson(POINTS_FILE, pointsAccounts);
 export const saveOnepiece = () => writeJson(ONEPIECE_FILE, onepiece);
 export const saveDigiidle = () => writeJson(DIGIIDLE_FILE, digiidle);
+export const saveCraftidle = () => writeJson(CRAFTIDLE_FILE, craftidle);
+export const saveNarutoidle = () => writeJson(NARUTOIDLE_FILE, narutoidle);
 
 // Jogos do painel (Configurações → Jogos). Ficam em config.games só quando alguém mexe: sem a chave, o jogo está ligado.
-export const GAMES = ['pokeidle', 'lolidle', 'onepieceidle', 'digiidle'];
+export const GAMES = ['pokeidle', 'lolidle', 'onepieceidle', 'digiidle', 'craftidle', 'narutoidle'];
 export const gameEnabled = (game) => config.games?.[game] !== false;
 export function setGameEnabled(game, enabled) {
   if (!GAMES.includes(game)) throw new Error('Jogo desconhecido');

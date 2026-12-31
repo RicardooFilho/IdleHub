@@ -30,8 +30,8 @@
   /* Cor de destaque: laranja no geral, roxo na Twitch, verde na Kick. */
   :root, .brand-orange { --brand: var(--orange); --brand-on: #1f0900; --brand-soft: rgba(252, 94, 3, .14); --brand-text: #ff9a5c; }
   #page-twitch, .brand-twitch { --brand: var(--twitch); --brand-on: #fff; --brand-soft: rgba(145, 71, 255, .16); --brand-text: #c9a8ff; }
-  #page-kick, #page-lolidle-kick, #page-onepiece-kick, #page-digiidle-kick, .brand-kick { --brand: var(--kick); --brand-on: #0b1a05; --brand-soft: rgba(83, 252, 24, .12); --brand-text: #a6ff7f; }
-  :root, #page-twitch, #page-kick, #page-lolidle-kick, #page-onepiece-kick, #page-digiidle-kick, .brand-orange, .brand-twitch, .brand-kick {
+  #page-kick, #page-lolidle-kick, #page-onepiece-kick, #page-digiidle-kick, #page-craftidle-kick, #page-narutoidle-kick, .brand-kick { --brand: var(--kick); --brand-on: #0b1a05; --brand-soft: rgba(83, 252, 24, .12); --brand-text: #a6ff7f; }
+  :root, #page-twitch, #page-kick, #page-lolidle-kick, #page-onepiece-kick, #page-digiidle-kick, #page-craftidle-kick, #page-narutoidle-kick, .brand-orange, .brand-twitch, .brand-kick {
     --wa-color-brand-fill-loud: var(--brand);
     --wa-color-brand-fill-normal: var(--brand-soft);
     --wa-color-brand-fill-quiet: var(--brand-soft);
@@ -218,7 +218,7 @@
   .platform.twitch { background: var(--twitch); color: #fff; }
   .platform.kick { background: var(--kick); color: #0b1a05; }
   .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--live); box-shadow: 0 0 8px var(--live); flex: none; }
-  #page-kick .live-dot, #page-lolidle-kick .live-dot, #page-onepiece-kick .live-dot, #page-digiidle-kick .live-dot { background: var(--kick); box-shadow: 0 0 8px var(--kick); }
+  #page-kick .live-dot, #page-lolidle-kick .live-dot, #page-onepiece-kick .live-dot, #page-digiidle-kick .live-dot, #page-craftidle-kick .live-dot, #page-narutoidle-kick .live-dot { background: var(--kick); box-shadow: 0 0 8px var(--kick); }
   /* Bolinha piscando: a conta ainda não segue o canal (o follow automático vai chegar nele). */
   .unfollowed { animation: follow-blink 1.1s ease-in-out infinite; }
   @keyframes follow-blink { 50% { opacity: .2; } }
@@ -642,6 +642,8 @@
       <div class="nav-group"><a href="#twitch" data-page="twitch" data-pages="twitch kick pokeidle-calc"><svg class="nav-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12a10 10 0 0 1 20 0z" fill="#e3350d"/><path d="M2 12a10 10 0 0 0 20 0z" fill="#f2f2f2"/><g fill="none" stroke="#16181d" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/></g><circle cx="12" cy="12" r="3.2" fill="#f2f2f2" stroke="#16181d" stroke-width="1.6"/></svg><span class="nav-text">Pokemon</span> <wa-badge class="count" variant="success" pill data-count="pokeidle" hidden></wa-badge></a><div class="nav-sub"><div class="nav-sub-list"><div class="nav-sub-title">Pokemon</div><a href="#twitch" data-page="twitch" class="brand-twitch"><wa-icon family="brands" name="twitch"></wa-icon>Twitch <wa-badge class="count" variant="success" pill data-count="twitch" hidden></wa-badge></a><a href="#kick" data-page="kick" class="brand-kick"><svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z"/></svg>Kick <wa-badge class="count" variant="success" pill data-count="kick" hidden></wa-badge></a><a href="#pokeidle-calc" data-page="pokeidle-calc" class="brand-orange"><wa-icon name="calculator"></wa-icon>Calculadora</a></div></div></div>
       <div class="nav-group"><a href="#lolidle" data-page="lolidle" data-pages="lolidle lolidle-kick"><svg class="nav-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#c28f2c" d="m1.912 0 1.212 2.474v19.053L1.912 24h14.73l1.337-4.682H8.33V0ZM12 1.516c-.913 0-1.798.112-2.648.312v1.74a9.738 9.738 0 0 1 2.648-.368c5.267 0 9.536 4.184 9.536 9.348a9.203 9.203 0 0 1-2.3 6.086l-.273.954-.602 2.112c2.952-1.993 4.89-5.335 4.89-9.122C23.25 6.468 18.213 1.516 12 1.516Zm0 2.673c-.924 0-1.814.148-2.648.414v13.713h8.817a8.246 8.246 0 0 0 2.36-5.768c0-4.617-3.818-8.359-8.529-8.359zM2.104 7.312A10.858 10.858 0 0 0 .75 12.576c0 1.906.492 3.7 1.355 5.266z"/></svg><span class="nav-text">LoL</span> <wa-badge class="count" variant="success" pill data-count="lolidle-all" hidden></wa-badge></a><div class="nav-sub"><div class="nav-sub-list"><div class="nav-sub-title">LoL</div><a href="#lolidle" data-page="lolidle" class="brand-twitch"><wa-icon family="brands" name="twitch"></wa-icon>Twitch <wa-badge class="count" variant="success" pill data-count="lolidle" hidden></wa-badge></a><a href="#lolidle-kick" data-page="lolidle-kick" class="brand-kick"><svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z"/></svg>Kick <wa-badge class="count" variant="success" pill data-count="lolidle-kick" hidden></wa-badge></a></div></div></div>
       <div class="nav-group"><a href="#onepiece" data-page="onepiece" data-pages="onepiece onepiece-kick"><svg class="nav-svg" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="16" rx="11" ry="4" fill="#e8c35a"/><path d="M5.5 15.2C5.5 9 8.4 5 12 5s6.5 4 6.5 10.2z" fill="#f2d36b"/><path d="M5.7 13.2h12.6v2.2H5.7z" fill="#d3312b"/></svg><span class="nav-text">One Piece</span> <wa-badge class="count" variant="success" pill data-count="onepiece-all" hidden></wa-badge></a><div class="nav-sub"><div class="nav-sub-list"><div class="nav-sub-title">One Piece</div><a href="#onepiece" data-page="onepiece" class="brand-twitch"><wa-icon family="brands" name="twitch"></wa-icon>Twitch <wa-badge class="count" variant="success" pill data-count="onepiece" hidden></wa-badge></a><a href="#onepiece-kick" data-page="onepiece-kick" class="brand-kick"><svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z"/></svg>Kick <wa-badge class="count" variant="success" pill data-count="onepiece-kick" hidden></wa-badge></a></div></div></div>
+      <div class="nav-group"><a href="#craftidle" data-page="craftidle" data-pages="craftidle craftidle-kick"><svg class="nav-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 21.2 16.4 9" fill="none" stroke="#a8743f" stroke-width="2.8" stroke-linecap="round"/><path d="M6.6 4.4c4.6-1.8 9.8-.6 13 2.6s4.4 8.4 2.6 13l-2.4-.9c1.3-3.6.3-7.6-2.2-10.1S11.1 5.5 7.5 6.8z" fill="#a9bccb"/></svg><span class="nav-text">Craft</span> <wa-badge class="count" variant="success" pill data-count="craftidle-all" hidden></wa-badge></a><div class="nav-sub"><div class="nav-sub-list"><div class="nav-sub-title">Craft</div><a href="#craftidle" data-page="craftidle" class="brand-twitch"><wa-icon family="brands" name="twitch"></wa-icon>Twitch <wa-badge class="count" variant="success" pill data-count="craftidle" hidden></wa-badge></a><a href="#craftidle-kick" data-page="craftidle-kick" class="brand-kick"><svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z"/></svg>Kick <wa-badge class="count" variant="success" pill data-count="craftidle-kick" hidden></wa-badge></a></div></div></div>
+      <div class="nav-group"><a href="#narutoidle" data-page="narutoidle" data-pages="narutoidle narutoidle-kick"><svg class="nav-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 1.5 2.6 7.9 7.9 2.6-7.9 2.6-2.6 7.9-2.6-7.9L1.5 12l7.9-2.6z" fill="#b9c3cd"/><circle cx="12" cy="12" r="3.3" fill="#f08a24"/><circle cx="12" cy="12" r="1.5" fill="#16181d"/></svg><span class="nav-text">Naruto</span> <wa-badge class="count" variant="success" pill data-count="narutoidle-all" hidden></wa-badge></a><div class="nav-sub"><div class="nav-sub-list"><div class="nav-sub-title">Naruto</div><a href="#narutoidle" data-page="narutoidle" class="brand-twitch"><wa-icon family="brands" name="twitch"></wa-icon>Twitch <wa-badge class="count" variant="success" pill data-count="narutoidle" hidden></wa-badge></a><a href="#narutoidle-kick" data-page="narutoidle-kick" class="brand-kick"><svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z"/></svg>Kick <wa-badge class="count" variant="success" pill data-count="narutoidle-kick" hidden></wa-badge></a></div></div></div>
       <div class="nav-group"><a href="#digiidle" data-page="digiidle" data-pages="digiidle digiidle-kick"><svg class="nav-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="2.5" width="17" height="19" rx="6" fill="#2f7fd8"/><rect x="7" y="6" width="10" height="8" rx="1.6" fill="#cfe9ff"/><circle cx="9" cy="17.6" r="1.3" fill="#ffb020"/><circle cx="15" cy="17.6" r="1.3" fill="#ffb020"/></svg><span class="nav-text">Digimon</span> <wa-badge class="count" variant="success" pill data-count="digiidle-all" hidden></wa-badge></a><div class="nav-sub"><div class="nav-sub-list"><div class="nav-sub-title">Digimon</div><a href="#digiidle" data-page="digiidle" class="brand-twitch"><wa-icon family="brands" name="twitch"></wa-icon>Twitch <wa-badge class="count" variant="success" pill data-count="digiidle" hidden></wa-badge></a><a href="#digiidle-kick" data-page="digiidle-kick" class="brand-kick"><svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z"/></svg>Kick <wa-badge class="count" variant="success" pill data-count="digiidle-kick" hidden></wa-badge></a></div></div></div>
       <div class="nav-label">Acompanhar</div>
       <a href="#historico" data-page="historico"><wa-icon name="chart-column"></wa-icon><span class="nav-text">Histórico</span></a>
@@ -694,6 +696,18 @@
               <wa-badge variant="success" pill data-count="onepiece-all" hidden></wa-badge>
               <wa-button size="small" appearance="plain" href="#onepiece">Abrir<wa-icon slot="end" name="arrow-right"></wa-icon></wa-button></div>
             <div id="ov-onepieceidle"></div>
+          </wa-card>
+          <wa-card class="game" data-game-card="craftidle">
+            <div slot="header" class="game-head"><span data-game-icon="craftidle"></span><h2>CraftIdle</h2>
+              <wa-badge variant="success" pill data-count="craftidle-all" hidden></wa-badge>
+              <wa-button size="small" appearance="plain" href="#craftidle">Abrir<wa-icon slot="end" name="arrow-right"></wa-icon></wa-button></div>
+            <div id="ov-craftidle"></div>
+          </wa-card>
+          <wa-card class="game" data-game-card="narutoidle">
+            <div slot="header" class="game-head"><span data-game-icon="narutoidle"></span><h2>NarutoIdle</h2>
+              <wa-badge variant="success" pill data-count="narutoidle-all" hidden></wa-badge>
+              <wa-button size="small" appearance="plain" href="#narutoidle">Abrir<wa-icon slot="end" name="arrow-right"></wa-icon></wa-button></div>
+            <div id="ov-narutoidle"></div>
           </wa-card>
           <wa-card class="game" data-game-card="digiidle">
             <div slot="header" class="game-head"><span data-game-icon="digiidle"></span><h2>DigiIdle</h2>
@@ -1096,6 +1110,120 @@
         </div>
       </section>
 
+      <!-- CraftIdle: pontos do canal na Twitch -->
+      <section class="page brand-twitch" id="page-craftidle">
+        <nav class="game-tabs">
+          <a href="#craftidle" class="brand-twitch active"><wa-icon family="brands" name="twitch"></wa-icon>Twitch <wa-badge class="count" variant="success" pill data-count="craftidle" hidden></wa-badge></a>
+          <a href="#craftidle-kick" class="brand-kick"><svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z"/></svg>Kick <wa-badge class="count" variant="success" pill data-count="craftidle-kick" hidden></wa-badge></a>
+        </nav>
+        <div>
+          <h2><wa-icon name="coins"></wa-icon>Pontos do canal
+            <wa-button class="help-btn" appearance="plain" size="small" data-action="farm-help" title="Como funciona o farm de pontos"><wa-icon name="circle-info" label="Como funciona"></wa-icon></wa-button>
+            <wa-button class="bulk-btn" size="small" variant="brand" appearance="outlined" data-action="bulk-open" data-platform="crafttwitch" title="Resgatar vários bônus de uma vez, com o saldo de uma conta"><wa-icon slot="start" name="layer-group"></wa-icon>Resgate em lote</wa-button></h2>
+          <p class="meta" style="margin-top:calc(-1 * var(--wa-space-2xs))">Igual ao Pokeidle na Twitch: cada conta assiste em segundo plano até 2 lives dos canais do CraftIdle, pega os baús e junta os pontos do canal para você resgatar o bônus. Use contas diferentes das dos outros jogos.</p>
+          <div id="crafttwitch-link"></div>
+          <div class="points-grid" id="crafttwitch-points"></div>
+        </div>
+        <div>
+          <div class="toolbar">
+            <h2 style="margin:0">Canais do CraftIdle</h2>
+            <wa-radio-group orientation="horizontal" value="all" size="small" data-filter="crafttwitch">
+              <wa-radio appearance="button" value="all">Todos</wa-radio>
+              <wa-radio appearance="button" value="live">Ao vivo</wa-radio>
+              <wa-radio appearance="button" value="offline">Offline</wa-radio>
+            </wa-radio-group>
+            <wa-input placeholder="Nome do canal da Twitch" size="small" data-add="crafttwitch"><wa-icon slot="start" name="plus"></wa-icon></wa-input>
+            <wa-button size="small" variant="brand" appearance="outlined" data-action="add-channel" data-platform="crafttwitch">Adicionar</wa-button>
+          </div>
+          <div class="cards" id="crafttwitch-channels"></div>
+        </div>
+      </section>
+
+      <!-- CraftIdle: pontos do canal na Kick -->
+      <section class="page" id="page-craftidle-kick">
+        <nav class="game-tabs">
+          <a href="#craftidle" class="brand-twitch"><wa-icon family="brands" name="twitch"></wa-icon>Twitch <wa-badge class="count" variant="success" pill data-count="craftidle" hidden></wa-badge></a>
+          <a href="#craftidle-kick" class="brand-kick active"><svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z"/></svg>Kick <wa-badge class="count" variant="success" pill data-count="craftidle-kick" hidden></wa-badge></a>
+        </nav>
+        <div>
+          <h2><wa-icon name="coins"></wa-icon>Pontos do canal
+            <wa-button class="help-btn" appearance="plain" size="small" data-action="kick-help" title="Como funciona o farm na Kick"><wa-icon name="circle-info" label="Como funciona"></wa-icon></wa-button>
+            <wa-button class="bulk-btn" size="small" variant="brand" appearance="outlined" data-action="bulk-open" data-platform="craftkick" title="Resgatar vários bônus de uma vez, com o saldo de uma conta"><wa-icon slot="start" name="layer-group"></wa-icon>Resgate em lote</wa-button></h2>
+          <p class="meta" style="margin-top:calc(-1 * var(--wa-space-2xs))">Igual ao Pokeidle na Kick: cada conta assiste em segundo plano até 2 lives dos canais do CraftIdle e junta os pontos do canal para você resgatar o bônus. Use contas diferentes das dos outros jogos.</p>
+          <div class="points-grid" id="craftkick-points"></div>
+        </div>
+        <div>
+          <div class="toolbar">
+            <h2 style="margin:0">Canais do CraftIdle</h2>
+            <wa-radio-group orientation="horizontal" value="all" size="small" data-filter="craftkick">
+              <wa-radio appearance="button" value="all">Todos</wa-radio>
+              <wa-radio appearance="button" value="live">Ao vivo</wa-radio>
+              <wa-radio appearance="button" value="offline">Offline</wa-radio>
+            </wa-radio-group>
+            <wa-input placeholder="Nome do canal da Kick" size="small" data-add="craftkick"><wa-icon slot="start" name="plus"></wa-icon></wa-input>
+            <wa-button size="small" variant="brand" appearance="outlined" data-action="add-channel" data-platform="craftkick">Adicionar</wa-button>
+          </div>
+          <div class="cards" id="craftkick-channels"></div>
+        </div>
+      </section>
+
+      <!-- NarutoIdle: pontos do canal na Twitch -->
+      <section class="page brand-twitch" id="page-narutoidle">
+        <nav class="game-tabs">
+          <a href="#narutoidle" class="brand-twitch active"><wa-icon family="brands" name="twitch"></wa-icon>Twitch <wa-badge class="count" variant="success" pill data-count="narutoidle" hidden></wa-badge></a>
+          <a href="#narutoidle-kick" class="brand-kick"><svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z"/></svg>Kick <wa-badge class="count" variant="success" pill data-count="narutoidle-kick" hidden></wa-badge></a>
+        </nav>
+        <div>
+          <h2><wa-icon name="coins"></wa-icon>Pontos do canal
+            <wa-button class="help-btn" appearance="plain" size="small" data-action="farm-help" title="Como funciona o farm de pontos"><wa-icon name="circle-info" label="Como funciona"></wa-icon></wa-button>
+            <wa-button class="bulk-btn" size="small" variant="brand" appearance="outlined" data-action="bulk-open" data-platform="narutotwitch" title="Resgatar vários bônus de uma vez, com o saldo de uma conta"><wa-icon slot="start" name="layer-group"></wa-icon>Resgate em lote</wa-button></h2>
+          <p class="meta" style="margin-top:calc(-1 * var(--wa-space-2xs))">Igual ao Pokeidle na Twitch: cada conta assiste em segundo plano até 2 lives dos canais do NarutoIdle, pega os baús e junta os pontos do canal para você resgatar o bônus. Use contas diferentes das dos outros jogos.</p>
+          <div id="narutotwitch-link"></div>
+          <div class="points-grid" id="narutotwitch-points"></div>
+        </div>
+        <div>
+          <div class="toolbar">
+            <h2 style="margin:0">Canais do NarutoIdle</h2>
+            <wa-radio-group orientation="horizontal" value="all" size="small" data-filter="narutotwitch">
+              <wa-radio appearance="button" value="all">Todos</wa-radio>
+              <wa-radio appearance="button" value="live">Ao vivo</wa-radio>
+              <wa-radio appearance="button" value="offline">Offline</wa-radio>
+            </wa-radio-group>
+            <wa-input placeholder="Nome do canal da Twitch" size="small" data-add="narutotwitch"><wa-icon slot="start" name="plus"></wa-icon></wa-input>
+            <wa-button size="small" variant="brand" appearance="outlined" data-action="add-channel" data-platform="narutotwitch">Adicionar</wa-button>
+          </div>
+          <div class="cards" id="narutotwitch-channels"></div>
+        </div>
+      </section>
+
+      <!-- NarutoIdle: pontos do canal na Kick -->
+      <section class="page" id="page-narutoidle-kick">
+        <nav class="game-tabs">
+          <a href="#narutoidle" class="brand-twitch"><wa-icon family="brands" name="twitch"></wa-icon>Twitch <wa-badge class="count" variant="success" pill data-count="narutoidle" hidden></wa-badge></a>
+          <a href="#narutoidle-kick" class="brand-kick active"><svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z"/></svg>Kick <wa-badge class="count" variant="success" pill data-count="narutoidle-kick" hidden></wa-badge></a>
+        </nav>
+        <div>
+          <h2><wa-icon name="coins"></wa-icon>Pontos do canal
+            <wa-button class="help-btn" appearance="plain" size="small" data-action="kick-help" title="Como funciona o farm na Kick"><wa-icon name="circle-info" label="Como funciona"></wa-icon></wa-button>
+            <wa-button class="bulk-btn" size="small" variant="brand" appearance="outlined" data-action="bulk-open" data-platform="narutokick" title="Resgatar vários bônus de uma vez, com o saldo de uma conta"><wa-icon slot="start" name="layer-group"></wa-icon>Resgate em lote</wa-button></h2>
+          <p class="meta" style="margin-top:calc(-1 * var(--wa-space-2xs))">Igual ao Pokeidle na Kick: cada conta assiste em segundo plano até 2 lives dos canais do NarutoIdle e junta os pontos do canal para você resgatar o bônus. Use contas diferentes das dos outros jogos.</p>
+          <div class="points-grid" id="narutokick-points"></div>
+        </div>
+        <div>
+          <div class="toolbar">
+            <h2 style="margin:0">Canais do NarutoIdle</h2>
+            <wa-radio-group orientation="horizontal" value="all" size="small" data-filter="narutokick">
+              <wa-radio appearance="button" value="all">Todos</wa-radio>
+              <wa-radio appearance="button" value="live">Ao vivo</wa-radio>
+              <wa-radio appearance="button" value="offline">Offline</wa-radio>
+            </wa-radio-group>
+            <wa-input placeholder="Nome do canal da Kick" size="small" data-add="narutokick"><wa-icon slot="start" name="plus"></wa-icon></wa-input>
+            <wa-button size="small" variant="brand" appearance="outlined" data-action="add-channel" data-platform="narutokick">Adicionar</wa-button>
+          </div>
+          <div class="cards" id="narutokick-channels"></div>
+        </div>
+      </section>
+
       <!-- DigiIdle: contas da Twitch no chat, como no LoLdle -->
       <section class="page brand-twitch" id="page-digiidle">
         <nav class="game-tabs">
@@ -1173,6 +1301,8 @@
             <wa-switch data-game="pokeidle" hint="Pontos do canal nas lives dos parceiros, na Twitch e na Kick">Pokeidle</wa-switch>
             <wa-switch data-game="lolidle" hint="Contas da Twitch no chat e pontos do canal na Kick, nas lives dos parceiros">LoLdle</wa-switch>
             <wa-switch data-game="onepieceidle" hint="Pontos do canal nas lives dos parceiros, na Twitch e na Kick">One Piece</wa-switch>
+            <wa-switch data-game="craftidle" hint="Pontos do canal nas lives dos parceiros, na Twitch e na Kick">CraftIdle</wa-switch>
+            <wa-switch data-game="narutoidle" hint="Pontos do canal nas lives dos parceiros, na Twitch e na Kick">NarutoIdle</wa-switch>
             <wa-switch data-game="digiidle" hint="Contas da Twitch no chat e pontos do canal na Kick, nas lives dos parceiros">DigiIdle</wa-switch>
           </wa-card>
           <wa-card>
@@ -1191,7 +1321,7 @@
               <wa-button variant="brand" appearance="outlined" size="small" data-action="update-check"><wa-icon slot="start" name="arrows-rotate"></wa-icon>Procurar atualização</wa-button>
             </div>
           </wa-card>
-          <wa-card data-game-card="pokeidle lolidle onepieceidle digiidle">
+          <wa-card data-game-card="pokeidle lolidle onepieceidle digiidle craftidle narutoidle">
             <h2 slot="header"><wa-icon name="window-maximize"></wa-icon>Navegador e perfis</h2>
             <div class="meta">O botão <wa-icon name="play"></wa-icon> dos pontos abre a live no navegador para você resgatar as recompensas. Para ela abrir já logada na conta certa, escolha o perfil do navegador em que cada conta está logada. Sem escolher, a live pode abrir logada na conta errada.</div>
             <div class="setting-row"><span>Navegador</span><wa-select size="small" id="browser-select" style="min-width:220px"></wa-select></div>
@@ -1217,13 +1347,29 @@
               <b class="brand-kick" style="color:var(--brand-text)"><svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z"/></svg> One Piece · Contas da Kick</b>
               <div id="opkick-profiles"></div>
             </div>
+            <div data-game-card="craftidle">
+              <wa-divider></wa-divider>
+              <b class="brand-twitch" style="color:var(--brand-text)"><wa-icon family="brands" name="twitch"></wa-icon> CraftIdle · Contas da Twitch</b>
+              <div id="crafttwitch-profiles"></div>
+              <wa-divider></wa-divider>
+              <b class="brand-kick" style="color:var(--brand-text)"><svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z"/></svg> CraftIdle · Contas da Kick</b>
+              <div id="craftkick-profiles"></div>
+            </div>
+            <div data-game-card="narutoidle">
+              <wa-divider></wa-divider>
+              <b class="brand-twitch" style="color:var(--brand-text)"><wa-icon family="brands" name="twitch"></wa-icon> NarutoIdle · Contas da Twitch</b>
+              <div id="narutotwitch-profiles"></div>
+              <wa-divider></wa-divider>
+              <b class="brand-kick" style="color:var(--brand-text)"><svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z"/></svg> NarutoIdle · Contas da Kick</b>
+              <div id="narutokick-profiles"></div>
+            </div>
             <div data-game-card="digiidle">
               <wa-divider></wa-divider>
               <b class="brand-kick" style="color:var(--brand-text)"><svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z"/></svg> DigiIdle · Contas da Kick</b>
               <div id="digikick-profiles"></div>
             </div>
           </wa-card>
-          <wa-card data-game-card="pokeidle lolidle onepieceidle digiidle">
+          <wa-card data-game-card="pokeidle lolidle onepieceidle digiidle craftidle narutoidle">
             <h2 slot="header"><svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z"/></svg>App da Kick (opcional)</h2>
             <div id="kick-app-status"></div>
             <div class="meta">Sem o app, o painel vê quem está ao vivo na Kick perguntando canal por canal (a cada 2 minutos). Com o app, é um pedido só a cada minuto. Para criar: <b>kick.com → Configurações → Desenvolvedor</b> (Redirect URL: <code>http://localhost</code>), depois cole os dados. Não mostre o Client Secret para ninguém.</div>
@@ -1447,6 +1593,8 @@
   <div id="confirm-summary" class="confirm-summary" hidden><span id="confirm-what"></span><b id="confirm-how-much"></b></div>
   <p id="confirm-text" class="confirm-text"></p>
   <wa-button slot="footer" appearance="plain" data-dialog="close">Cancelar</wa-button>
+  <wa-button slot="footer" variant="brand" appearance="outlined" id="confirm-alt5" hidden></wa-button>
+  <wa-button slot="footer" variant="brand" appearance="outlined" id="confirm-alt4" hidden></wa-button>
   <wa-button slot="footer" variant="brand" appearance="outlined" id="confirm-alt3" hidden></wa-button>
   <wa-button slot="footer" variant="brand" appearance="outlined" id="confirm-alt2" hidden></wa-button>
   <wa-button slot="footer" variant="brand" appearance="outlined" id="confirm-alt" hidden></wa-button>
@@ -1488,31 +1636,47 @@
   const $$ = (sel) => [...document.querySelectorAll(sel)];
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   let state = null;
-  const filters = { twitch: 'all', kick: 'all', lolidle: 'all', lolkick: 'all', optwitch: 'all', opkick: 'all', digiidle: 'all', digikick: 'all' };
+  // Jogos de pontos na Twitch e na Kick iguais ao Pokeidle, cada um com as próprias contas e canais (PAIR_GAMES no server.js):
+  // tw e kk = seções do painel (Twitch e Kick); page = página da Twitch (a da Kick é page-kick); state = chave no state;
+  // points e channels = rotas da Twitch (/api/<points>/…, /api/<channels>); match = recompensas que citam o jogo na loja.
+  const PAIR_GAMES = {
+    onepieceidle: { name: 'One Piece', page: 'onepiece', state: 'onepiece', tw: 'optwitch', kk: 'opkick', points: 'oppoints', channels: 'opchannels', match: /one\s*(idle\s*)?piece|op\s*idle/i },
+    craftidle: { name: 'CraftIdle', page: 'craftidle', state: 'craftidle', tw: 'crafttwitch', kk: 'craftkick', points: 'craftpoints', channels: 'craftchannels', match: /craft\s*idle/i },
+    narutoidle: { name: 'NarutoIdle', page: 'narutoidle', state: 'narutoidle', tw: 'narutotwitch', kk: 'narutokick', points: 'narutopoints', channels: 'narutochannels', match: /naruto\s*idle/i },
+  };
+  const PAIRS = Object.entries(PAIR_GAMES).map(([game, g]) => ({ game, ...g }));
+  // Jogo (de PAIR_GAMES) de uma seção do painel, Twitch ou Kick.
+  const pairOf = (platform) => PAIRS.find((g) => g.tw === platform || g.kk === platform);
+  const pairMap = (fn) => Object.fromEntries(PAIRS.flatMap(fn));
+  const filters = { twitch: 'all', kick: 'all', lolidle: 'all', lolkick: 'all', digiidle: 'all', digikick: 'all', ...pairMap((g) => [[g.tw, 'all'], [g.kk, 'all']]) };
 
-  // Contas de pontos: 'twitch' e 'kick' são do Pokeidle; 'lolkick' são as contas da Kick do LoLdle;
-  // 'optwitch' e 'opkick' são as do One Piece; 'digikick' as da Kick do DigiIdle. Contas no chat: 'lolidle' (LoLdle) e 'digiidle' (DigiIdle).
-  const isKick = (platform) => ['kick', 'lolkick', 'opkick', 'digikick'].includes(platform);
-  const isTwitchPoints = (platform) => platform === 'twitch' || platform === 'optwitch';
+  // Contas de pontos: 'twitch' e 'kick' são do Pokeidle; 'lolkick' são as contas da Kick do LoLdle; 'digikick' as da Kick do DigiIdle;
+  // as do One Piece, do CraftIdle e do NarutoIdle estão em PAIR_GAMES. Contas no chat: 'lolidle' (LoLdle) e 'digiidle' (DigiIdle).
+  const isKick = (platform) => ['kick', 'lolkick', 'digikick'].includes(platform) || pairOf(platform)?.kk === platform;
+  const isTwitchPoints = (platform) => platform === 'twitch' || pairOf(platform)?.tw === platform;
   const isChat = (platform) => platform === 'lolidle' || platform === 'digiidle';
   const brandOf = (platform) => (isKick(platform) ? 'kick' : 'twitch');
   const accountsOf = (platform) => ({
     twitch: state?.points?.accounts, kick: state?.kick?.points?.accounts, lolkick: state?.lolidle?.kick?.points?.accounts,
-    optwitch: state?.onepiece?.points?.accounts, opkick: state?.onepiece?.kick?.points?.accounts,
     digikick: state?.digiidle?.kick?.points?.accounts,
+    ...pairMap((g) => [[g.tw, state?.[g.state]?.points?.accounts], [g.kk, state?.[g.state]?.kick?.points?.accounts]]),
   })[platform] ?? [];
-  const kickChannelsOf = (platform) => ({ kick: state.kick.channels, lolkick: state.lolidle?.kick?.channels, opkick: state.onepiece?.kick?.channels, digikick: state.digiidle?.kick?.channels })[platform] ?? [];
-  const twitchChannelsOf = (platform) => (platform === 'optwitch' ? state.onepiece?.channels : state.channels) ?? [];
-  // Rotas das contas: /api/points/<login> (Pokeidle) e /api/oppoints/<login> (One Piece) na Twitch,
-  // /api/<kick|lolkick|opkick|digikick>/accounts/<id> na Kick.
-  const linkPath = (platform) => (platform === 'optwitch' ? 'oppoints' : 'points');
+  const kickChannelsOf = (platform) => ({ kick: state.kick.channels, lolkick: state.lolidle?.kick?.channels, digikick: state.digiidle?.kick?.channels,
+    ...pairMap((g) => [[g.kk, state[g.state]?.kick?.channels]]) })[platform] ?? [];
+  const twitchChannelsOf = (platform) => (pairOf(platform) ? state[pairOf(platform).state]?.channels : state.channels) ?? [];
+  // Rotas das contas: /api/points/<login> (Pokeidle) e /api/<points de PAIR_GAMES>/<login> na Twitch,
+  // /api/<kick|lolkick|digikick|kk de PAIR_GAMES>/accounts/<id> na Kick.
+  const linkPath = (platform) => pairOf(platform)?.points ?? 'points';
   const accountPath = (platform, key) => isTwitchPoints(platform) ? `${linkPath(platform)}/${encodeURIComponent(key)}` : `${platform}/accounts/${encodeURIComponent(key)}`;
   // Onde cada conta é adicionada, para os textos ("Adicione uma conta em …").
-  const whereOf = (platform) => ({ twitch: 'Pokeidle → Twitch', kick: 'Pokeidle → Kick', lolkick: 'LoLdle → Kick', optwitch: 'One Piece → Twitch', opkick: 'One Piece → Kick', digikick: 'DigiIdle → Kick' })[platform];
+  const whereOf = (platform) => ({ twitch: 'Pokeidle → Twitch', kick: 'Pokeidle → Kick', lolkick: 'LoLdle → Kick', digikick: 'DigiIdle → Kick',
+    ...pairMap((g) => [[g.tw, `${g.name} → Twitch`], [g.kk, `${g.name} → Kick`]]) })[platform];
   // Página de cada plataforma.
-  const PAGE_OF = { twitch: 'twitch', kick: 'kick', lolidle: 'lolidle', lolkick: 'lolidle-kick', optwitch: 'onepiece', opkick: 'onepiece-kick', digiidle: 'digiidle', digikick: 'digiidle-kick' };
+  const PAGE_OF = { twitch: 'twitch', kick: 'kick', lolidle: 'lolidle', lolkick: 'lolidle-kick', digiidle: 'digiidle', digikick: 'digiidle-kick',
+    ...pairMap((g) => [[g.tw, g.page], [g.kk, `${g.page}-kick`]]) };
   // Nome da conta no histórico de pontos (recordPoints no servidor).
-  const HISTORY_SUFFIX = { twitch: '', kick: ' (Kick)', lolkick: ' (LoLdle Kick)', optwitch: ' (One Piece)', opkick: ' (One Piece Kick)', digikick: ' (DigiIdle Kick)' };
+  const HISTORY_SUFFIX = { twitch: '', kick: ' (Kick)', lolkick: ' (LoLdle Kick)', digikick: ' (DigiIdle Kick)',
+    ...pairMap((g) => [[g.tw, ` (${g.name})`], [g.kk, ` (${g.name} Kick)`]]) };
 
   // Subtítulo de Configurações: dentro do IdleHub não há "iniciar com o Windows" nem "atualizar".
   const CONFIG_SUB = {
@@ -1551,9 +1715,10 @@
     list: `<div style="display:flex;flex-direction:column;gap:var(--wa-space-s)">${repeat(4, skel('100%', 14))}</div>`,
   };
   for (const [id, kind] of Object.entries({ kpis: 'kpis', points: 'accounts', 'kick-points': 'accounts', 'lol-accounts': 'accounts', 'lolkick-points': 'accounts',
-    'optwitch-points': 'accounts', 'opkick-points': 'accounts', 'digi-accounts': 'accounts', 'digikick-points': 'accounts',
+    'digi-accounts': 'accounts', 'digikick-points': 'accounts',
     'twitch-channels': 'cards', 'kick-channels': 'cards', 'lol-channels': 'cards', 'lolkick-channels': 'cards',
-    'optwitch-channels': 'cards', 'opkick-channels': 'cards', 'digi-channels': 'cards', 'digikick-channels': 'cards', 'ov-week': 'list', 'ov-events': 'list' })) {
+    'digi-channels': 'cards', 'digikick-channels': 'cards', 'ov-week': 'list', 'ov-events': 'list',
+    ...pairMap((g) => [[`${g.tw}-points`, 'accounts'], [`${g.kk}-points`, 'accounts'], [`${g.tw}-channels`, 'cards'], [`${g.kk}-channels`, 'cards']]) })) {
     const el = $(id);
     if (!el) continue;
     el.innerHTML = SKELETONS[kind];
@@ -1647,13 +1812,13 @@
   // Cancelar, Esc ou clique fora respondem false. danger = ícone de aviso (não dá para desfazer).
   // summary = [o quê, quanto], em destaque acima do texto (ex.: recompensa e preço).
   // A cor segue a seção aberta, ou brand ('twitch', 'kick', 'orange') quando a ação é de outra plataforma.
-  // alt = texto de um segundo botão (escolha entre duas opções): ele responde 'alt'. alt2 = um terceiro, responde 'alt2'; alt3 = um quarto, responde 'alt3'.
+  // alt = texto de um segundo botão (escolha entre duas opções): ele responde 'alt'. alt2 = um terceiro, responde 'alt2'; alt3, alt4 e alt5, idem.
   let confirmDone = null;
-  function ask({ title, text, ok = 'Confirmar', danger = false, brand, summary, alt, alt2, alt3 }) {
+  function ask({ title, text, ok = 'Confirmar', danger = false, brand, summary, alt, alt2, alt3, alt4, alt5 }) {
     confirmDone?.(false); // uma pergunta nova fecha a anterior como "não"
     const dialog = $('confirm-dialog');
     const page = document.querySelector('.page.active')?.id ?? '';
-    brand ??= /kick/.test(page) ? 'kick' : /twitch|lolidle|onepiece|digiidle/.test(page) ? 'twitch' : 'orange';
+    brand ??= /kick/.test(page) ? 'kick' : /twitch|lolidle|onepiece|digiidle|craftidle|narutoidle/.test(page) ? 'twitch' : 'orange';
     dialog.className = `brand-${brand}`;
     dialog.label = title;
     $('confirm-title').textContent = title;
@@ -1666,8 +1831,10 @@
     $('confirm-alt').hidden = !alt;
     $('confirm-alt2').textContent = alt2 ?? '';
     $('confirm-alt2').hidden = !alt2;
-    $('confirm-alt3').textContent = alt3 ?? '';
-    $('confirm-alt3').hidden = !alt3;
+    for (const [id, label] of [['confirm-alt3', alt3], ['confirm-alt4', alt4], ['confirm-alt5', alt5]]) {
+      $(id).textContent = label ?? '';
+      $(id).hidden = !label;
+    }
     dialog.open = true;
     return new Promise((resolve) => {
       confirmDone = (answer) => {
@@ -1680,7 +1847,7 @@
   $('confirm-yes').addEventListener('click', () => confirmDone?.(true));
   $('confirm-alt').addEventListener('click', () => confirmDone?.('alt'));
   $('confirm-alt2').addEventListener('click', () => confirmDone?.('alt2'));
-  $('confirm-alt3').addEventListener('click', () => confirmDone?.('alt3'));
+  for (const n of [3, 4, 5]) $(`confirm-alt${n}`).addEventListener('click', () => confirmDone?.(`alt${n}`));
   // O wa-hide de menus e dicas lá dentro também sobe até aqui: só conta o do próprio diálogo.
   $('confirm-dialog').addEventListener('wa-hide', (e) => e.target === e.currentTarget && confirmDone?.(false));
 
@@ -1718,7 +1885,7 @@
     renderChat('lolidle');
     renderLolidleKick();
     renderKickPoints();
-    renderOnepiece();
+    for (const g of PAIRS) renderPair(g);
     renderChat('digiidle');
     renderDigiidleKick();
     // Dica do ▶ só enquanto o jogador ainda não usou e já tem conta.
@@ -1726,7 +1893,7 @@
     try {
       tipSeen = localStorage.getItem('playTipSeen') === '1';
     } catch {}
-    const hasAccounts = ['twitch', 'kick', 'lolkick', 'optwitch', 'opkick', 'digikick'].some((p) => accountsOf(p).length);
+    const hasAccounts = ['twitch', 'kick', 'lolkick', 'digikick', ...PAIRS.flatMap((g) => [g.tw, g.kk])].some((p) => accountsOf(p).length);
     $$('.play-tip').forEach((t) => (t.hidden = tipSeen || !hasAccounts));
     renderShop();
     renderHistory();
@@ -1789,17 +1956,18 @@
 
   // Servidor antigo não manda "games": tudo ligado.
   const gameOn = (game) => state?.games?.[game] !== false;
-  const GAME_NAME = { pokeidle: 'Pokeidle', lolidle: 'LoLdle', onepieceidle: 'One Piece', digiidle: 'DigiIdle' };
+  const GAME_NAME = { pokeidle: 'Pokeidle', lolidle: 'LoLdle', onepieceidle: 'One Piece', craftidle: 'CraftIdle', narutoidle: 'NarutoIdle', digiidle: 'DigiIdle' };
   const GAME_IDS = Object.keys(GAME_NAME);
   // Jogos com pontos do canal (o Histórico e os pontos de hoje vêm deles). O LoLdle e o DigiIdle têm pontos só na Kick.
-  const POINTS_GAMES = ['pokeidle', 'lolidle', 'onepieceidle', 'digiidle'];
+  const POINTS_GAMES = GAME_IDS;
   const pointsOn = () => POINTS_GAMES.some(gameOn);
   // Jogo de cada página. O Histórico aparece com qualquer jogo de pontos ligado.
   const PAGE_GAME = { twitch: 'pokeidle', kick: 'pokeidle', 'pokeidle-calc': 'pokeidle', lolidle: 'lolidle', 'lolidle-kick': 'lolidle',
-    onepiece: 'onepieceidle', 'onepiece-kick': 'onepieceidle', digiidle: 'digiidle', 'digiidle-kick': 'digiidle' };
+    digiidle: 'digiidle', 'digiidle-kick': 'digiidle', ...pairMap((g) => [[g.page, g.game], [`${g.page}-kick`, g.game]]) };
   const pageOn = (page) => (page === 'historico' ? pointsOn() : !PAGE_GAME[page] || gameOn(PAGE_GAME[page]));
-  // Os acontecimentos dos outros jogos começam com o nome deles ("LoLdle:", "One Piece:", "DigiIdle:"); o resto é do Pokeidle.
-  const eventGame = (e) => (/^loldle:/i.test(e.text) ? 'lolidle' : /^one piece:/i.test(e.text) ? 'onepieceidle' : /^digiidle:/i.test(e.text) ? 'digiidle' : 'pokeidle');
+  // Os acontecimentos dos outros jogos começam com o nome deles ("LoLdle:", "One Piece:", "DigiIdle:", "CraftIdle:", "NarutoIdle:");
+  // o resto é do Pokeidle.
+  const eventGame = (e) => GAME_IDS.find((g) => g !== 'pokeidle' && e.text.toLowerCase().startsWith(`${GAME_NAME[g].toLowerCase()}:`)) ?? 'pokeidle';
   const visibleEvents = (kind) => (state.events?.[kind] ?? []).filter((e) => gameOn(eventGame(e)));
   let gameBusy = false; // pedido de ligar/desligar em andamento: não desfaz o clique na atualização de 5 s
 
@@ -1874,16 +2042,14 @@
     const chat = (key, game) => (state[key]?.accounts ?? []).map((a) => ({ game, p: 'twitch', key, chat: true, a,
       status: a.needsRelink ? 'problem' : !a.connected ? 'connecting' : a.joined?.length ? 'working' : 'waiting' }));
     return [...points('twitch', 'pokeidle'), ...points('kick', 'pokeidle'), ...chat('lolidle', 'lolidle'), ...points('lolkick', 'lolidle'),
-      ...points('optwitch', 'onepieceidle'), ...points('opkick', 'onepieceidle'), ...chat('digiidle', 'digiidle'), ...points('digikick', 'digiidle')];
+      ...PAIRS.flatMap((g) => [...points(g.tw, g.game), ...points(g.kk, g.game)]), ...chat('digiidle', 'digiidle'), ...points('digikick', 'digiidle')];
   }
 
   // Lives ao vivo de um jogo agora (Twitch e Kick).
-  const gameLive = (game) => ({
-    pokeidle: () => [...state.channels, ...state.kick.channels],
-    lolidle: () => [...(state.lolidle?.channels ?? []), ...(state.lolidle?.kick?.channels ?? [])],
-    onepieceidle: () => [...(state.onepiece?.channels ?? []), ...(state.onepiece?.kick?.channels ?? [])],
-    digiidle: () => [...(state.digiidle?.channels ?? []), ...(state.digiidle?.kick?.channels ?? [])],
-  })[game]().filter((c) => c.live).length;
+  const gameLive = (game) => {
+    const data = game === 'pokeidle' ? { channels: state.channels, kick: state.kick } : state[PAIR_GAMES[game]?.state ?? game];
+    return [...(data?.channels ?? []), ...(data?.kick?.channels ?? [])].filter((c) => c.live).length;
+  };
 
   // Logos "mono" do theSVG (thesvg.org). As marcas são da Twitch e da Kick; aqui só indicam a plataforma.
   const LOGO_PATHS = {
@@ -1906,14 +2072,14 @@
       renderOverviewWeek();
       renderOverviewEvents();
     }
-    for (const game of ['lolidle', 'onepieceidle', 'digiidle']) if (gameOn(game)) renderOverviewGame(game, accounts, today);
+    for (const game of GAME_IDS.filter((g) => g !== 'pokeidle')) if (gameOn(game)) renderOverviewGame(game, accounts, today);
   }
 
   function renderOverviewKpis(accounts, today, yesterday) {
     const farming = accounts.filter((x) => !x.chat);
     const count = (status) => accounts.filter((x) => x.status === status).length;
     const poke = pointsOn(); // pontos de hoje: de todos os jogos de pontos
-    const chests = gameOn('pokeidle') || gameOn('onepieceidle'); // baús e Momentos só existem na Twitch
+    const chests = gameOn('pokeidle') || PAIRS.some((g) => gameOn(g.game)); // baús e Momentos só existem nos pontos da Twitch
     const lives = GAME_IDS.filter(gameOn).map((g) => [g, gameLive(g)]);
     const liveTotal = lives.reduce((t, [, n]) => t + n, 0);
     const r = today.reasons;
@@ -1988,7 +2154,7 @@
       const buttons = [
         gameOn('pokeidle') && twitchBtn('twitch', 'pokeidle') + kickBtn('kick', 'pokeidle'),
         gameOn('lolidle') && twitchBtn('lolidle', 'lolidle') + kickBtn('lolkick', 'lolidle'),
-        gameOn('onepieceidle') && twitchBtn('optwitch', 'onepieceidle') + kickBtn('opkick', 'onepieceidle'),
+        ...PAIRS.map((g) => gameOn(g.game) && twitchBtn(g.tw, g.game) + kickBtn(g.kk, g.game)),
         gameOn('digiidle') && twitchBtn('digiidle', 'digiidle') + kickBtn('digikick', 'digiidle'),
       ].filter(Boolean).join('');
       items.push(`<div class="item"><span>Nenhuma conta vinculada ainda. Vincule uma para começar.</span>${buttons}</div>`);
@@ -2038,12 +2204,12 @@
   // Pontos de hoje de uma conta de pontos, pelo nome dela no histórico.
   const earnedToday = (today, x) => (x.chat ? 0 : today.accounts[`${x.a.login}${HISTORY_SUFFIX[x.key] ?? ''}`]);
 
-  // Card de um jogo na Visão geral (LoLdle, One Piece, DigiIdle): as contas (no chat ou juntando pontos) e as lives.
+  // Card de um jogo na Visão geral (LoLdle, One Piece, CraftIdle, NarutoIdle, DigiIdle): as contas (no chat ou juntando pontos) e as lives.
   const OV_GAMES = {
+    ...pairMap((g) => [[g.game, { data: () => state[g.state], twitch: () => state[g.state]?.channels, kick: () => state[g.state]?.kick?.channels,
+      empty: `Nenhuma conta ainda. Vincule uma em ${g.name} → Twitch ou adicione uma em ${g.name} → Kick.` }]]),
     lolidle: { data: () => state.lolidle, twitch: () => state.lolidle?.channels, kick: () => state.lolidle?.kick?.channels,
       empty: 'Nenhuma conta ainda. Vincule uma em LoLdle → Twitch ou adicione uma em LoLdle → Kick.' },
-    onepieceidle: { data: () => state.onepiece, twitch: () => state.onepiece?.channels, kick: () => state.onepiece?.kick?.channels,
-      empty: 'Nenhuma conta ainda. Vincule uma em One Piece → Twitch ou adicione uma em One Piece → Kick.' },
     digiidle: { data: () => state.digiidle, twitch: () => state.digiidle?.channels, kick: () => state.digiidle?.kick?.channels,
       empty: 'Nenhuma conta ainda. Vincule uma em DigiIdle → Twitch ou adicione uma em DigiIdle → Kick.' },
   };
@@ -2193,13 +2359,14 @@
       $('points-dialog').open = false;
       return;
     }
-    const where = { kick: ' (Kick)', lolkick: ' (LoLdle · Kick)', optwitch: ' (One Piece · Twitch)', opkick: ' (One Piece · Kick)', digikick: ' (DigiIdle · Kick)' }[platform] ?? '';
+    const pair = pairOf(platform);
+    const where = pair ? ` (${pair.name} · ${isKick(platform) ? 'Kick' : 'Twitch'})` : { kick: ' (Kick)', lolkick: ' (LoLdle · Kick)', digikick: ' (DigiIdle · Kick)' }[platform] ?? '';
     $('points-dialog').label = `Pontos do canal · ${open.login}${where}`;
     $('points-dialog').className = `brand-${brandOf(platform)}`;
     renderPointsTable(platform, open);
   }
 
-  // Contas de pontos da Twitch de um jogo ('twitch' no Pokeidle, 'optwitch' no One Piece), com o código de vínculo.
+  // Contas de pontos da Twitch de um jogo ('twitch' no Pokeidle, o tw de PAIR_GAMES nos outros), com o código de vínculo.
   function renderTwitchPoints(platform, p, linkEl, gridEl) {
     if (!p?.accounts) {
       setHTML(linkEl, '');
@@ -2219,7 +2386,7 @@
     renderTwitchPoints('twitch', state.points, $('points-link'), $('points'));
   }
 
-  // Contas da Kick de um jogo ('kick', 'lolkick', 'opkick' ou 'digikick').
+  // Contas da Kick de um jogo ('kick', 'lolkick', 'digikick' ou o kk de PAIR_GAMES).
   function renderKickGrid(platform, p, el) {
     if (!p?.accounts) return setHTML(el, '<div class="empty">Reinicie o servidor para usar os pontos da Kick.</div>');
     const cards = p.accounts.map((a) => pointsCard(platform, a));
@@ -2406,24 +2573,24 @@
       : '<div class="empty">Nenhum canal ainda. Adicione os canais parceiros do DigiIdle na Kick aqui em cima.</div>');
   }
 
-  // ---------- One Piece (pontos do canal na Twitch e na Kick, igual ao Pokeidle) ----------
+  // ---------- One Piece, CraftIdle e NarutoIdle (pontos do canal na Twitch e na Kick, igual ao Pokeidle) ----------
 
-  function renderOnepiece() {
-    const op = state.onepiece;
-    if (!op) {
-      for (const id of ['optwitch-points', 'opkick-points']) setHTML($(id), '<div class="empty">Reinicie o servidor para usar o One Piece.</div>');
+  function renderPair({ name, page, state: key, tw, kk }) {
+    const data = state[key];
+    if (!data) {
+      for (const id of [`${tw}-points`, `${kk}-points`]) setHTML($(id), `<div class="empty">Reinicie o servidor para usar o ${name}.</div>`);
       return;
     }
-    const twitchLive = (op.channels ?? []).filter((c) => c.live).length;
-    const kickLive = (op.kick?.channels ?? []).filter((c) => c.live).length;
-    const counts = { onepiece: twitchLive, 'onepiece-kick': kickLive, 'onepiece-all': twitchLive + kickLive };
-    for (const [key, n] of Object.entries(counts)) $$(`[data-count="${key}"]`).forEach((b) => { b.textContent = `${n} ao vivo`; b.hidden = !n; });
-    renderTwitchPoints('optwitch', op.points, $('optwitch-link'), $('optwitch-points'));
-    setHTML($('optwitch-channels'), op.channels.length ? channelCards('optwitch', op.channels)
-      : '<div class="empty">Nenhum canal ainda. Adicione os canais parceiros do One Piece na Twitch aqui em cima.</div>');
-    renderKickGrid('opkick', op.kick?.points, $('opkick-points'));
-    setHTML($('opkick-channels'), op.kick?.channels?.length ? channelCards('opkick', op.kick.channels)
-      : '<div class="empty">Nenhum canal ainda. Adicione os canais parceiros do One Piece na Kick aqui em cima.</div>');
+    const twitchLive = (data.channels ?? []).filter((c) => c.live).length;
+    const kickLive = (data.kick?.channels ?? []).filter((c) => c.live).length;
+    const counts = { [page]: twitchLive, [`${page}-kick`]: kickLive, [`${page}-all`]: twitchLive + kickLive };
+    for (const [k, n] of Object.entries(counts)) $$(`[data-count="${k}"]`).forEach((b) => { b.textContent = `${n} ao vivo`; b.hidden = !n; });
+    renderTwitchPoints(tw, data.points, $(`${tw}-link`), $(`${tw}-points`));
+    setHTML($(`${tw}-channels`), data.channels.length ? channelCards(tw, data.channels)
+      : `<div class="empty">Nenhum canal ainda. Adicione os canais parceiros do ${name} na Twitch aqui em cima.</div>`);
+    renderKickGrid(kk, data.kick?.points, $(`${kk}-points`));
+    setHTML($(`${kk}-channels`), data.kick?.channels?.length ? channelCards(kk, data.kick.channels)
+      : `<div class="empty">Nenhum canal ainda. Adicione os canais parceiros do ${name} na Kick aqui em cima.</div>`);
   }
 
   // ---------- Loja (recompensas de um canal da Twitch ou da Kick) ----------
@@ -2453,17 +2620,21 @@
   };
   // Na loja do LoLdle, só as recompensas que citam o LoLdle (ou o LoL Idle) no título ou na descrição.
   const isLolIdle = (r) => /lol\s*idle|loldle/i.test(`${r.title} ${r.prompt}`);
-  // Na do One Piece, as que citam o jogo; se nenhuma citar, todas do canal (o nome das recompensas varia).
-  const isOnePiece = (r) => /one\s*(idle\s*)?piece|op\s*idle/i.test(`${r.title} ${r.prompt}`);
+  // Na do One Piece, do CraftIdle e do NarutoIdle, as que citam o jogo (match em PAIR_GAMES); se nenhuma citar, todas do
+  // canal (o nome das recompensas varia).
   // Na do DigiIdle, igual: as que citam o jogo ou, se nenhuma citar, todas do canal.
   const isDigiIdle = (r) => /digi\s*idle/i.test(`${r.title} ${r.prompt}`);
   const shopRewards = (platform, rewards) => {
     if (platform === 'lolkick') return rewards.filter(isLolIdle);
-    if (platform === 'optwitch' || platform === 'opkick') return rewards.some(isOnePiece) ? rewards.filter(isOnePiece) : rewards;
+    const pair = pairOf(platform);
+    if (pair) {
+      const cites = (r) => pair.match.test(`${r.title} ${r.prompt}`);
+      return rewards.some(cites) ? rewards.filter(cites) : rewards;
+    }
     if (platform === 'digikick') return rewards.some(isDigiIdle) ? rewards.filter(isDigiIdle) : rewards;
     return rewards.filter(isPokeIdle);
   };
-  const gameOfShop = (platform) => ({ lolkick: 'LoLdle', optwitch: 'One Piece', opkick: 'One Piece', digikick: 'DigiIdle' })[platform] ?? 'Pokeidle';
+  const gameOfShop = (platform) => pairOf(platform)?.name ?? ({ lolkick: 'LoLdle', digikick: 'DigiIdle' })[platform] ?? 'Pokeidle';
 
   const shopAccounts = (platform) => accountsOf(platform);
 
@@ -2727,8 +2898,12 @@
   const BULK_HOURS = [1, 3, 5, 10];
   const POKE_BULK = { game: 'Pokeidle', hours: BULK_HOURS, kinds: [XP_KIND, { id: 'capture', label: 'Capture Boost', icon: 'bullseye' }, { id: 'lure', label: 'Shiny Lure', icon: 'star' }] };
   const OP_BULK = { game: 'One Piece', hours: BULK_HOURS, kinds: [XP_KIND, { id: 'seal', label: 'Selagem', icon: 'lock' }, { id: 'loot', label: 'Saque', icon: 'coins' }] };
+  // Os canais do CraftIdle só vendem o pacote de 1h e os do NarutoIdle, o de 5h.
+  const CRAFT_BULK = { game: 'CraftIdle', hours: [1], kinds: [XP_KIND, { id: 'mining', label: 'Mineração', icon: 'hammer' }, { id: 'drop', label: 'Drop', icon: 'gem' }] };
+  const NARUTO_BULK = { game: 'NarutoIdle', hours: [5], kinds: [XP_KIND, { id: 'seal', label: 'Selamento', icon: 'scroll' }, { id: 'awaken', label: 'Desperto', icon: 'eye' }] };
   const BULK_GAMES = {
     twitch: POKE_BULK, kick: POKE_BULK, optwitch: OP_BULK, opkick: OP_BULK,
+    crafttwitch: CRAFT_BULK, craftkick: CRAFT_BULK, narutotwitch: NARUTO_BULK, narutokick: NARUTO_BULK,
     digikick: { game: 'DigiIdle', hours: BULK_HOURS, kinds: [XP_KIND, { id: 'capture', label: 'Capture Boost', icon: 'bullseye' }, { id: 'lure', label: 'UX Lure', icon: 'egg' }] },
     lolkick: { game: 'LoLdle', hours: [1], kinds: [XP_KIND] }, // o LoLdle só vende o XP de 1h
   };
@@ -3176,16 +3351,19 @@
     const twitch = state.points?.accounts ?? [];
     const kickAccounts = k.points?.accounts ?? [];
     const lolKickAccounts = accountsOf('lolkick');
-    const opTwitch = accountsOf('optwitch');
-    const opKick = accountsOf('opkick');
     const digiKick = accountsOf('digikick');
     setHTML($('twitch-profiles'), twitch.length ? profileSelects('twitch', twitch, profiles) : '<div class="empty">Vincule uma conta de pontos em Pokeidle → Twitch.</div>');
     setHTML($('kick-profiles'), kickAccounts.length ? profileSelects('kick', kickAccounts, profiles) : '<div class="empty">Adicione uma conta em Pokeidle → Kick.</div>');
     setHTML($('lolkick-profiles'), lolKickAccounts.length ? profileSelects('lolkick', lolKickAccounts, profiles) : '<div class="empty">Adicione uma conta em LoLdle → Kick.</div>');
-    setHTML($('optwitch-profiles'), opTwitch.length ? profileSelects('optwitch', opTwitch, profiles) : '<div class="empty">Vincule uma conta de pontos em One Piece → Twitch.</div>');
-    setHTML($('opkick-profiles'), opKick.length ? profileSelects('opkick', opKick, profiles) : '<div class="empty">Adicione uma conta em One Piece → Kick.</div>');
+    for (const g of PAIRS) {
+      const tw = accountsOf(g.tw);
+      const kk = accountsOf(g.kk);
+      setHTML($(`${g.tw}-profiles`), tw.length ? profileSelects(g.tw, tw, profiles) : `<div class="empty">Vincule uma conta de pontos em ${g.name} → Twitch.</div>`);
+      setHTML($(`${g.kk}-profiles`), kk.length ? profileSelects(g.kk, kk, profiles) : `<div class="empty">Adicione uma conta em ${g.name} → Kick.</div>`);
+    }
     setHTML($('digikick-profiles'), digiKick.length ? profileSelects('digikick', digiKick, profiles) : '<div class="empty">Adicione uma conta em DigiIdle → Kick.</div>');
-    for (const [platform, list] of [['twitch', twitch], ['kick', kickAccounts], ['lolkick', lolKickAccounts], ['optwitch', opTwitch], ['opkick', opKick], ['digikick', digiKick]]) {
+    for (const [platform, list] of [['twitch', twitch], ['kick', kickAccounts], ['lolkick', lolKickAccounts], ['digikick', digiKick],
+      ...PAIRS.flatMap((g) => [[g.tw, accountsOf(g.tw)], [g.kk, accountsOf(g.kk)]])]) {
       for (const a of list) {
         const select = document.querySelector(`[data-profile-platform="${platform}"][data-key="${CSS.escape(accountKey(platform, a))}"]`);
         if (select && select.value !== (a.profile ?? 'none')) select.value = a.profile ?? 'none';
@@ -3368,8 +3546,8 @@
     const removeList = {
       'remove-twitch': ['canais oficiais', 'channels', 'twitch'], 'remove-lolidle': ['canais do LoLdle', 'lolidle/channels', undefined],
       'remove-kick': ['canais da Kick', 'kick/channels', 'kick'], 'remove-lolkick': ['canais do LoLdle na Kick', 'lolkick/channels', 'kick'],
-      'remove-optwitch': ['canais do One Piece', 'opchannels', 'twitch'], 'remove-opkick': ['canais do One Piece na Kick', 'opkick/channels', 'kick'],
       'remove-digiidle': ['canais do DigiIdle', 'digiidle/channels', undefined], 'remove-digikick': ['canais do DigiIdle na Kick', 'digikick/channels', 'kick'],
+      ...pairMap((g) => [[`remove-${g.tw}`, [`canais do ${g.name}`, g.channels, 'twitch']], [`remove-${g.kk}`, [`canais do ${g.name} na Kick`, `${g.kk}/channels`, 'kick']]]),
     }[action];
     if (removeList) {
       const [list, path, brand] = removeList;
@@ -3390,21 +3568,23 @@
   });
 
   // Token que chegou pelo favorito: pergunta antes de adicionar (outro site poderia abrir este endereço).
-  // O favorito não sabe o jogo: com mais de um ligado, o jogador escolhe (Pokeidle, LoLdle, One Piece ou DigiIdle).
-  // Servidor antigo (sem state.lolidle.kick, state.onepiece ou state.digiidle.kick) só tem os jogos que ele conhece.
-  const KICK_GAME_NAME = { kick: 'Pokeidle', lolkick: 'LoLdle', opkick: 'One Piece', digikick: 'DigiIdle' };
+  // O favorito não sabe o jogo: com mais de um ligado, o jogador escolhe (Pokeidle, LoLdle, One Piece, CraftIdle, NarutoIdle ou DigiIdle).
+  // Servidor antigo (sem state.lolidle.kick, state.digiidle.kick ou o jogo de PAIR_GAMES) só tem os jogos que ele conhece.
+  const KICK_GAME_NAME = { kick: 'Pokeidle', lolkick: 'LoLdle', digikick: 'DigiIdle', ...pairMap((g) => [[g.kk, g.name]]) };
   async function addKickFromBookmark(token) {
-    const games = [gameOn('lolidle') && state?.lolidle?.kick && 'lolkick', gameOn('pokeidle') && 'kick', gameOn('onepieceidle') && state?.onepiece?.kick && 'opkick',
+    const games = [gameOn('lolidle') && state?.lolidle?.kick && 'lolkick', gameOn('pokeidle') && 'kick',
+      ...PAIRS.map((g) => gameOn(g.game) && state?.[g.state]?.kick && g.kk),
       gameOn('digiidle') && state?.digiidle?.kick && 'digikick'].filter(Boolean);
-    if (!games.length) return toast('Ligue o Pokeidle, o LoLdle, o One Piece ou o DigiIdle em Configurações → Jogos para adicionar contas da Kick.');
+    if (!games.length) return toast('Ligue um jogo em Configurações → Jogos para adicionar contas da Kick.');
     const name = (target) => KICK_GAME_NAME[target];
     const intro = 'Uma conta da Kick chegou pelo favorito "Enviar para o IdleLive". Se não foi você que clicou nele agora, cancele.';
     const answer = await ask(games.length > 1
       ? { title: 'Adicionar conta da Kick', text: `${intro}\n\nEm qual jogo ela vai juntar pontos? Se ela já está num dos jogos, escolha esse para só trocar o token.`,
-          ok: name(games[0]), alt: name(games[1]), alt2: games[2] && name(games[2]), alt3: games[3] && name(games[3]), brand: 'kick' }
+          ok: name(games[0]), alt: name(games[1]), alt2: games[2] && name(games[2]), alt3: games[3] && name(games[3]),
+          alt4: games[4] && name(games[4]), alt5: games[5] && name(games[5]), brand: 'kick' }
       : { title: `Adicionar conta da Kick no ${name(games[0])}?`, text: intro, ok: 'Adicionar', brand: 'kick' });
     if (!answer) return;
-    const target = { alt: games[1], alt2: games[2], alt3: games[3] }[answer] ?? games[0];
+    const target = { alt: games[1], alt2: games[2], alt3: games[3], alt4: games[4], alt5: games[5] }[answer] ?? games[0];
     show(PAGE_OF[target]);
     const before = new Set(accountsOf(target).map((a) => String(a.id)));
     if (!(await api('POST', `${target}/accounts`, { token }))) return;
@@ -3412,7 +3592,7 @@
     toast(added ? `Conta ${added.login} adicionada no ${name(target)}` : 'Token da conta atualizado', 'info');
   }
 
-  // Jogo da janela de adicionar conta da Kick: 'kick' (Pokeidle), 'lolkick' (LoLdle), 'opkick' (One Piece) ou 'digikick' (DigiIdle).
+  // Jogo da janela de adicionar conta da Kick: 'kick' (Pokeidle), 'lolkick' (LoLdle), 'digikick' (DigiIdle) ou o kk de PAIR_GAMES.
   let kickAddTarget = 'kick';
   function openKickAdd(target) {
     kickAddTarget = target;
@@ -3485,7 +3665,8 @@
       shake(input);
       return toast('Digite o nome do canal');
     }
-    const paths = { kick: 'kick/channels', lolidle: 'lolidle/channels', lolkick: 'lolkick/channels', optwitch: 'opchannels', opkick: 'opkick/channels', digiidle: 'digiidle/channels', digikick: 'digikick/channels' };
+    const paths = { kick: 'kick/channels', lolidle: 'lolidle/channels', lolkick: 'lolkick/channels', digiidle: 'digiidle/channels', digikick: 'digikick/channels',
+      ...pairMap((g) => [[g.tw, g.channels], [g.kk, `${g.kk}/channels`]]) };
     if (await api('POST', paths[platform] ?? 'channels', { name })) {
       input.value = '';
       toast(`Canal ${name} adicionado`, 'info');
@@ -3948,6 +4129,10 @@
     'lolidle-kick': ['LoLdle', 'Pontos do canal nas lives dos parceiros da Kick'],
     onepiece: ['One Piece', 'Pontos do canal nas lives dos parceiros da Twitch'],
     'onepiece-kick': ['One Piece', 'Pontos do canal nas lives dos parceiros da Kick'],
+    craftidle: ['CraftIdle', 'Pontos do canal nas lives dos parceiros da Twitch'],
+    'craftidle-kick': ['CraftIdle', 'Pontos do canal nas lives dos parceiros da Kick'],
+    narutoidle: ['NarutoIdle', 'Pontos do canal nas lives dos parceiros da Twitch'],
+    'narutoidle-kick': ['NarutoIdle', 'Pontos do canal nas lives dos parceiros da Kick'],
     digiidle: ['DigiIdle', 'Contas da Twitch no chat das lives dos parceiros'],
     'digiidle-kick': ['DigiIdle', 'Pontos do canal nas lives dos parceiros da Kick'],
     historico: ['Histórico', 'Pontos ganhos por dia, na Twitch e na Kick, e de onde vieram'],

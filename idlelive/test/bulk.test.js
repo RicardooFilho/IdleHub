@@ -109,6 +109,21 @@ test('planBulk: bônus e pacotes de cada jogo', () => {
   assert.equal(kindOf({ title: 'One Idle Piece: Selagem +15% (1 h)' }, 'onepieceidle'), 'seal');
 });
 
+test('planBulk: CraftIdle e NarutoIdle num canal que vende os dois (e outros jogos)', () => {
+  const r = (id, title, cost) => reward(id, title, cost, { prompt: '' });
+  const shops = [{ platform: 'k', channel: 'sage', rewards: [
+    r('cx', 'CraftIdle: +10% XP (1 h)', 300), r('cm', 'CraftIdle: +10% Mineração (1 h)', 300), r('cd', 'CraftIdle: +5% Drop (1 h)', 300),
+    r('nx', 'Naruto Idle: +10% de XP por 5 h', 150), r('ns', 'Naruto Idle: +10% de Selamento por 5 h', 250),
+    r('na', 'Naruto Idle: +10% de Desperto por 5 h', 500), r('lx', '+10% XP no LoL Idle (1h)', 100),
+  ] }];
+  const accounts = [acc('k', '1', { sage: 100000 })];
+  const plan = (game, want, hours) => summary(planBulk({ game, want, hours, shops, accounts }).items);
+  assert.deepEqual(plan('craftidle', { xp: 1, mining: 1, drop: 1 }, 1), ['1@sage:cx', '1@sage:cm', '1@sage:cd']);
+  assert.deepEqual(plan('narutoidle', { xp: 1, seal: 1, awaken: 1 }, 5), ['1@sage:nx', '1@sage:ns', '1@sage:na']);
+  // O XP de 5h do NarutoIdle não entra no pacote de 1h, nem o XP do LoL Idle no do CraftIdle.
+  assert.deepEqual(planBulk({ game: 'narutoidle', want: { xp: 1 }, hours: 1, shops, accounts }).missing, { xp: 1 });
+});
+
 test('planBulk: cada bônus com o seu pacote', () => {
   const shops = [{ platform: 'kick', channel: 'k', rewards: [
     reward('x1', 'Bônus +15% XP PokeIdle', 200), reward('x10', 'Bônus +15% XP PokeIdle (10h)', 2000),

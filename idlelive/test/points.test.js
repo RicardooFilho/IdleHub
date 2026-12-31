@@ -446,6 +446,23 @@ test('One Piece: textos, histórico e arquivo próprios; a mesma conta não entr
   assert.equal(op.isTaken('poke'), 'Pokeidle → Twitch');
 });
 
+test('CraftIdle e NarutoIdle: textos, histórico e arquivo próprios', async () => {
+  const { PointsMiner } = await import('../src/points.js');
+  const store = await import('../src/store.js');
+  for (const [game, name, data, save, file] of [['craftidle', 'CraftIdle', store.craftidle, store.saveCraftidle, 'craftidle.json'],
+    ['narutoidle', 'NarutoIdle', store.narutoidle, store.saveNarutoidle, 'narutoidle.json']]) {
+    const m = new PointsMiner({ log: () => {}, game, saved: data.accounts, save, max: 4, isTaken: (id) => id === 'poke' && 'Pokeidle → Twitch' });
+    assert.equal(m.state().max, 4);
+    data.accounts.push({ login: `${game}conta`, userId: `${game}1`, accessToken: 'tok', refreshToken: 'ref' });
+    const acc = m.makeAccount(data.accounts[0]);
+    assert.equal(acc.historyName, `${game}conta (${name})`);
+    acc.markRelink();
+    assert.ok(recentEvents().bad.some((e) => e.text === `${name}: não deu para renovar o login; vincule a conta de novo no painel`));
+    assert.match(acc.alerts()[0].text, new RegExp(`${name} → Twitch`));
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dataDir, file), 'utf8')).accounts[0].needsRelink, true);
+  }
+});
+
 // ---------- laço: alvo depois da espera de trocar de live ----------
 
 // Conta com um `resting` que muda e uma espera falsa: a 1ª espera (SWITCH_DELAY) roda `during`, a 2ª encerra o laço.

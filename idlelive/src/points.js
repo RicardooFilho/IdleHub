@@ -1,5 +1,6 @@
 // Pontos do canal (Twitch): cada conta "assiste" até 2 lives dos canais oficiais e pega o bônus de pontos sozinha.
-// Serve ao Pokeidle (até 4 contas, points.json) e ao One Piece (até 2, onepiece.json).
+// Serve ao Pokeidle (até 4 contas, points.json), ao One Piece (até 2, onepiece.json), ao CraftIdle (craftidle.json)
+// e ao NarutoIdle (narutoidle.json).
 // Baseado no Twitch Channel Points Miner v2 (github.com/rdavydov/Twitch-Channel-Points-Miner-v2).
 // Usa a API interna (GQL) da Twitch, que só aceita tokens dos apps da própria Twitch, por isso o login é o do app de TV.
 import crypto from 'node:crypto';
@@ -83,12 +84,14 @@ const PUBSUB_PING = 4 * 60 * 1000; // a Twitch pede um PING a cada 5 min no máx
 const PUBSUB_DOWN_ALERT = 2 * 60 * 1000;
 const STABLE_AFTER = 60 * 1000; // a espera entre reconexões só volta ao mínimo depois de a conexão ficar de pé esse tempo
 
-// O farm da Twitch serve a dois jogos, cada um com as suas contas e canais. Muda só o texto: os acontecimentos
+// O farm da Twitch serve a vários jogos (Pokeidle, One Piece, CraftIdle e NarutoIdle), cada um com as suas contas e canais. Muda só o texto: os acontecimentos
 // do One Piece começam com "One Piece:" (é assim que o painel separa os jogos) e, no histórico, as contas dele
 // ganham "(One Piece)" no nome, para não se misturarem com as do Pokeidle.
 export const TWITCH_GAMES = {
   pokeidle: { log: 'Pontos', event: '', where: 'Pokeidle → Twitch', name: 'Pokeidle', history: null },
   onepieceidle: { log: 'One Piece', event: 'One Piece: ', where: 'One Piece → Twitch', name: 'One Piece', history: 'One Piece' },
+  craftidle: { log: 'CraftIdle', event: 'CraftIdle: ', where: 'CraftIdle → Twitch', name: 'CraftIdle', history: 'CraftIdle' },
+  narutoidle: { log: 'NarutoIdle', event: 'NarutoIdle: ', where: 'NarutoIdle → Twitch', name: 'NarutoIdle', history: 'NarutoIdle' },
 };
 
 const lastUrl = (text) => text.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).at(-1);

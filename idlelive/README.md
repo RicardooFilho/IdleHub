@@ -82,7 +82,7 @@ Para o botão **▶** abrir a live já logada na conta certa: crie um perfil no 
 A Kick não tem login por código: cada conta entra pelo **token** dela, que fica no navegador.
 1. Em **Pokeidle → Kick**, em **Pontos do canal**, clique em **+ Adicionar conta**.
 2. Mostre a barra de favoritos (**Ctrl+Shift+B**) e arraste o botão **⚡ Enviar para o IdleLive** para ela. Só na primeira vez (em cada navegador ou perfil).
-3. Abra **kick.com** no perfil da conta, já logado, e clique no favorito **Enviar para o IdleLive**. O painel abre e pergunta em qual jogo a conta vai entrar (**Pokeidle**, **LoLdle**, **One Piece** ou **DigiIdle**, com mais de um ligado). Repita para cada conta: até 4 no Pokeidle, até 5 no LoLdle, até 2 no One Piece e até 4 no DigiIdle.
+3. Abra **kick.com** no perfil da conta, já logado, e clique no favorito **Enviar para o IdleLive**. O painel abre e pergunta em qual jogo a conta vai entrar (**Pokeidle**, **LoLdle**, **One Piece**, **CraftIdle**, **NarutoIdle** ou **DigiIdle**, com mais de um ligado). Repita para cada conta: até 4 no Pokeidle, até 5 no LoLdle, até 2 no One Piece, até 4 no CraftIdle, no NarutoIdle e no DigiIdle.
 
 Se o favorito não funcionar, dá para fazer à mão: no kick.com aperte **F12** → aba **Application** → **Cookies → https://kick.com**, copie o valor de `session_token` e cole na janela **Adicionar conta**.
 
@@ -106,6 +106,13 @@ Funciona igual ao Pokeidle, com contas e canais próprios:
 2. Na Twitch, clique em **+ Vincular conta** e confirme o código (até 2 contas). Na Kick, clique em **+ Adicionar conta** e cole o token (até 2 contas).
 3. Use contas **diferentes** das do Pokeidle (e, na Kick, também das do LoLdle): cada plataforma só conta 2 lives por conta, então a mesma conta não entra em dois jogos.
 
+### CraftIdle e NarutoIdle
+Funcionam igual ao One Piece, cada um com contas e canais próprios. Os dois já vêm com os canais parceiros da Twitch e da Kick.
+1. Em **Craft → Twitch** (o CraftIdle) ou **Naruto → Twitch** (o NarutoIdle), clique em **+ Vincular conta** e confirme o código (até 4 contas em cada jogo).
+2. Em **Craft → Kick** ou **Naruto → Kick**, clique em **+ Adicionar conta** e cole o token (até 4 contas em cada jogo).
+3. As contas assistem em segundo plano até 2 lives dos parceiros e juntam os pontos do canal. A loja mostra as recompensas do jogo, e o **Resgate em lote** pede vários bônus de uma vez (CraftIdle: XP, Mineração e Drop de 1 h; NarutoIdle: XP, Selamento e Desperto de 5 h).
+4. Use contas **diferentes** das dos outros jogos em cada plataforma: cada uma só conta 2 lives, então a mesma conta não entra em dois jogos.
+
 ### DigiIdle
 Funciona igual ao LoLdle: na Twitch, o bônus vem de estar no **chat** das lives dos parceiros; na Kick, dos **pontos do canal**.
 1. Em **Digimon → Twitch** (o DigiIdle), clique em **+ Vincular conta** e confirme o código. Pode ser a mesma conta de outro jogo. Até 4 contas.
@@ -123,11 +130,13 @@ Esses arquivos são criados na pasta do projeto e **nunca devem ser enviados par
 
 | Arquivo | O que guarda |
 |---|---|
-| `kick.json` | Tokens das contas da Kick (do Pokeidle, do LoLdle, do One Piece e do DigiIdle), app da Kick, navegador escolhido e o resgate automático do LoLdle |
+| `kick.json` | Tokens das contas da Kick (do Pokeidle, do LoLdle, do One Piece, do CraftIdle, do NarutoIdle e do DigiIdle), app da Kick, navegador escolhido e o resgate automático do LoLdle |
 | `stats.json` | Histórico de pontos por dia, dos últimos 30 dias |
 | `points.json` | Login das contas de pontos do canal (tokens) |
 | `lolidle.json` | Login das contas do LoLdle, que ficam no chat (tokens) |
 | `onepiece.json` | Login das contas de pontos do One Piece na Twitch (tokens) |
+| `craftidle.json` | Login das contas de pontos do CraftIdle na Twitch (tokens) |
+| `narutoidle.json` | Login das contas de pontos do NarutoIdle na Twitch (tokens) |
 | `digiidle.json` | Login das contas do DigiIdle, que ficam no chat (tokens) |
 | `eventos.jsonl` | Erros e baús/Momentos/raids dos últimos 30 dias (as listas do topo) |
 

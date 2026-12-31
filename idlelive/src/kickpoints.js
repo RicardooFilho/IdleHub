@@ -2,7 +2,7 @@
 // Baseado no Kick Channel Points Miner (github.com/Baillora/Kick_Channel_Points_Miner): abre a mesma conexão de
 // espectador que o player do site abre e manda o aviso de "assistindo" de tempos em tempos.
 // Mesmas travas da Twitch (human.js): descanso diário, tempos aleatórios e poucas leituras de saldo.
-import { kick, saveKick, MAX_ACCOUNTS, MAX_LOL_ACCOUNTS, MAX_OP_ACCOUNTS, MAX_DIGI_ACCOUNTS } from './store.js';
+import { kick, saveKick, MAX_ACCOUNTS, MAX_LOL_ACCOUNTS, MAX_OP_ACCOUNTS, MAX_DIGI_ACCOUNTS, MAX_CRAFT_ACCOUNTS, MAX_NARUTO_ACCOUNTS } from './store.js';
 import { isLolIdleReward } from './rewards.js';
 import { fetchKickUser, fetchKickPoints, fetchKickRewards, redeemKickReward, fetchViewerToken, followKickChannel, cleanKickToken } from './kick.js';
 import { isNetworkError } from './twitch.js';
@@ -34,7 +34,7 @@ const FOLLOW_SHARED_GAP = [60 * 1000, 3 * 60 * 1000]; // entre o follow de uma c
 const FOLLOW_PAUSE = 15 * 60 * 1000; // primeira pausa depois de um 429
 const FOLLOW_PAUSE_MAX = 2 * 60 * 60 * 1000;
 
-// O farm da Kick serve aos quatro jogos, cada um com as suas contas e canais. Muda só o texto:
+// O farm da Kick serve a todos os jogos, cada um com as suas contas e canais. Muda só o texto:
 // os acontecimentos do LoLdle começam com "LoLdle:", os do One Piece com "One Piece:" e os do DigiIdle com "DigiIdle:" (é assim que o painel
 // separa os jogos) e, no histórico, as contas de cada jogo não se misturam (a mesma conta pode estar em dois).
 export const KICK_GAMES = {
@@ -42,6 +42,8 @@ export const KICK_GAMES = {
   lolidle: { log: 'LoLdle Kick', event: 'LoLdle: ', where: 'LoLdle → Kick', name: 'LoLdle', history: 'LoLdle Kick', max: MAX_LOL_ACCOUNTS },
   onepieceidle: { log: 'One Piece Kick', event: 'One Piece: ', where: 'One Piece → Kick', name: 'One Piece', history: 'One Piece Kick', max: MAX_OP_ACCOUNTS },
   digiidle: { log: 'DigiIdle Kick', event: 'DigiIdle: ', where: 'DigiIdle → Kick', name: 'DigiIdle', history: 'DigiIdle Kick', max: MAX_DIGI_ACCOUNTS },
+  craftidle: { log: 'CraftIdle Kick', event: 'CraftIdle: ', where: 'CraftIdle → Kick', name: 'CraftIdle', history: 'CraftIdle Kick', max: MAX_CRAFT_ACCOUNTS },
+  narutoidle: { log: 'NarutoIdle Kick', event: 'NarutoIdle: ', where: 'NarutoIdle → Kick', name: 'NarutoIdle', history: 'NarutoIdle Kick', max: MAX_NARUTO_ACCOUNTS },
 };
 
 // Recompensas do LoLdle: as que citam o LoLdle (ou o LoL Idle) no título ou na descrição. O mesmo filtro da loja do painel.
@@ -638,12 +640,13 @@ export class KickAccount {
 }
 
 // Todas as contas da Kick de um jogo. O login é o token da conta, colado no painel (a Kick não tem login por código).
-// Pokeidle: contas em kick.accounts; LoLdle: em kick.lolidleAccounts; One Piece: em kick.onepieceAccounts; DigiIdle: em kick.digiidleAccounts.
+// Pokeidle: contas em kick.accounts; LoLdle: em kick.lolidleAccounts; One Piece: em kick.onepieceAccounts; DigiIdle: em kick.digiidleAccounts;
+// CraftIdle: em kick.craftidleAccounts; NarutoIdle: em kick.narutoidleAccounts.
 // isTaken diz se a conta já está em outro jogo. autoRedeem: o jogo tem resgate automático (LoLdle).
 export class KickMiner {
   constructor({ log, game = 'pokeidle', saved = kick.accounts, isTaken = () => false, autoRedeem = false }) {
     this.log = log;
-    this.max = KICK_GAMES[game].max; // Pokeidle 4, LoLdle 5, One Piece 2, DigiIdle 4
+    this.max = KICK_GAMES[game].max; // Pokeidle 4, LoLdle 5, One Piece 2, DigiIdle 4, CraftIdle 4, NarutoIdle 4
     this.autoRedeem = autoRedeem;
     this.game = game;
     this.text = KICK_GAMES[game];

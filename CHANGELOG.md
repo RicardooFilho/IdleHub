@@ -7,6 +7,11 @@ Tudo que muda para quem usa o IdleHub. O histórico do IdleLive avulso, de antes
 ### Novidades
 - **Mercado do PokeIdle**: uma conta aberta do PokeIdle lê o Mercado sozinha: a cada 15 minutos, o preço de cada item (menor preço e média de venda), os anúncios novos e as vendas recentes; a cada 3 horas, todos os anúncios de Pokémon abertos, para tirar os que já foram vendidos. Vai devagar, um pedido por vez, nunca compra nada e para enquanto você usa o Mercado na conta. Fica guardado só no seu PC, sem o nick de quem vende. Vem ligado, com liberação do dono do jogo, e dá para desligar em Ajustes, "Buscar o Mercado do PokeIdle". Também em Ajustes dá para escolher qual conta faz a busca. Uma vez por dia ela também traz a planilha de vendas do jogo (até 5.000 vendas dos últimos 30 dias), para o histórico de preços já começar cheio. Esses dados vão alimentar a sugestão de time do PvP por orçamento.
 
+## 25/12/2026
+
+### Novidades
+- **Painel (IdleLive) → CraftIdle e NarutoIdle**: dois jogos novos no menu do Painel (**Craft** e **Naruto**), iguais ao One Piece. Em cada um, até 4 contas da Twitch (vinculadas pelo código) e até 4 da Kick (pelo token) assistem em segundo plano às lives dos parceiros e juntam os pontos do canal para você resgatar o bônus. Os dois já vêm com os canais parceiros da Twitch e da Kick, têm a loja com as recompensas do jogo e o **Resgate em lote** (CraftIdle: XP, Mineração e Drop; NarutoIdle: XP, Selamento e Desperto). Use contas diferentes das dos outros jogos em cada plataforma. Dá para desligar cada um em Configurações → Jogos.
+
 ## 24/12/2026
 
 ### Novidades
