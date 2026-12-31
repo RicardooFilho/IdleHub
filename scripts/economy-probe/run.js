@@ -6,10 +6,11 @@
 //   node scripts/economy-probe/run.js --modes=hidden --states=normal --capture=5000,15000,30000 --accounts=4,8 --ms=120000
 //
 // Opções: --modes, --states, --accounts (lista), --capture (lista de intervalos em ms; vazio = sem captura),
-//         --ms (tempo medindo), --warm, --settle, --fps (limite de FPS das contas, padrão 30), --stay-hidden=0|1,
-//         --out, --resume, --tag (rótulo extra).
+//         --ms (tempo medindo), --warm, --settle, --fps (lista de limites de FPS das contas, padrão 30), --stay-hidden=0|1,
+//         --vsync (lista: fake-vsync-rate de cada cenário, 'monitor' = sem a chave; padrão 64, como o app),
+//         --out, --resume, --tag (rótulo extra). IDLEHUB_PROBE_SWITCHES="chave,chave=valor" liga chaves extras.
 // Modos: visible, hidden (o de hoje), removed, zero, offscreen, hidden-throttle, removed-throttle.
-// Estados da janela: normal, minimized, occluded, tray.
+// Estados da janela: normal, minimized, occluded, tray (win.hide()), tray-min (minimizada e fora da barra de tarefas).
 // Precisa do Electron do projeto (npm install) ou de NODE_PATH apontando para um node_modules com ele.
 // Janelas pequenas aparecem no canto da tela durante a medição (sem roubar o foco) e se fecham sozinhas.
 const { spawn } = require('node:child_process');
@@ -31,7 +32,8 @@ const captureList = list(opt('capture', '')).map(Number);
 const ms = Number(opt('ms', '120000'));
 const warmMs = Number(opt('warm', '8000'));
 const settleMs = Number(opt('settle', '8000'));
-const fps = Number(opt('fps', '30'));
+const fpsList = list(opt('fps', '30')).map(Number);
+const vsyncList = list(opt('vsync', '64'));
 const stayHidden = opt('stay-hidden', '1') !== '0';
 const tag = opt('tag', '');
 const out = opt('out', path.join(os.tmpdir(), `economy-probe-${Date.now()}.jsonl`));
@@ -44,9 +46,17 @@ for (const accounts of accountsList) {
   for (const mode of modes) {
     for (const win of states) {
       for (const interval of captureList.length ? captureList : [0]) {
-        const capture = interval ? { intervalMs: interval, stayHidden } : null;
-        const name = [tag, mode, win, `${accounts}c`, capture ? `cap${interval / 1000}s${stayHidden ? '' : '-show'}` : '', ms === 120000 ? '' : `${Math.round(ms / 1000)}s`].filter(Boolean).join('_');
-        scenarios.push({ name, mode, win, accounts, ms, warmMs, settleMs, fps, capture });
+        for (const fps of fpsList) {
+          for (const vsync of vsyncList) {
+            const capture = interval ? { intervalMs: interval, stayHidden } : null;
+            const name = [
+              tag, mode, win, `${accounts}c`, capture ? `cap${interval / 1000}s${stayHidden ? '' : '-show'}` : '',
+              fpsList.length > 1 || fps !== 30 ? `fps${fps}` : '', vsyncList.length > 1 || vsync !== '64' ? `vs${vsync}` : '',
+              ms === 120000 ? '' : `${Math.round(ms / 1000)}s`,
+            ].filter(Boolean).join('_');
+            scenarios.push({ name, mode, win, accounts, ms, warmMs, settleMs, fps, vsync, capture });
+          }
+        }
       }
     }
   }
