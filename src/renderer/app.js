@@ -1340,10 +1340,11 @@ function settingsHtml(d) {
         <span class="form-label">Desempenho</span>
         <div class="form-row">
           ${num('backgroundFps', 'FPS das contas escondidas', '0 = sem limite. Só limita a animação: o jogo segue rodando.', 0, 144)}
-          ${num('mosaicFps', 'FPS das contas no mosaico', '0 = sem limite. A conta expandida não tem limite.', 0, 144)}
+          ${num('mosaicFps', 'FPS das contas no mosaico', '0 = sem limite.', 0, 144)}
+          ${num('focusFps', 'FPS da conta expandida', '0 = sem limite. Em monitor de 144 Hz ou mais, sem limite gasta bem mais CPU.', 0, 240)}
           ${num('tileBaseWidth', 'Largura de referência do jogo (px)', 'O mosaico encolhe o jogo a partir dela.', 480, 3840)}
         </div>
-        ${sw('trayEconomy', 'Economizar recursos na bandeja', 'Tira as páginas da janela enquanto o IdleHub fica perto do relógio, reduzindo muito CPU e GPU. Jogos que contam progresso por quadro podem andar mais devagar.')}
+        ${sw('trayEconomy', 'Economizar recursos na bandeja', 'Ao fechar a janela, ela é minimizada e sai da barra de tarefas em vez de só ficar escondida. Os jogos param de ser desenhados e o IdleHub gasta bem menos CPU e GPU. Atenção: a animação dos jogos cai para cerca de 1 quadro por segundo, como ao minimizar, e jogos que contam o progresso por quadro podem andar mais devagar.')}
         ${sw('pauseCssAnimations', 'Pausar animações CSS fora de foco', 'Pausa animações visuais das contas que não estão expandidas, aliviando a GPU sem mexer nos temporizadores do jogo.')}
       </div>
       <div class="form-block">

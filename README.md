@@ -108,6 +108,10 @@ cada 6 horas, baixa a versão nova e instala ao fechar.
   texto das páginas. Apagar o arquivo só zera os resumos.
 - **Memória:** contas escondidas rodam com FPS limitado (só a animação; os temporizadores do
   jogo seguem em 100%); contas dormindo não gastam nada.
+- **CPU:** o IdleHub desenha no máximo ~60 vezes por segundo, mesmo em monitor de 144 Hz ou mais, e a conta expandida tem
+  limite de 60 FPS (**Configurações → Desempenho**). O que mais gasta é desenhar as contas na tela: com **Economizar recursos
+  na bandeja** ligado, fechar a janela a minimiza (fora da barra de tarefas) e ela para de desenhar; os jogos seguem rodando,
+  mas a animação cai para ~1 quadro por segundo (veja [docs/modo-economico.md](docs/modo-economico.md)).
 
 ## Catálogo de jogos
 
