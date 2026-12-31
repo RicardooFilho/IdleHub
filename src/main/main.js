@@ -27,6 +27,9 @@ const { createMiniHud } = require('./minihud');
 const updatesig = require('./updatesig');
 const { createPokeStats } = require('./pokestats');
 const { createMarket } = require('./pokemarket');
+const { createCollector } = require('./pokecollect');
+const { createTracker, bandOf, TrackerError } = require('./pvptracker');
+const { analyze: analyzePvp } = require('./pvpadvisor');
 
 // Pasta de dados alternativa (útil para testar sem mexer na sua config real).
 if (process.env.IDLEHUB_DATA) app.setPath('userData', process.env.IDLEHUB_DATA);
@@ -103,6 +106,7 @@ let idledeck = null; // importar contas do IdleDeck (idledeck.js)
 let hud = null; // Mini-HUD (minihud.js)
 const poke = createPokeStats(); // estatísticas do PokeIdle lidas das mensagens do jogo (pokestats.js)
 let market = null; // preços vistos no histórico do Mercado do PokeIdle (pokemarket.js)
+let collector = null; // busca o Mercado do PokeIdle de tempos em tempos (pokecollect.js)
 let quitting = false;
 // npm run dev: a interface se recarrega sozinha quando o código dela muda (devreload.js). Nunca no app instalado.
 // let: abrir o atalho dev com o app já aberto sem --dev liga o modo na hora (second-instance).
@@ -371,6 +375,33 @@ function registerIpc() {
 
   // Histórico da última hora: só quando a janela Desempenho está aberta (não vai junto com cada "state").
   ipcMain.handle('metrics:history', () => tracker.history());
+  // Tela de PvP (pvpadvisor.js): o nick vem das mensagens do jogo; sem elas, do que a pessoa digitou na tela.
+  const tracker = createTracker({ fetch: (url, init) => net.fetch(url, { ...init, credentials: 'omit' }), log: (m) => console.warn('[pvp]', m) });
+  ipcMain.handle('poke:pvp', async (_e, { key, nick, refresh, pool } = {}) => {
+    const game = poke.pvpInputs(String(key));
+    const name = String(game?.nick || nick || '').trim();
+    if (!name) return { ok: false, needNick: true };
+    if (!/^[\p{L}\p{N}_.\- ]{1,32}$/u.test(name)) return { ok: false, needNick: true, error: 'Esse nick tem caracteres que o PokeIdle não usa.' };
+    try {
+      if (refresh) tracker.clear();
+      const me = await tracker.player(name);
+      const band = bandOf(me.rank?.tierId);
+      const [meta, tops] = await Promise.all([tracker.meta(band), tracker.tops()]);
+      const r = me.rank || {};
+      return {
+        ok: true,
+        nick: me.jogador?.nick || name,
+        fromGame: !!game?.nick,
+        band,
+        rank: { label: r.rotulo || null, points: r.pontos ?? null, position: r.posicao ?? null, winrate: r.winrate ?? null, wins: r.vitorias ?? null, losses: r.derrotas ?? null },
+        result: analyzePvp({ me, meta, tops, game, pool: pool && typeof pool === 'object' ? { kind: String(pool.kind || ''), id: pool.id } : null }),
+        at: Date.now(),
+      };
+    } catch (err) {
+      if (!(err instanceof TrackerError)) console.warn('[pvp]', err);
+      return { ok: false, error: err instanceof TrackerError ? err.message : `Não deu para montar a análise (${err.message}).` };
+    }
+  });
   ipcMain.handle('poke:stats', (_e, key) => ({ summary: poke.summary(String(key)), series: poke.series(String(key), 6, 10), market: market.summary({ limit: 25 }), now: Date.now() }));
 
   ipcMain.handle('idlelive:action', async (_e, action) => {
@@ -526,6 +557,8 @@ function registerIpc() {
       mosaicFps: num(s.mosaicFps, d.mosaicFps, 0, 144),
       trayEconomy: !!s.trayEconomy,
       pauseCssAnimations: !!s.pauseCssAnimations,
+      pokeMarketScan: !!s.pokeMarketScan,
+      pokeMarketAccount: /^[\w-]{1,64}:[\w-]{1,64}$/.test(String(s.pokeMarketAccount || '')) ? String(s.pokeMarketAccount) : '',
       tileBaseWidth: num(s.tileBaseWidth, d.tileBaseWidth, 480, 3840),
       muteAll: !!s.muteAll,
       closeToTray: !!s.closeToTray,
@@ -867,6 +900,14 @@ function start() {
     log: (...a) => console.warn('[idledeck]', ...a),
   });
   market = createMarket({ file: path.join(process.env.IDLEHUB_DATA || app.getPath('userData'), 'pokemercado.json'), log: (...a) => console.warn('[mercado]', ...a) });
+  // Nomes de todos os itens do PokeIdle (arquivo público do jogo, sem cookies), para ler a planilha de vendas.
+  // Só dado: vira um mapa nome -> número. Uma vez por dia.
+  const loadItemCatalog = () => net.fetch('https://pokeidle.io/assets/items.json', { credentials: 'omit' })
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+    .then((d) => console.warn('[mercado]', `catálogo de itens: ${market.setItemCatalog(d)} itens`))
+    .catch((err) => console.warn('[mercado]', `catálogo de itens não veio: ${err.message}`));
+  loadItemCatalog();
+  setInterval(loadItemCatalog, 24 * 3600 * 1000);
   setInterval(() => market.save(), 5 * 60 * 1000);
   idledeck.cleanup(); // cópias da última vez (as sessões abertas prendem os arquivos até o app fechar)
   migrateConfig();
@@ -900,10 +941,36 @@ function start() {
   const onEconomySnap = (key, url) => {
     if (win && !win.isDestroyed()) win.webContents.send('economy-snap', { key, url });
   };
+  // Estudo do protocolo: IDLEHUB_POKE_SHAPE=arquivo.json grava só os nomes dos campos e os tipos das mensagens
+  // do PokeIdle, nas duas direções (nenhum valor). Os pedidos da página ficam com "out:" no nome.
+  const shapeFile = process.env.IDLEHUB_POKE_SHAPE;
+  const shapes = {};
+  let shapeTimer = null;
+  const recordShape = (dir, msg) => {
+    if (!shapeFile || !msg || typeof msg !== 'object') return;
+    const t = (dir === 'out' ? 'out:' : '') + (typeof msg.t === 'string' ? msg.t : '?');
+    shapes[t] = require('./pokewire').shapeOf(msg, shapes[t]);
+    // No máximo a cada 3 s: as mensagens de batalha não param, então esperar o silêncio nunca gravaria.
+    if (!shapeTimer) shapeTimer = setTimeout(() => {
+      shapeTimer = null;
+      require('fs').writeFile(shapeFile, JSON.stringify(shapes, null, 1), () => {});
+    }, 3000);
+  };
   mgr = new AccountManager({ win, getConfig: () => cfg, saveConfig, notify, onChange: scheduleEmit, onShortcut: sendShortcut, onEconomySnap, events, extensions, userscripts, votes, onWire: (key, dir, msg, at) => {
     poke.feed(key, dir, msg, at);
     market.feed(dir, msg);
+    collector?.feed(key, dir, msg);
+    recordShape(dir, msg);
   } });
+  collector = createCollector({
+    send: (key, msg, guard) => mgr.pokeSend(key, msg, guard),
+    store: market,
+    enabled: () => cfg.settings.pokeMarketScan !== false,
+    account: () => cfg.settings.pokeMarketAccount || '',
+    expectCsv: (key, ms) => mgr.expectQuietCsv(key, ms),
+    log: (m) => console.warn('[coleta]', m),
+  });
+  collector.start();
   idlelive = new IdleLive({ onChange: scheduleEmit, onReady: () => panel?.onServerReady() });
   panel = new PanelView({ win, idlelive, onShortcut: sendShortcut });
   hud = createMiniHud({
@@ -1063,6 +1130,7 @@ if (!app.requestSingleInstanceLock()) {
     dailyJob?.dispose();
     catalog?.stop();
     notices?.stop();
+    collector?.stop();
     market?.save();
     mgr?.closePopouts(); // janelas de contas separadas fecham sem devolver nada
     events?.add({ type: 'app-stop' });

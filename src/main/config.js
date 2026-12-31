@@ -30,6 +30,8 @@ const DEFAULT_SETTINGS = {
   dailySummaryTime: '21:00', // HH:MM, hora do PC
   awaySummaryHours: 2, // ao voltar de uma ausência de pelo menos tantas horas, mostra o resumo do que aconteceu (0 = desligado)
   sounds: defaultSounds(), // som de cada tipo de aviso (alerts.js)
+  pokeMarketScan: true, // PokeIdle: buscar o Mercado de tempos em tempos (pokecollect.js; liberado pelo dono do jogo)
+  pokeMarketAccount: '', // conta que faz a busca ("jogo:conta"); vazio = a primeira conectada
 };
 
 // IDLEHUB_DATA: pasta de dados de teste (o main.js também usa) e o que os testes usam, fora do Electron.

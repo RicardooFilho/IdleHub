@@ -2,6 +2,26 @@
 
 Tudo que muda para quem usa o IdleHub. O histórico do IdleLive avulso, de antes de entrar no IdleHub, está em [idlelive/CHANGELOG.md](idlelive/CHANGELOG.md).
 
+## 29/12/2026
+
+### Novidades
+- **Mercado do PokeIdle**: uma conta aberta do PokeIdle lê o Mercado sozinha: a cada 15 minutos, o preço de cada item (menor preço e média de venda), os anúncios novos e as vendas recentes; a cada 3 horas, todos os anúncios de Pokémon abertos, para tirar os que já foram vendidos. Vai devagar, um pedido por vez, nunca compra nada e para enquanto você usa o Mercado na conta. Fica guardado só no seu PC, sem o nick de quem vende. Vem ligado, com liberação do dono do jogo, e dá para desligar em Ajustes, "Buscar o Mercado do PokeIdle". Também em Ajustes dá para escolher qual conta faz a busca. Uma vez por dia ela também traz a planilha de vendas do jogo (até 5.000 vendas dos últimos 30 dias), para o histórico de preços já começar cheio. Esses dados vão alimentar a sugestão de time do PvP por orçamento.
+
+## 24/12/2026
+
+### Novidades
+- **PvP do PokeIdle**: o troféu na barra lateral (ou no topo de cada conta do PokeIdle) abre uma tela com sugestões para o seu time do PvP. Ela junta o seu histórico no tracker do PokeIdle, o meta do seu elo, os times dos 100 primeiros do ranking (o top que paga gemas) e a sua mochila, e mostra:
+  - o seu time, com a parte do dano, quanto cada um sobrevive e uma nota, marcando o **elo fraco**;
+  - contra quem você mais perde e quem do time apanha de cada um;
+  - quem da sua coleção entraria no lugar do elo fraco, e por quê;
+  - os Megas que mais valem a pena, se você já tem a pedra e quantos fragmentos faltam;
+  - a ordem para upar nas casas (quem ganha mais poder por nível);
+  - o que os 100 primeiros do ranking usam, marcando o que você possui.
+
+  No topo ficam o seu elo, os pontos, a posição e as vitórias, e dá para escolher de onde saem as sugestões: a mochila toda, só a **Coleção** ou uma pasta dela (por exemplo, **TIME PVP**). O botão **Tabela de tipos** mostra, para cada tipo ou pokémon do seu time, de quem ele toma dano dobrado, o que ele aguenta e em quem bate forte, além da tabela completa. O (i) no título de cada parte explica de onde vêm os números e como a ordem é feita.
+
+  O nick é lido do jogo com a conta acordada; antes disso, dá para digitar. O tracker não é oficial: se ele mudar, a tela mostra um aviso. São sugestões, não garantia: o jogo junta pessoas de poder parecido.
+
 ## 21/12/2026
 
 ### Mudanças

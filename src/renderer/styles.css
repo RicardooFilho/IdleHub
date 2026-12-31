@@ -570,3 +570,80 @@ button.perf-row[aria-pressed="true"] { background: var(--brand-soft); box-shadow
 .mkt-name wa-icon, .mkt-trend wa-icon { color: var(--brand); margin-right: 4px; }
 .mkt-trend.up wa-icon { color: var(--wa-color-success-fill-loud); }
 .mkt-trend.down wa-icon { color: var(--wa-color-danger-fill-loud); }
+
+/* ---------- PvP do PokeIdle (tela própria, sem contas por cima) ---------- */
+.pvp { height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: var(--wa-space-m); padding-right: var(--wa-space-2xs); }
+.pvp-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: var(--wa-space-m); align-items: start; }
+.pvp-card { display: flex; flex-direction: column; gap: var(--wa-space-s); padding: var(--wa-space-m); background: var(--wa-color-surface-default); border: 1px solid var(--wa-color-surface-border); border-radius: 10px; min-width: 0; }
+.pvp-card header { display: flex; align-items: center; gap: var(--wa-space-xs); }
+.pvp-card h2 { margin: 0; font-size: 13px; font-weight: 700; color: var(--brand-text); }
+.pvp-card p { margin: 0; }
+/* Botão (i) do título: abre a explicação do card. */
+.pvp-info-btn { display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--wa-color-text-quiet); cursor: pointer; font-size: 13px; }
+.pvp-info-btn:hover, .pvp-info-btn.on { color: var(--brand-text); background: var(--wa-color-neutral-fill-quiet); }
+.pvp-explain ul { margin: 0; padding-left: var(--wa-space-m); display: flex; flex-direction: column; gap: 4px; font-size: 12px; line-height: 1.45; }
+
+/* Topo: elo grande e os números da temporada. */
+.pvp-hero { display: flex; align-items: stretch; gap: var(--wa-space-s); flex-wrap: wrap; padding: var(--wa-space-m); background: var(--wa-color-surface-default); border: 1px solid var(--wa-color-surface-border); border-radius: 10px; }
+.pvp-tier { display: flex; align-items: center; gap: var(--wa-space-s); padding: var(--wa-space-xs) var(--wa-space-m) var(--wa-space-xs) var(--wa-space-xs); border-right: 1px solid var(--wa-color-surface-border); }
+.pvp-tier > wa-icon { font-size: 28px; color: var(--brand); }
+.pvp-tier div { display: flex; flex-direction: column; gap: 2px; }
+.pvp-tier b { font-size: 22px; line-height: 1.1; }
+.pvp-stat { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 110px; padding: var(--wa-space-xs) var(--wa-space-m); border-radius: var(--wa-border-radius-m); background: var(--wa-color-surface-lowered); }
+.pvp-stat b { font-size: 20px; line-height: 1.1; }
+.pvp-hero-actions { margin-left: auto; display: flex; align-items: flex-end; gap: var(--wa-space-xs); }
+.pvp-hero-actions wa-select { min-width: 240px; }
+
+.pvp-table { display: flex; flex-direction: column; }
+.pvp-row { display: grid; gap: var(--wa-space-xs); align-items: center; padding: 6px var(--wa-space-xs); font-size: 13px; border-bottom: 1px solid var(--wa-color-surface-border); }
+.pvp-row > span { min-width: 0; }
+.pvp-row > span:first-child, .pvp-tops .pvp-row > span:nth-child(2) { display: flex; align-items: center; gap: var(--wa-space-xs); flex-wrap: wrap; }
+.pvp-head { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.pvp-row.weak { box-shadow: inset 2px 0 0 var(--wa-color-warning-fill-loud); background: var(--wa-color-warning-fill-quiet); }
+.pvp-team .pvp-row { grid-template-columns: minmax(0, 3fr) repeat(6, minmax(0, 1fr)); }
+.pvp-counters .pvp-row { grid-template-columns: minmax(0, 2.4fr) minmax(0, .8fr) minmax(0, .9fr) minmax(0, 1.6fr); }
+.pvp-tops .pvp-row { grid-template-columns: 28px minmax(0, 2.4fr) repeat(3, minmax(0, 1fr)) minmax(0, .9fr); }
+.pvp-check { color: var(--wa-color-success-fill-loud); }
+.pvp-name { display: inline-flex; align-items: center; gap: 4px; }
+.pvp-shiny { color: var(--brand); font-size: 11px; }
+.pvp-arrow { color: var(--wa-color-text-quiet); font-size: 11px; }
+.pvp-types { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.pvp-type { font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: var(--wa-color-neutral-fill-quiet); color: var(--wa-color-text-quiet); text-transform: uppercase; letter-spacing: .03em; }
+/* Etiqueta: ícone + texto pequeno, sem fundo nem pílula. */
+.pvp-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; white-space: nowrap; color: var(--wa-color-text-quiet); }
+.pvp-tag wa-icon { font-size: 10px; }
+.pvp-tag.warn { color: var(--wa-color-warning-on-quiet); }
+.pvp-tag.ok { color: var(--wa-color-success-on-quiet); }
+.pvp-tag.brand { color: var(--brand-text); }
+.pvp-list { margin: 0; padding-left: var(--wa-space-l); display: flex; flex-direction: column; gap: var(--wa-space-s); }
+.pvp-list li { font-size: 13px; }
+.pvp-li-head { display: flex; align-items: center; gap: var(--wa-space-xs); flex-wrap: wrap; margin-bottom: 2px; }
+.pvp-foot a { color: var(--brand-text); }
+.pvp-nick { max-width: 520px; margin: var(--wa-space-2xl) auto 0; display: flex; flex-direction: column; gap: var(--wa-space-s); text-align: center; }
+.pvp-nick > wa-icon { font-size: 28px; color: var(--brand-text); align-self: center; }
+.pvp-nick h2 { margin: 0; font-size: 15px; }
+.pvp-nick p { margin: 0; }
+.pvp-nick-row { display: flex; gap: var(--wa-space-xs); align-items: flex-end; text-align: left; }
+.pvp-nick-row wa-input { flex: 1; }
+
+/* Tabela de tipos (janela). Verde = bom para quem ataca na tabela; no resumo, verde = bom para o escolhido. */
+.pvp-tchips { display: flex; flex-wrap: wrap; gap: 4px; }
+.pvp-tchip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border: 1px solid var(--wa-color-surface-border); border-radius: 6px; background: var(--wa-color-surface-lowered); color: var(--wa-color-text-normal); font: inherit; font-size: 12px; cursor: pointer; }
+.pvp-tchip:hover { background: var(--wa-color-neutral-fill-quiet); }
+.pvp-tchip.on { border-color: var(--brand); background: var(--brand-soft); font-weight: 600; }
+.pvp-tchip wa-icon { color: var(--brand); font-size: 10px; }
+.pvp-tsum { display: grid; grid-template-columns: 1fr 1fr; gap: var(--wa-space-m); }
+.pvp-tcol { display: flex; flex-direction: column; gap: var(--wa-space-xs); padding: var(--wa-space-s); border-radius: var(--wa-border-radius-m); background: var(--wa-color-surface-lowered); }
+.pvp-tcol h3 { margin: 0 0 2px; font-size: 13px; }
+.pvp-tgroup { display: flex; flex-direction: column; gap: 4px; padding-left: var(--wa-space-xs); border-left: 2px solid var(--wa-color-surface-border); }
+.pvp-tgroup.good { border-color: var(--wa-color-success-fill-loud); }
+.pvp-tgroup.bad { border-color: var(--wa-color-danger-fill-loud); }
+.pvp-grid { display: grid; grid-template-columns: 76px repeat(18, minmax(0, 1fr)); gap: 2px; font-size: 11px; }
+.pvp-th { display: grid; place-items: center; padding: 2px 0; color: var(--wa-color-text-quiet); font-size: 10px; text-transform: uppercase; }
+.pvp-th.row { justify-content: start; padding-left: 4px; font-size: 11px; text-transform: none; }
+.pvp-th.row-on, .pvp-th.col-on { color: var(--brand-text); font-weight: 700; }
+.pvp-cell { display: grid; place-items: center; height: 20px; border-radius: 3px; background: var(--wa-color-surface-lowered); font-weight: 600; }
+.pvp-cell.x2 { background: var(--wa-color-success-fill-quiet); color: var(--wa-color-success-on-quiet); }
+.pvp-cell.xh { background: var(--wa-color-danger-fill-quiet); color: var(--wa-color-danger-on-quiet); }
+.pvp-cell.x0 { background: var(--wa-color-neutral-fill-loud); color: var(--wa-color-neutral-on-loud); }
+.pvp-cell.row-on, .pvp-cell.col-on { outline: 1px solid var(--brand); }

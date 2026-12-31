@@ -21,6 +21,8 @@ function createAccountStats(now = Date.now) {
   let skew = 0; // relógio do servidor - relógio do PC (ms)
   let lastAt = 0;
   let socket = 'closed';
+  // Catálogos do "welcome" que a tela de PvP usa (pvpadvisor.js): tabela de tipos, Megas, casas e nomes de itens.
+  let catalog = { typeChart: null, mega: null, houses: null, maxTeam: 0, itemNames: {} };
 
   function bucket(at) {
     const t = Math.floor(at / MIN) * MIN;
@@ -34,6 +36,10 @@ function createAccountStats(now = Date.now) {
   }
 
   function readCatalogs(m) {
+    const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
+    const itemNames = {};
+    for (const it of Array.isArray(m.itensNossos) ? m.itensNossos : []) if (it && it.id != null && typeof it.name === 'string') itemNames[it.id] = it.name;
+    catalog = { typeChart: obj(m.tabelaTipos), mega: obj(m.mega), houses: obj(m.casas), maxTeam: num(m.maxEquipe), itemNames };
     for (const b of Array.isArray(m.catalogoBolas) ? m.catalogoBolas : []) {
       const id = num(b?.id);
       if (id && num(b.price ?? b.preco) > 0) prices.ball[id] = num(b.price ?? b.preco);
@@ -47,11 +53,13 @@ function createAccountStats(now = Date.now) {
   function mergeState(e) {
     if (!e || typeof e !== 'object') return;
     if (e.cheio) state = {};
-    const { pkMud, pkFora, dexMud, dexFora, cheio, ...rest } = e;
+    // pkParcial: só alguns campos (xp, hp) de pokémons que já existem; nunca cria um novo.
+    const { pkMud, pkFora, pkParcial, dexMud, dexFora, cheio, ...rest } = e;
     Object.assign(state, rest);
-    if (Array.isArray(pkMud) || Array.isArray(pkFora)) {
+    if (Array.isArray(pkMud) || Array.isArray(pkFora) || Array.isArray(pkParcial)) {
       const map = new Map((Array.isArray(state.pokemons) ? state.pokemons : []).map((p) => [p.id, p]));
       for (const p of pkMud || []) if (p && p.id != null) map.set(p.id, { ...map.get(p.id), ...p });
+      for (const p of pkParcial || []) if (p && map.has(p.id)) map.set(p.id, { ...map.get(p.id), ...p });
       for (const id of pkFora || []) map.delete(id);
       state.pokemons = [...map.values()];
     }
@@ -181,7 +189,46 @@ function createAccountStats(now = Date.now) {
     return out;
   }
 
-  return { feed, summary, series, buffs, getState: () => state, dump: () => buckets.slice(), load: (bs) => Array.isArray(bs) && buckets.push(...bs.filter((b) => b && Number.isFinite(b.t)).slice(-24 * 60)) };
+  // O que a tela de PvP precisa da conta: nick, coleção (só os campos usados), itens, casas e catálogos.
+  function pvpInputs() {
+    if (!Array.isArray(state.pokemons) || !state.pokemons.length) return null;
+    const pokemons = state.pokemons
+      .filter((p) => p && p.id != null)
+      .map((p) => ({
+        id: p.id,
+        speciesId: num(p.speciesId),
+        name: String(p.nome ?? ''),
+        types: Array.isArray(p.tipos) ? p.tipos.filter((t) => typeof t === 'string') : [],
+        level: num(p.level),
+        shiny: !!p.shiny,
+        power: num(p.poder),
+        quality: num(p.quality),
+        potency: num(p.potencia),
+        slot: p.slot == null ? null : num(p.slot),
+        folder: num(p.pasta), // pasta da Coleção (0 = Geral)
+        zmove: !!p.zmoveInicial,
+        tmAoe: !!p.tmAoe,
+        tm: typeof p.tmElemental === 'string' ? p.tmElemental : null,
+        // Atributos no nível de agora (já com qualidade, potência, shiny e refino): a força no PvP sai deles.
+        stats: p.stats && typeof p.stats === 'object' ? { hp: num(p.stats.hp), atk: num(p.stats.atk), def: num(p.stats.def), spAtk: num(p.stats.spAtk), spDef: num(p.stats.spDef) } : null,
+      }));
+    const houses = Array.isArray(state.casa?.lista) ? state.casa.lista.filter((c) => c?.emUso).flatMap((c) => (Array.isArray(c.postos) ? c.postos : [])) : [];
+    // Coleção = os pokémon separados para não vender (automation.pokemonTravado); as pastas ficam dentro dela.
+    const locked = Array.isArray(state.automation?.pokemonTravado) ? state.automation.pokemonTravado.map(num) : [];
+    const folders = Array.isArray(state.pastas) ? state.pastas.filter((f) => f && f.id != null).map((f) => ({ id: num(f.id), name: String(f.nome ?? '') })) : [];
+    return {
+      nick: typeof state.nick === 'string' ? state.nick : null,
+      pokemons,
+      locked,
+      folders,
+      items: state.items && typeof state.items === 'object' ? state.items : {},
+      inHouses: houses,
+      maxHouses: num(state.casa?.maxEmUso),
+      ...catalog,
+    };
+  }
+
+  return { feed, summary, series, buffs, pvpInputs, getState: () => state, dump: () => buckets.slice(), load: (bs) => Array.isArray(bs) && buckets.push(...bs.filter((b) => b && Number.isFinite(b.t)).slice(-24 * 60)) };
 }
 
 // Uma por conta (chave "jogo:conta").
@@ -197,6 +244,7 @@ function createPokeStats({ now = Date.now } = {}) {
     series: (key, hours, step) => (accounts.has(key) ? accounts.get(key).series(hours, step) : []),
     keys: () => [...accounts.keys()],
     account: (key) => accounts.get(key) || null,
+    pvpInputs: (key) => (accounts.has(key) ? accounts.get(key).pvpInputs() : null),
     forget: (key) => accounts.delete(key),
   };
 }

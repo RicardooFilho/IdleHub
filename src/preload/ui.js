@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('idle', {
   remoteFind: (id) => ipcRenderer.invoke('remote:find', id),
   metricsHistory: () => ipcRenderer.invoke('metrics:history'),
   pokeStats: (key) => ipcRenderer.invoke('poke:stats', key),
+  pokePvp: (opts) => ipcRenderer.invoke('poke:pvp', opts),
   eventsSummary: (from, to) => ipcRenderer.invoke('events:summary', from, to),
   dailyPreview: () => ipcRenderer.invoke('daily:preview'),
   dailySend: () => ipcRenderer.invoke('daily:send'),

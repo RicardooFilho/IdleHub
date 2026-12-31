@@ -605,6 +605,12 @@ class AccountManager {
     ses.on('will-download', (e, item, wc) => {
       const rt = this.rt.get(key);
       const filename = item.getFilename();
+      // Planilha que a busca do Mercado pediu (pokecollect.js): a página tenta baixar, o IdleHub só queria os dados.
+      if (rt?.quietCsvUntil > Date.now() && /\.csv$/i.test(filename)) {
+        e.preventDefault();
+        item.cancel();
+        return;
+      }
       const lastInputAt = Math.max(rt?.lastInputAt || 0, inputOf.get(wc)?.lastInputAt || 0);
       if (shouldAllowDownload({ filename, now: Date.now(), lastInputAt })) return; // segue o padrão: janela de "salvar como"
       e.preventDefault();
@@ -1329,6 +1335,19 @@ class AccountManager {
   }
 
   // Contas ligadas (com página). Contas dormindo ficam de fora.
+  // PokeIdle: manda um pedido de leitura do Mercado pela conexão que a página da conta já tem (pokecollect.js).
+  // Devolve 'sent', 'busy' (o Mercado está aberto na conta) ou 'none' (conta sem conexão ou sem o ouvinte).
+  pokeSend(key, msg, guard) {
+    const rt = this.rt.get(key);
+    return rt?.view && rt.wire?.send ? rt.wire.send(msg, guard) : Promise.resolve('none');
+  }
+
+  // A busca do Mercado vai pedir a planilha de vendas: o download que a página tentar nesse tempo é cancelado em silêncio.
+  expectQuietCsv(key, ms) {
+    const rt = this.rt.get(key);
+    if (rt) rt.quietCsvUntil = Date.now() + ms;
+  }
+
   liveKeys() {
     return [...this.rt.values()].filter((rt) => rt.view).map((rt) => rt.key);
   }

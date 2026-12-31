@@ -31,7 +31,7 @@ Não troque nada disso sem medir antes (contas escondidas e minimizadas, com `se
 - As contas dos jogos rodam com `sandbox`, `contextIsolation` e sem Node. O preload delas (`src/preload/game.js`) não expõe nada para a página. A interface só fala com o app pelo `window.idle` de `src/preload/ui.js`.
 - A interface abre por `idlehub://app/…` e esse endereço só serve as pastas de `UI_ALLOWED` em `src/main/main.js`. Não abra outras pastas por ele.
 - Ajustes para o login do Google (sem chave de acesso, Firefox só nas páginas de login) estão em `src/preload/game.js` e `src/main/accounts.js`. Não tire: o Google bloqueia login em apps.
-- Funções que podem ir contra as regras dos jogos ou das plataformas (comprar sozinho, assistir lives sozinho) ficam desligadas por padrão e com aviso claro.
+- Funções que podem ir contra as regras dos jogos ou das plataformas (comprar sozinho, assistir lives sozinho) ficam desligadas por padrão e com aviso claro. A busca do Mercado do PokeIdle (`src/main/pokecollect.js`) vem ligada porque o dono do jogo liberou; ela só lê, nunca compra nem anuncia.
 
 ## Código
 

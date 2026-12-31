@@ -172,7 +172,7 @@ function tileMode(g, a, r) {
 function scope() {
   const out = [];
   const v = S.view;
-  if (v.kind === 'panel') return out;
+  if (v.kind === 'panel' || v.kind === 'pvp') return out;
   for (const g of S.config.games) {
     if (v.kind === 'game' && g.id !== v.gameId) continue;
     if (v.kind === 'all' && g.off) continue; // jogo desligado sai do mosaico de todas as contas
@@ -249,6 +249,7 @@ function renderRail() {
     ${railBtn(v.kind === 'panel' ? 'active' : '', 'data-action="view-panel" title="Painel: pontos da Twitch e da Kick (IdleLive)"',
       '<img src="icon.png" alt="Painel" /><wa-badge class="count" variant="danger" pill data-panel-status hidden>!</wa-badge>', 'Painel')}
     ${railBtn(v.kind === 'all' ? 'active' : '', 'data-action="view-all" title="Todas as contas"', icon('table-cells-large', 'Todas as contas'), 'Todas as contas')}
+    ${pvpAccounts().length ? railBtn(v.kind === 'pvp' ? 'active' : '', 'data-action="view-pvp" title="PvP do PokeIdle: sugestões para o time, Megas e o que upar"', icon('trophy', 'PvP'), 'PvP do PokeIdle') : ''}
     <div class="rail-sep"></div>`;
   for (const g of S.config.games) {
     const active = (v.kind === 'game' || v.kind === 'focus') && v.gameId === g.id;
@@ -514,6 +515,15 @@ function renderTop() {
   if (v.kind === 'panel') {
     // Só a bolinha diz o status do IdleLive (o texto fica no title); updateStats() a mantém em dia.
     title = 'IdleLive<span class="dot" data-idlelive-dot></span>';
+  } else if (v.kind === 'pvp') {
+    title = 'PvP do PokeIdle';
+    const list = pvpAccounts();
+    // Uma aba por conta do PokeIdle (cada conta tem o seu time), como as abas da conta aberta.
+    if (list.length > 1)
+      nav = `<nav class="acc-tabs" aria-label="Contas do PokeIdle">${list
+        .map(({ a, key }) => `<button class="acc-tab ${key === v.key ? 'active' : ''}" data-action="view-pvp" data-key="${key}" ${key === v.key ? 'aria-current="page"' : ''}>${esc(a.name)}</button>`)
+        .join('')}</nav>`;
+    actions = btn('pvp-refresh', 'rotate-right', 'Atualizar', 'title="Lê o tracker de novo (ele muda a cada poucos minutos)"');
   } else if (v.kind === 'all') {
     actions = `
       ${btn('game-wake', 'sun', 'Acordar todas')}
@@ -684,6 +694,7 @@ function renderContent() {
   const c = $('#content');
   if (S.view.kind === 'panel') return renderPanel(c);
   delete c.dataset.panelMode;
+  if (S.view.kind === 'pvp') return renderPvp(c);
   const list = scope();
   const offGame = S.view.kind === 'game' && gameById(S.view.gameId)?.off ? gameById(S.view.gameId) : null;
   const allOff = S.view.kind === 'all' && S.config.games.length && S.config.games.every((g) => g.off);
@@ -816,6 +827,7 @@ function tileHtml({ g, a, key }, feat = '') {
         ${iconBtn('focus', 'expand', 'Expandir')}
         ${mode === 'live' ? iconBtn('popout', 'up-right-from-square', 'Abrir em outra janela (dá para levar para outro monitor)') : ''}
         ${g.preset === 'pokeidle' && mode !== 'sleep' ? iconBtn('poke-stats', 'chart-line', 'Estatísticas (XP/h, lucro/h, buffs)') : ''}
+        ${g.preset === 'pokeidle' ? iconBtn('view-pvp', 'trophy', 'PvP: sugestões para o time desta conta') : ''}
         ${iconBtn('reload', 'rotate-right', 'Recarregar')}
         ${mode === 'sleep' ? '' : iconBtn('optimize', 'broom', 'Otimizar (liberar memória)')}
         ${mode === 'sleep' ? iconBtn('wake', 'sun', 'Acordar') : iconBtn('sleep', 'moon', 'Dormir (libera memória)')}
@@ -910,6 +922,7 @@ function updateStats() {
   if (!el) return;
   let html;
   if (S.view.kind === 'panel') html = panelStats();
+  else if (S.view.kind === 'pvp') html = pvpStats();
   else {
     // Só memória e CPU: rodando, dormindo e problemas já aparecem em cada conta e na barra lateral.
     let mem = 0;
@@ -1043,6 +1056,7 @@ const MODAL_TITLES = {
   'us-add': 'Instalar script',
   'ext-risk': 'Revisar extensão',
   poke: 'Estatísticas do PokeIdle',
+  'pvp-types': 'Tabela de tipos',
   idledeck: 'Importar do IdleDeck',
 };
 
@@ -1077,7 +1091,8 @@ function renderModalBody() {
     m.kind === 'us-add' ? usAddHtml(m.draft) :
     m.kind === 'ext-risk' ? extRiskHtml(m.draft) :
     m.kind === 'idledeck' ? idledeckHtml(m.draft) :
-    m.kind === 'poke' ? pokeHtml(m.draft) : '';
+    m.kind === 'poke' ? pokeHtml(m.draft) :
+    m.kind === 'pvp-types' ? pvpTypesHtml(m.draft) : '';
   const d = dlg();
   if (d._html === html) return;
   // Trocar o conteúdo zera a rolagem da janela: guarda e devolve (a lista de Desempenho se atualiza sozinha).
@@ -1470,6 +1485,10 @@ function settingsHtml(d) {
         ${sw('miniHud', 'Mini-HUD', 'Janelinha sempre por cima com cada conta (conectada ou caiu, alertas, voto liberado) e os pontos do IdleLive. Arraste pelo topo; clique numa conta para abrir. Também liga pelo ícone perto do relógio.')}
         ${sw('openAtLogin', 'Abrir junto com o Windows')}
         ${sw('startMinimized', 'Começar minimizado', 'Só o ícone perto do relógio.')}
+        ${sw('pokeMarketScan', 'Buscar o Mercado do PokeIdle', 'Uma conta aberta do PokeIdle lê o Mercado sozinha: a cada 15 minutos, os preços dos itens, os anúncios novos e as vendas; a cada 3 horas, todos os anúncios. Devagar e sem comprar nada. Para enquanto você usa o Mercado nessa conta. Liberado pelo dono do jogo.')}
+        ${pvpAccounts().length ? `<div class="form-row"><wa-select size="s" label="Conta que busca o Mercado" hint="Só essa conta faz os pedidos. Vazio: a primeira conta do PokeIdle conectada." data-f="pokeMarketAccount" value="${esc(d.pokeMarketAccount || '')}" with-clear>
+          ${pvpAccounts().map(({ a, key }) => `<wa-option value="${esc(key)}">${esc(a.name)}</wa-option>`).join('')}
+        </wa-select></div>` : ''}
         <div class="form-row">
           ${num('awaySummaryHours', 'Mostrar o resumo ao voltar depois de (horas)', 'Se você ficar parado esse tempo, o IdleHub mostra o que aconteceu com as contas quando você voltar. 0 = desligado.', 0, 72)}
         </div>
@@ -1575,7 +1594,7 @@ function telegramHtml(d) {
 
 function collectSettings() {
   const d = S.modal.draft;
-  for (const el of $$('#dialog [data-f]')) d[el.dataset.f] = el.localName === 'wa-switch' ? el.checked : el.dataset.f === 'dailySummaryTime' ? el.value : Number(el.value);
+  for (const el of $$('#dialog [data-f]')) d[el.dataset.f] = el.localName === 'wa-switch' ? el.checked : el.dataset.f === 'dailySummaryTime' || el.dataset.f === 'pokeMarketAccount' ? el.value : Number(el.value);
   // Sons: [data-snd="campo"] no geral e [data-snd="campo"][data-kind] em cada tipo de aviso.
   const snd = (d.sounds = clone(d.sounds || {}));
   snd.cats ||= {};
@@ -2173,6 +2192,306 @@ function pokeHtml(d) {
     </div>${close}`;
 }
 
+// ----- PvP do PokeIdle (src/main/pvpadvisor.js): tracker do jogo + meta + tops + coleção. Tela própria, sem contas
+// por cima (scope() fica vazio). O cálculo é todo do processo principal; aqui só se desenha.
+const pvpAccounts = () => S.config.games.filter((g) => g.preset === 'pokeidle').flatMap((g) => g.accounts.map((a) => ({ g, a, key: keyOf(g, a) })));
+const PVP_NICKS = 'idlehub.pvpNicks'; // nick digitado por conta, para quando o jogo ainda não mandou o dele
+const pvpNicks = () => {
+  try {
+    return JSON.parse(localStorage.getItem(PVP_NICKS)) || {};
+  } catch {
+    return {};
+  }
+};
+function pvpNickSave(key, nick) {
+  try {
+    localStorage.setItem(PVP_NICKS, JSON.stringify({ ...pvpNicks(), [key]: nick }));
+  } catch {}
+}
+
+// Pasta escolhida para as sugestões, por conta (fica na interface, como o nick).
+const PVP_POOLS = 'idlehub.pvpPools';
+const pvpPools = () => {
+  try {
+    return JSON.parse(localStorage.getItem(PVP_POOLS)) || {};
+  } catch {
+    return {};
+  }
+};
+function pvpPoolSave(key, pool) {
+  try {
+    localStorage.setItem(PVP_POOLS, JSON.stringify({ ...pvpPools(), [key]: pool }));
+  } catch {}
+}
+
+async function loadPvp(key, { refresh = false } = {}) {
+  S.pvp = { key, loading: true, data: S.pvp?.key === key ? S.pvp.data : null };
+  if (S.view.kind === 'pvp') renderContent();
+  const r = await api.pokePvp({ key, nick: pvpNicks()[key] || '', refresh, pool: pvpPools()[key] || null });
+  if (S.view.kind !== 'pvp' || S.view.key !== key) return;
+  S.pvp = { key, data: r };
+  renderContent();
+}
+
+// Os números do elo ficam no topo do conteúdo (pvpHero), maiores; o cabeçalho só tem o título e as abas.
+const pvpStats = () => '';
+
+const TYPE_PT = {
+  NORMAL: 'Normal', FIRE: 'Fogo', WATER: 'Água', ELECTRIC: 'Elétrico', GRASS: 'Planta', ICE: 'Gelo', FIGHTING: 'Lutador', POISON: 'Veneno', GROUND: 'Terra',
+  FLYING: 'Voador', PSYCHIC: 'Psíquico', BUG: 'Inseto', ROCK: 'Pedra', GHOST: 'Fantasma', DRAGON: 'Dragão', DARK: 'Sombrio', STEEL: 'Aço', FAIRY: 'Fada',
+};
+const TYPE_ORDER = Object.keys(TYPE_PT);
+const typeName = (t) => TYPE_PT[t] || t;
+const typeChips = (types = []) => `<span class="pvp-types">${types.map((t) => `<span class="pvp-type">${esc(typeName(t))}</span>`).join('')}</span>`;
+const pct = (v) => `${Math.round((v || 0) * 100)}%`;
+const cap = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1); // frase começa com maiúscula
+const pvpName = (name, shiny) => `<span class="pvp-name">${shiny ? `<wa-icon name="star" class="pvp-shiny" label="Shiny"></wa-icon>` : ''}<b>${esc(name)}</b></span>`;
+const pvpList = (list) => list.map(esc).join(', ');
+// Etiqueta discreta (ícone + texto, sem fundo): warn, ok, muted, brand.
+const pvpTag = (kind, ico, text, title = '') => `<span class="pvp-tag ${kind}"${title ? ` title="${esc(title)}"` : ''}>${icon(ico)}${esc(text)}</span>`;
+
+function renderPvp(c) {
+  c.style.gridTemplateColumns = '1fr';
+  c.style.gridTemplateRows = '1fr';
+  const key = S.view.key;
+  const st = S.pvp?.key === key ? S.pvp : null;
+  const empty = (ico, title, text, extra = '') => `<div class="empty">${icon(ico)}<h2>${title}</h2>${text ? `<p>${text}</p>` : ''}${extra}</div>`;
+  if (!pvpAccounts().some((x) => x.key === key)) return (c.innerHTML = empty('trophy', 'Nenhuma conta do PokeIdle', 'Adicione uma conta do PokeIdle para ver as sugestões de PvP.'));
+  const d = st?.data;
+  if (st?.askNick || (d && !d.ok && d.needNick)) {
+    const nick = pvpNicks()[key] || '';
+    c.innerHTML = `<div class="pvp"><div class="pvp-nick">
+      ${icon('trophy')}<h2>Qual é o seu nick no PokeIdle?</h2>
+      <p class="meta">O IdleHub pega o nick sozinho quando a conta está acordada e carregada. Enquanto isso, digite aqui: os números vêm do tracker público do jogo (pokeidle.io/tracker).</p>
+      ${d?.error ? `<wa-callout variant="warning" size="s"><wa-icon slot="icon" name="triangle-exclamation"></wa-icon>${esc(d.error)}</wa-callout>` : ''}
+      <div class="pvp-nick-row"><wa-input id="pvp-nick" label="Nick" value="${esc(nick)}" placeholder="Ex.: loro7"></wa-input>
+      <wa-button variant="brand" data-action="pvp-nick"><wa-icon slot="start" name="magnifying-glass"></wa-icon>Ver análise</wa-button></div>
+    </div></div>`;
+    return;
+  }
+  if (!d)
+    return (c.innerHTML = empty('hourglass-half', 'Lendo o tracker do PokeIdle…', 'Na primeira vez demora um pouco: o IdleHub lê o seu histórico, o meta do seu elo e os times dos 100 primeiros do ranking. Depois fica guardado por 1 hora.'));
+  if (!d.ok)
+    return (c.innerHTML = empty('triangle-exclamation', 'Não deu para montar a análise', esc(d.error), `<wa-button variant="brand" data-action="pvp-refresh"><wa-icon slot="start" name="rotate-right"></wa-icon>Tentar de novo</wa-button>`));
+  const top = c.querySelector('.pvp')?.scrollTop || 0; // trocar de pasta não volta a tela para o topo
+  c.innerHTML = `<div class="pvp">${pvpBody(d, st.loading)}</div>`;
+  c.querySelector('.pvp').scrollTop = top;
+}
+
+// Explicação de cada card: botão (i) no título abre e fecha (S.pvpInfo lembra enquanto o app está aberto).
+S.pvpInfo = new Set();
+const PVP_INFO = {
+  team: [
+    'Os 5 são os da sua <b>última partida ranqueada</b> no tracker (pode ser um time diferente do da hunt).',
+    'Cada um é ligado ao pokémon da sua mochila: se você tem duas cópias da espécie, vale a da equipe; se nenhuma estiver na equipe, a mais forte.',
+    '<b>Nível</b> vem do jogo. <b>Parte do dano</b>, <b>Sobrevive</b> e <b>Abates por luta</b> vêm do tracker, somando todas as partidas da temporada com aquele pokémon.',
+    '<b>Força</b>: estimada pelo IdleHub com a fórmula do próprio jogo. O PvP luta num nível comprimido (até 150 fica igual; acima, 150 × (nível ÷ 150)<sup>0,45</sup>: o nível 2.444 vira 527) e a força cresce com o maior ataque × HP × a média das defesas nesse nível. O golpe usado fica de fora, porque ele não vem nas mensagens do jogo. Por isso ela serve para comparar os seus pokémon entre si (100% = o mais forte do time), mas não é o número ⚔ do jogo.',
+    '<b>Nota</b>: 100 é a média do time. A parte do dano pesa 60%, sobreviver 20% e abater 20%. Com menos de 50 partidas fica sem nota. <b>Elo fraco</b> é quem tem a menor nota.',
+  ],
+  cand: [
+    'Olha os pokémon da pasta escolhida no topo (uma linha por espécie, a cópia mais forte), tirando quem já está no time.',
+    'Fica de fora quem tem menos da metade da força de quem sai.',
+    'A ordem multiplica três coisas: a <b>força</b> comparada com quem sai; os <b>tipos contra os seus counters</b> (quanto ele aguenta os ataques deles e quanto bate forte neles, na média de todos); e o <b>dano dessa espécie no seu elo</b>, comparado com a espécie do meio do meta (entre metade e o dobro).',
+    'Os motivos embaixo de cada nome explicam a posição.',
+  ],
+  megas: [
+    'Cruza a pasta escolhida (e sempre o seu time) com a lista de Megas do jogo.',
+    '<b>Quanto o Mega rende</b>: no meta do seu elo, o dano por luta da forma Mega dividido pelo da forma normal. Se o Mega não aparece no meta, conta 3x (a média da temporada).',
+    'A pedra e os fragmentos vêm da sua mochila. Pokémon shiny usa a pedra e os fragmentos de shiny.',
+    'A ordem é força × quanto o Mega rende. Quem já está no time pesa 20% a mais: o Mega dele não precisa de vaga nem de upar outro pokémon do zero.',
+  ],
+  counters: [
+    'São os adversários contra quem você ganha <b>menos de 47%</b> (número do tracker).',
+    '<b>Pega forte em</b>: quem do seu time toma dano dobrado de algum tipo do adversário, pela tabela de tipos do PokeIdle.',
+    'Embaixo, os tipos que pegam forte em 2 ou mais do seu time. O botão <b>Tabela de tipos</b> no topo mostra tudo.',
+  ],
+  levels: [
+    'Compara o seu time e o melhor candidato pelo ganho de força a cada nível (média dos próximos 100 níveis).',
+    'Atributo alto com nível baixo sobe mais rápido. O primeiro fica com 100 e os outros em relação a ele.',
+  ],
+  tops: [
+    'Os pokémon que cada um dos 100 primeiros do ranking (o top que paga gemas) usou em pelo menos 200 partidas.',
+    'A ordem é por quantos deles usam, depois pelo dano por luta. As vitórias são a média entre eles.',
+    '<b>Você possui</b>: você tem a espécie, ou a forma normal de um Mega.',
+  ],
+};
+
+function pvpBody(d, loading = false) {
+  const r = d.result;
+  const card = (id, title, body) => {
+    const open = S.pvpInfo.has(id);
+    return `<section class="pvp-card"><header><h2>${title}</h2>
+      <button class="pvp-info-btn ${open ? 'on' : ''}" data-action="pvp-info" data-id="${id}" aria-expanded="${open}" title="${open ? 'Esconder' : 'Como funciona'}">${icon('circle-info', 'Como funciona')}</button></header>
+      ${open ? `<wa-callout variant="neutral" size="s" class="pvp-explain"><wa-icon slot="icon" name="circle-info"></wa-icon><ul>${PVP_INFO[id].map((x) => `<li>${x}</li>`).join('')}</ul></wa-callout>` : ''}
+      ${body}</section>`;
+  };
+  const row = (cells, cls = '') => `<div class="pvp-row ${cls}">${cells.map((x) => `<span>${x}</span>`).join('')}</div>`;
+  const dash = '<span class="meta">—</span>';
+  const notes = r.notes.map((n) => `<wa-callout variant="neutral" size="s"><wa-icon slot="icon" name="circle-info"></wa-icon>${esc(n)}</wa-callout>`).join('');
+
+  const team = card(
+    'team',
+    'Seu time no PvP',
+    `<div class="pvp-table pvp-team">${row(['Pokémon', 'Nível', 'Força', 'Parte do dano', 'Sobrevive', 'Abates por luta', 'Nota'], 'pvp-head meta')}
+      ${r.team
+        .map((t) =>
+          row(
+            [
+              `${pvpName(t.name, t.shiny)}${typeChips(t.types)}${t.weak ? pvpTag('warn', 'triangle-exclamation', 'Elo fraco', 'Menor nota do time') : ''}`,
+              t.level ? `<span class="num">${fmt(t.level)}</span>` : dash,
+              t.forcePct ? `<span class="num">${t.forcePct}%</span>` : dash,
+              `<span class="num">${pct(t.share)}</span>`,
+              `<span class="num">${pct(t.survival)}</span>`,
+              `<span class="num">${fmt(Math.round(t.kpe * 10) / 10)}</span>`,
+              t.score != null ? `<b class="num">${t.score}</b>` : '<span class="meta" title="Poucas partidas para dar nota">—</span>',
+            ],
+            t.weak ? 'weak' : '',
+          ),
+        )
+        .join('')}</div>`,
+  );
+
+  const counters = r.counters.length
+    ? card(
+        'counters',
+        'Contra quem você mais perde',
+        `<div class="pvp-table pvp-counters">${row(['Adversário', 'Partidas', 'Suas vitórias', 'Pega forte em'], 'pvp-head meta')}
+        ${r.counters.map((x) => row([`${pvpName(x.name)}${typeChips(x.types)}`, `<span class="num">${fmt(x.matches)}</span>`, `<span class="num">${pct(x.winrate)}</span>`, x.hits.length ? pvpList(x.hits) : '<span class="meta">Ninguém</span>'])).join('')}</div>
+        ${r.teamWeak.length ? `<p class="meta">Tipos que pegam forte em 2 ou mais do time: ${r.teamWeak.map((w) => `<b>${esc(typeName(w.type))}</b> (${pvpList(w.members)})`).join(' · ')}.</p>` : ''}
+        ${r.gameChart ? '' : '<p class="meta">Tipos pela tabela dos jogos de Pokémon: com a conta acordada, o IdleHub usa a tabela do próprio PokeIdle.</p>'}`,
+      )
+    : '';
+
+  const cand = r.weakest
+    ? card(
+        'cand',
+        `Quem entraria no lugar do ${esc(r.weakest)}`,
+        r.candidates.length
+          ? `<ol class="pvp-list">${r.candidates
+              .map((x) => `<li><div class="pvp-li-head">${pvpName(x.name, x.shiny)}${typeChips(x.types)}</div>
+                <span class="meta">${esc([`Nível ${fmt(x.level)}`, `força ${x.forcePct}% do mais forte do time (${x.powerVsOut}% de quem sai)`, ...x.reasons].map(cap).join(' · '))}</span></li>`)
+              .join('')}</ol>`
+          : `<p class="meta">${r.hasGame ? 'Ninguém da pasta escolhida chega perto da força dele. Escolha outra pasta no topo ou, por enquanto, upe quem já está no time.' : 'Acorde a conta do PokeIdle e espere ela carregar: a lista sai da sua mochila.'}</p>`,
+      )
+    : '';
+
+  const megas = r.megas.length
+    ? card(
+        'megas',
+        'Megas que mais valem a pena',
+        `<ol class="pvp-list">${r.megas
+          .map((m) => {
+            const parts = [`Força ${m.forcePct}% do mais forte do time`, `O Mega bate cerca de ${fmt(m.gain)}x a forma normal${m.megaDpe ? ` (${fmtBig(m.megaDpe)} de dano por luta no seu elo)` : ''}`];
+            if (m.tops) parts.push(`${m.tops} dos ${r.topsCount} primeiros usam`);
+            if (m.stone) parts.push(`Pedra: ${m.stone}`);
+            if (m.fragments?.cost) parts.push(`${m.fragments.name || 'Fragmentos'}: ${fmt(m.fragments.have)} de ${fmt(m.fragments.cost)}`);
+            return `<li><div class="pvp-li-head">${pvpName(m.name, m.shiny)}<span class="pvp-arrow">${icon('arrow-right')}</span><b>${esc(m.mega)}</b>
+                ${m.hasStone ? pvpTag('ok', 'check', 'Tem a pedra') : pvpTag('muted', 'gem', 'Sem a pedra')}${m.inTeam ? pvpTag('brand', 'users', 'No time') : ''}</div>
+              <span class="meta">${esc(parts.join(' · '))}</span></li>`;
+          })
+          .join('')}</ol>`,
+      )
+    : '';
+
+  const levels = r.levels.length
+    ? card(
+        'levels',
+        'Ordem para upar nas casas',
+        `<ol class="pvp-list">${r.levels.map((x) => `<li><div class="pvp-li-head"><b>${esc(x.name)}</b>${x.inTeam ? '' : pvpTag('muted', 'user-plus', 'Candidato', 'Melhor candidato para entrar no time')}</div><span class="meta num">${esc(`Ganho por nível: ${x.gainPct}${x.gainPct === 100 ? ' (o que mais sobe)' : ''} · Nível ${fmt(x.level)}`)}</span></li>`).join('')}</ol>
+        ${r.housed.length ? `<p class="meta">Nas casas agora: ${pvpList(r.housed)}.</p>` : ''}`,
+      )
+    : '';
+
+  const tops = r.topPicks.length
+    ? card(
+        'tops',
+        `O que os ${r.topsCount} primeiros do ranking usam`,
+        `<div class="pvp-table pvp-tops">${row(['#', 'Pokémon', 'Jogadores', 'Dano por luta', 'Vitórias', 'Você possui'], 'pvp-head meta')}
+        ${r.topPicks.map((x, i) => row([`<span class="num meta">${i + 1}</span>`, `${pvpName(x.name)}${typeChips(x.types)}`, `<span class="num">${x.players} de ${r.topsCount}</span>`, `<span class="num">${fmtBig(x.dpe)}</span>`, `<span class="num">${pct(x.winrate)}</span>`, x.owned ? `<span class="pvp-check">${icon('check', 'Você possui')}</span>` : dash])).join('')}</div>`,
+      )
+    : '';
+
+  const at = new Date(d.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return `${pvpHero(d, loading)}${notes}${team}<div class="pvp-cols">${cand}${megas}</div><div class="pvp-cols">${counters}${levels}</div>${tops}
+    <p class="meta pvp-foot">Nick <b>${esc(d.nick)}</b> (${d.fromGame ? 'lido do jogo' : `digitado · <a href="#" data-action="pvp-nick-change">trocar</a>`}) · Dados do tracker do PokeIdle às ${at} ·
+      <a href="#" data-action="notice-open" data-link="https://pokeidle.io/tracker/j/${encodeURIComponent(d.nick)}">Abrir no tracker</a>.
+      Sugestões, não garantia: o jogo junta pessoas de poder parecido.</p>`;
+}
+
+// Topo do conteúdo: o elo grande e os números da temporada, a pasta das sugestões e o mapa de tipos.
+function pvpHero(d, loading) {
+  const rk = d.rank;
+  const r = d.result;
+  const label = rk.label ? rk.label.replace(/(^|\s)\S/g, (c) => c.toUpperCase()) : '—';
+  const stat = (name, value, sub = '') => `<div class="pvp-stat"><span class="form-label">${name}</span><b class="num">${value}</b>${sub ? `<span class="meta num">${sub}</span>` : ''}</div>`;
+  const poolSel = r.pools?.length
+    ? `<wa-select size="s" id="pvp-pool" label="Pokémon para as sugestões" value="${esc(r.pool ? `${r.pool.kind}:${r.pool.id ?? ''}` : 'all:')}" ${loading ? 'disabled' : ''}>
+        ${r.pools.map((p) => `<wa-option value="${esc(`${p.kind}:${p.id ?? ''}`)}">${esc(p.label)} (${fmt(p.count)})</wa-option>`).join('')}</wa-select>`
+    : '';
+  return `<section class="pvp-hero">
+    <div class="pvp-tier">${icon('trophy')}<div><span class="form-label">Elo</span><b>${esc(label)}</b></div></div>
+    ${rk.points != null ? stat('Pontos', fmt(rk.points)) : ''}
+    ${rk.position != null ? stat('Posição', `#${fmt(rk.position)}`) : ''}
+    ${rk.winrate != null ? stat('Vitórias', pct(rk.winrate), `${fmt(rk.wins || 0)} V · ${fmt(rk.losses || 0)} D`) : ''}
+    <div class="pvp-hero-actions">${poolSel}
+      <wa-button size="s" appearance="outlined" variant="brand" data-action="pvp-types"><wa-icon slot="start" name="table-cells"></wa-icon>Tabela de tipos</wa-button></div>
+  </section>`;
+}
+
+// ----- Tabela de tipos (janela): escolha um tipo ou um pokémon do time e veja contra quem ele é forte ou fraco.
+function pvpTypesHtml(dr) {
+  const r = S.pvp?.data?.result;
+  const chart = r?.typeChart || {};
+  const mult = (atk, def) => def.reduce((m, t) => {
+    const v = chart?.[atk]?.[t];
+    return m * (v === undefined || v === null ? 1 : Number(v));
+  }, 1);
+  const sel = dr.sel || { types: [r?.team?.[0]?.types?.[0] || 'FIRE'], label: '' };
+  const isSel = (types) => types.join() === sel.types.join();
+  const chipBtn = (types, label, extra = '') =>
+    `<button class="pvp-tchip ${isSel(types) ? 'on' : ''}" data-action="pvp-types-pick" data-types="${types.join(',')}" data-label="${esc(label)}">${extra}${esc(label)}</button>`;
+  const teamBtns = (r?.team || []).filter((t) => t.types?.length).map((t) => chipBtn(t.types, t.name, t.shiny ? icon('star') : '')).join('');
+  const typeBtns = TYPE_ORDER.map((t) => chipBtn([t], typeName(t))).join('');
+
+  // Defesa: quanto cada tipo de ataque causa nesse tipo (ou dupla de tipos do pokémon).
+  const def = TYPE_ORDER.map((a) => [a, mult(a, sel.types)]);
+  const group = (title, list, cls) => `<div class="pvp-tgroup ${cls}"><span class="form-label">${title}</span>${list.length ? `<div class="pvp-types">${list.map((t) => `<span class="pvp-type">${esc(typeName(t))}</span>`).join('')}</div>` : '<span class="meta">Nenhum</span>'}</div>`;
+  const defBlock = `${group('Toma 4x de', def.filter(([, m]) => m >= 4).map(([a]) => a), 'bad')}
+    ${group('Toma 2x de', def.filter(([, m]) => m === 2).map(([a]) => a), 'bad')}
+    ${group('Aguenta (½ ou menos)', def.filter(([, m]) => m > 0 && m < 1).map(([a]) => a), 'good')}
+    ${group('Não toma dano de', def.filter(([, m]) => m === 0).map(([a]) => a), 'good')}`;
+  // Ataque: com os tipos dele, contra quem bate forte (o melhor dos tipos).
+  const best = (d) => Math.max(...sel.types.map((a) => mult(a, [d])));
+  const atkBlock = `${group('Bate 2x em', TYPE_ORDER.filter((d) => best(d) >= 2), 'good')}
+    ${group('Bate fraco (½) em', TYPE_ORDER.filter((d) => best(d) > 0 && best(d) < 1), 'bad')}
+    ${group('Não causa dano em', TYPE_ORDER.filter((d) => best(d) === 0), 'bad')}`;
+
+  // Tabela completa: linha = quem ataca, coluna = quem defende. Linha e colunas do escolhido ficam acesas.
+  const cell = (a, d) => {
+    const m = mult(a, [d]);
+    const cls = m >= 2 ? 'x2' : m === 0 ? 'x0' : m < 1 ? 'xh' : '';
+    const txt = m >= 2 ? '2' : m === 0 ? '0' : m < 1 ? '½' : '';
+    return `<span class="pvp-cell ${cls} ${sel.types.includes(a) ? 'row-on' : ''} ${sel.types.includes(d) ? 'col-on' : ''}" title="${esc(`${typeName(a)} atacando ${typeName(d)}: ${m === 0.5 ? '½' : fmt(m)}x`)}">${txt}</span>`;
+  };
+  const head = TYPE_ORDER.map((d) => `<span class="pvp-th ${sel.types.includes(d) ? 'col-on' : ''}" title="${esc(typeName(d))}">${esc(typeName(d).slice(0, 3))}</span>`).join('');
+  const grid = TYPE_ORDER.map((a) => `<span class="pvp-th row ${sel.types.includes(a) ? 'row-on' : ''}">${esc(typeName(a))}</span>${TYPE_ORDER.map((d) => cell(a, d)).join('')}`).join('');
+
+  const name = sel.label || sel.types.map(typeName).join(' / ');
+  return `<div class="form pvp-typemap">
+      ${teamBtns ? `<div class="form-block"><span class="form-label">Seu time</span><div class="pvp-tchips">${teamBtns}</div></div>` : ''}
+      <div class="form-block"><span class="form-label">Tipos</span><div class="pvp-tchips">${typeBtns}</div></div>
+      <div class="pvp-tsum">
+        <div class="pvp-tcol"><h3>${esc(name)} defendendo</h3>${defBlock}</div>
+        <div class="pvp-tcol"><h3>${esc(name)} atacando</h3>${atkBlock}</div>
+      </div>
+      <div class="form-block"><span class="form-label">Tabela completa: linha ataca, coluna defende</span>
+        <div class="pvp-grid"><span class="pvp-th corner"></span>${head}${grid}</div>
+        <p class="meta">2 = dano dobrado · ½ = metade · 0 = não causa dano · vazio = normal. ${r?.gameChart ? 'Tabela do próprio PokeIdle.' : 'Tabela dos jogos de Pokémon (com a conta acordada, o IdleHub usa a do PokeIdle).'}</p>
+      </div>
+    </div>
+    <wa-button slot="footer" variant="brand" data-dialog="close">Fechar</wa-button>`;
+}
+
 // Precificador (src/main/pokemarket.js): faixas das vendas vistas no histórico do Mercado.
 const TREND = { up: ['arrow-trend-up', 'subindo'], down: ['arrow-trend-down', 'caindo'], flat: ['minus', 'estável'] };
 function marketHtml(list) {
@@ -2293,6 +2612,34 @@ async function runAction(act, el) {
     case 'view-game':
       S.view = { kind: 'game', gameId: id };
       return render();
+    case 'view-pvp': {
+      const list = pvpAccounts();
+      const k = key && list.some((x) => x.key === key) ? key : S.view.kind === 'pvp' ? S.view.key : list[0]?.key;
+      if (!k) return;
+      S.view = { kind: 'pvp', key: k };
+      render();
+      return loadPvp(k);
+    }
+    case 'pvp-refresh':
+      return S.view.kind === 'pvp' && loadPvp(S.view.key, { refresh: true });
+    case 'pvp-nick': {
+      const nick = $('#pvp-nick')?.value?.trim();
+      if (!nick || S.view.kind !== 'pvp') return;
+      pvpNickSave(S.view.key, nick);
+      return loadPvp(S.view.key, { refresh: true });
+    }
+    case 'pvp-info':
+      S.pvpInfo.has(id) ? S.pvpInfo.delete(id) : S.pvpInfo.add(id);
+      return renderContent();
+    case 'pvp-types':
+      return openModal('pvp-types', { sel: null });
+    case 'pvp-types-pick':
+      S.modal.draft.sel = { types: el.dataset.types.split(','), label: el.dataset.label };
+      return renderModalBody();
+    case 'pvp-nick-change':
+      if (S.view.kind !== 'pvp') return;
+      S.pvp = { key: S.view.key, askNick: true };
+      return renderContent();
     case 'poke-stats':
       S.poke = null;
       openModal('poke', { key });
@@ -2880,8 +3227,11 @@ async function init() {
   // Um ouvinte só para todos os botões (data-action), como pede o DESIGN.md.
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-action]');
+    if (el?.tagName === 'A') e.preventDefault(); // link de ação (ex.: "trocar" na tela de PvP): não navega
     if (el && !el.disabled) onAction(el.dataset.action, el);
   });
+  // Enter no nick da tela de PvP = Ver análise.
+  document.addEventListener('keydown', (e) => e.key === 'Enter' && e.target.id === 'pvp-nick' && onAction('pvp-nick', e.target));
   document.addEventListener('dblclick', (e) => {
     const head = e.target.closest('.tile-head');
     if (head && !e.target.closest('wa-button') && S.view.kind !== 'focus') focusAccount(head.closest('[data-key]').dataset.key);
@@ -2895,6 +3245,12 @@ async function init() {
     }
   });
   async function onChange(e) {
+    // Tela de PvP: pasta de onde saem as sugestões (vale para esta conta e fica lembrada).
+    if (e.target.id === 'pvp-pool' && S.view.kind === 'pvp') {
+      const [kind, id] = String(e.target.value).split(':');
+      pvpPoolSave(S.view.key, { kind, id: id === '' ? null : Number(id) });
+      return loadPvp(S.view.key);
+    }
     // Ícone da subpágina: o escolhido aparece no próprio seletor.
     const dk = e.target.closest?.('[data-f="deck-target"]');
     if (dk && S.modal?.kind === 'idledeck') {
