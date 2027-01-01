@@ -15,7 +15,7 @@ const path = require('node:path');
 const cfg = JSON.parse(process.env.IDLEHUB_ECON_CFG || '{}');
 const {
   name = 'teste', port, mode = 'visible', win: winState = 'normal', accounts = 4,
-  warmMs = 8000, settleMs = 8000, ms = 120000, fps = 30, capture = null,
+  warmMs = 8000, settleMs = 8000, ms = 120000, fps = 30, capture = null, vsync = '64',
 } = cfg;
 
 // Dados de teste: nunca %APPDATA%/IdleHub.
@@ -25,6 +25,14 @@ app.setPath('userData', tmp);
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+// Ritmo de quadros fixo, como o app (fake-vsync-rate em src/main/main.js). 'monitor' = sem a chave, no ritmo da tela.
+if (String(vsync) !== 'monitor') app.commandLine.appendSwitch('fake-vsync-rate', String(vsync));
+// Chaves extras só para experimentos: IDLEHUB_PROBE_SWITCHES="chave,chave=valor".
+for (const s of String(process.env.IDLEHUB_PROBE_SWITCHES || '').split(',').filter(Boolean)) {
+  const [k, v] = s.split('=');
+  if (v === undefined) app.commandLine.appendSwitch(k);
+  else app.commandLine.appendSwitch(k, v);
+}
 // O preload pede a lista de scripts de usuário (sendSync, como em src/main/main.js): sem resposta, a página não abre.
 ipcMain.on('us:plan', (e) => (e.returnValue = []));
 
@@ -149,6 +157,10 @@ app.whenReady().then(async () => {
       }
       case 'tray': // "fechar para a bandeja": a janela é escondida (win.hide())
         win.hide();
+        break;
+      case 'tray-min': // bandeja econômica do app (trayEconomy): minimizada e fora da barra de tarefas
+        win.setSkipTaskbar(true);
+        win.minimize();
         break;
       default:
         throw new Error(`estado desconhecido: ${winState}`);

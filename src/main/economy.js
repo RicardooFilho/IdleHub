@@ -9,8 +9,8 @@ const ECONOMY_JPEG_QUALITY = 75;
 // Decide se uma conta precisa de captura de foto agora:
 // só contas acordadas, de jogo em modo econômico, escondidas (no mosaico econômico),
 // com a janela visível na tela (na bandeja ou minimizada ninguém está vendo).
-function shouldCaptureEconomy({ hasView, economyMode, visible, windowShown, trayDetached }) {
-  return !!(hasView && economyMode && !visible && windowShown && !trayDetached);
+function shouldCaptureEconomy({ hasView, economyMode, visible, windowShown }) {
+  return !!(hasView && economyMode && !visible && windowShown);
 }
 
 // Intervalo entre cada captura na fila, para não fotografar todas no mesmo instante.

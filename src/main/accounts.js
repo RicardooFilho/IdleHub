@@ -171,7 +171,6 @@ class AccountManager {
     this.timer = null;
     this.ticking = false;
     this.windowShown = !!(win && !win.isDestroyed() && win.isVisible() && !win.isMinimized());
-    this.trayDetached = false; // true enquanto a janela está na bandeja com trayEconomy ligado
     this.economyTimer = null; // ciclo de fotos do modo econômico (economy.js)
     this.economySnapTimers = new Set();
     this.internetDown = false; // um aviso só para o app inteiro, não um por conta
@@ -235,7 +234,7 @@ class AccountManager {
         rt = {
           key, view: null, status: 'sleeping', fails: 0, blank: 0, mem: 0, reloads: 0,
           lastReload: 0, values: {}, trig: {}, baseUrl: null, zoom: null, fps: undefined, cssPaused: undefined,
-          muted: undefined, visible: false, detached: false, mode: 'hidden', lastSnapAt: 0, loadStart: 0, loggedOutNotified: false,
+          muted: undefined, visible: false, mode: 'hidden', lastSnapAt: 0, loadStart: 0, loggedOutNotified: false,
           pausedUntil: 0, sessionTakenNotified: false,
           lastEvent: '', title: '', failures: [], gaveUp: false, retryAttempt: 0, retryTimer: null,
           crashTimer: null, downNotified: false, challengeSince: 0, challengeNotified: false, reconnectingSince: 0,
@@ -284,10 +283,9 @@ class AccountManager {
     setupGoogleLogin(view.webContents.session);
     view.setBackgroundColor('#0f1117');
     view.setVisible(false);
-    if (!this.trayDetached) this.win.contentView.addChildView(view);
+    this.win.contentView.addChildView(view);
     rt.view = view;
     rt.visible = false;
-    rt.detached = this.trayDetached;
     rt.zoom = null;
     rt.fps = undefined;
     rt.cssPaused = undefined;
@@ -323,7 +321,7 @@ class AccountManager {
       rt.zoom = null;
       this.applyLayout();
       this.onChange();
-      if (this.find(rt.key).g?.economyMode && !rt.visible && this.windowShown && !this.trayDetached) {
+      if (this.find(rt.key).g?.economyMode && !rt.visible && this.windowShown) {
         this.scheduleEconomySnap(rt.key, 800);
       }
     });
@@ -641,7 +639,6 @@ class AccountManager {
     const view = rt.view;
     rt.view = null;
     rt.visible = false;
-    rt.detached = false;
     rt.lastSnapAt = 0;
     rt.mem = 0;
     rt.createdAt = 0;
@@ -676,8 +673,8 @@ class AccountManager {
     const view = new WebContentsView({ webPreferences });
     view.setBackgroundColor('#0f1117');
     view.setVisible(false);
-    if (!this.trayDetached) this.win.contentView.addChildView(view);
-    const sub = { id: cfg.id, url: cfg.url, view, visible: false, detached: this.trayDetached, zoom: null, muted: undefined, lastInputAt: 0 };
+    this.win.contentView.addChildView(view);
+    const sub = { id: cfg.id, url: cfg.url, view, visible: false, zoom: null, muted: undefined, lastInputAt: 0 };
     rt.subs.set(cfg.id, sub);
 
     const wc = view.webContents;
@@ -937,53 +934,6 @@ class AccountManager {
     if (this.windowShown) this.triggerFreshEconomySnaps();
   }
 
-  // Bandeja econômica (opt-in nas Configurações): tira as views da janela enquanto na bandeja,
-  // parando o desenho a 30 fps (docs/modo-economico.md). Ao abrir a janela, recoloca tudo.
-  setTrayHidden(hidden) {
-    if (hidden) {
-      if (!this.getConfig().settings.trayEconomy || this.trayDetached) return;
-      this.trayDetached = true;
-      for (const rt of this.rt.values()) {
-        if (rt.view && !rt.detached) {
-          try {
-            this.win.contentView.removeChildView(rt.view);
-          } catch {}
-          rt.detached = true;
-          rt.visible = false;
-        }
-        for (const sub of rt.subs.values()) {
-          if (!sub.detached) {
-            try {
-              this.win.contentView.removeChildView(sub.view);
-            } catch {}
-            sub.detached = true;
-            sub.visible = false;
-          }
-        }
-      }
-      return;
-    }
-    if (!this.trayDetached) return;
-    this.trayDetached = false;
-    for (const rt of this.rt.values()) {
-      if (rt.view && rt.detached) {
-        try {
-          this.win.contentView.addChildView(rt.view);
-        } catch {}
-        rt.detached = false;
-      }
-      for (const sub of rt.subs.values()) {
-        if (sub.detached) {
-          try {
-            this.win.contentView.addChildView(sub.view);
-          } catch {}
-          sub.detached = false;
-        }
-      }
-    }
-    this.applyLayout();
-  }
-
   applyLayout() {
     const s = this.getConfig().settings;
     const vis = new Map(this.layout.map((t) => [t.key, t]));
@@ -991,7 +941,7 @@ class AccountManager {
       if (!rt.view) continue;
       const wc = rt.view.webContents;
       if (wc.isDestroyed()) continue;
-      const t = this.trayDetached ? null : vis.get(rt.key);
+      const t = vis.get(rt.key);
       if (t) {
         rt.view.setBounds({
           x: Math.round(t.x),
@@ -1015,7 +965,7 @@ class AccountManager {
         }
         rt.mode = 'hidden';
       }
-      const fps = rt.mode === 'focus' ? 0 : rt.mode === 'mosaic' ? s.mosaicFps : s.backgroundFps;
+      const fps = rt.mode === 'focus' ? s.focusFps : rt.mode === 'mosaic' ? s.mosaicFps : s.backgroundFps;
       if (rt.fps !== fps) {
         rt.fps = fps;
         wc.executeJavaScript(`window.__idleHubSetFps && window.__idleHubSetFps(${Number(fps) || 0})`, true).catch(() => {});
@@ -1383,23 +1333,23 @@ class AccountManager {
   // Quando a pessoa volta para a janela ou abre o mosaico, fotografa logo as contas econômicas
   // que ainda estão sem foto recente (espalhadas de leve para não travar).
   triggerFreshEconomySnaps() {
-    if (!this.windowShown || this.trayDetached) return;
+    if (!this.windowShown) return;
     const now = Date.now();
     let i = 0;
     for (const rt of this.rt.values()) {
       const { g } = this.find(rt.key);
-      if (!shouldCaptureEconomy({ hasView: !!rt.view, economyMode: !!g?.economyMode, visible: rt.visible, windowShown: this.windowShown, trayDetached: this.trayDetached })) continue;
+      if (!shouldCaptureEconomy({ hasView: !!rt.view, economyMode: !!g?.economyMode, visible: rt.visible, windowShown: this.windowShown })) continue;
       if (now - (rt.lastSnapAt || 0) < 10000) continue;
       this.scheduleEconomySnap(rt.key, 200 + i++ * 250);
     }
   }
 
   captureEconomyAll() {
-    if (!this.windowShown || this.trayDetached) return;
+    if (!this.windowShown) return;
     const list = [];
     for (const rt of this.rt.values()) {
       const { g } = this.find(rt.key);
-      if (shouldCaptureEconomy({ hasView: !!rt.view, economyMode: !!g?.economyMode, visible: rt.visible, windowShown: this.windowShown, trayDetached: this.trayDetached })) {
+      if (shouldCaptureEconomy({ hasView: !!rt.view, economyMode: !!g?.economyMode, visible: rt.visible, windowShown: this.windowShown })) {
         list.push(rt.key);
       }
     }
@@ -1410,7 +1360,7 @@ class AccountManager {
 
   async captureEconomyOne(rt) {
     const { g } = this.find(rt.key);
-    if (!shouldCaptureEconomy({ hasView: !!rt.view, economyMode: !!g?.economyMode, visible: rt.visible, windowShown: this.windowShown, trayDetached: this.trayDetached })) return;
+    if (!shouldCaptureEconomy({ hasView: !!rt.view, economyMode: !!g?.economyMode, visible: rt.visible, windowShown: this.windowShown })) return;
     const wc = rt.view.webContents;
     if (wc.isDestroyed()) return;
     rt.lastSnapAt = Date.now();

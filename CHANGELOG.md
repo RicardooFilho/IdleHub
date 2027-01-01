@@ -2,6 +2,15 @@
 
 Tudo que muda para quem usa o IdleHub. O histórico do IdleLive avulso, de antes de entrar no IdleHub, está em [idlelive/CHANGELOG.md](idlelive/CHANGELOG.md).
 
+## 31/12/2026
+
+### Novidades
+- **FPS da conta expandida**: em **Configurações → Desempenho**, o novo campo **FPS da conta expandida** (60 por padrão; 0 = sem limite, como era antes). Antes ela desenhava na velocidade do monitor: num monitor de 240 Hz eram ~240 quadros por segundo, gastando um núcleo inteiro do PC só nela. Só limita a animação: o jogo segue rodando igual.
+
+### Mudanças
+- **Menos CPU em monitor de 144 Hz ou mais**: o IdleHub agora desenha no máximo ~60 vezes por segundo, mesmo que o monitor seja mais rápido. Antes, num monitor de 240 Hz, cada conta na tela trabalhava 240 vezes por segundo, mesmo com o jogo limitado a 30 FPS. Medido com 4 contas no mosaico: a CPU caiu para menos da metade, e os jogos rodam na mesma velocidade. Em monitores de 75 Hz, as contas do mosaico voltam a ter 30 FPS (antes ficavam em 25).
+- **Economizar recursos na bandeja** agora minimiza a janela e tira ela da barra de tarefas ao fechar no **X** (ou ao começar minimizado), em vez de tirar os jogos da janela. Gasta o mesmo pouco de CPU, mas a animação dos jogos fica em cerca de 1 quadro por segundo em vez de parar de vez. Para voltar, clique no ícone perto do relógio (ou use o Alt+Tab). Continua desligada por padrão: desligada, a janela só é escondida, como antes.
+
 ## 20/12/2026
 
 ### Novidades

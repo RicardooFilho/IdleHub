@@ -16,13 +16,12 @@ test('constantes do modo econômico seguem as medições do projeto', () => {
 });
 
 test('shouldCaptureEconomy só captura conta acordada, econômica, escondida e com a janela visível', () => {
-  const base = { hasView: true, economyMode: true, visible: false, windowShown: true, trayDetached: false };
+  const base = { hasView: true, economyMode: true, visible: false, windowShown: true };
   assert.equal(shouldCaptureEconomy(base), true);
   assert.equal(shouldCaptureEconomy({ ...base, hasView: false }), false);
   assert.equal(shouldCaptureEconomy({ ...base, economyMode: false }), false);
   assert.equal(shouldCaptureEconomy({ ...base, visible: true }), false);
   assert.equal(shouldCaptureEconomy({ ...base, windowShown: false }), false);
-  assert.equal(shouldCaptureEconomy({ ...base, trayDetached: true }), false);
 });
 
 test('economySnapGap espalha as capturas dentro do intervalo com piso seguro', () => {

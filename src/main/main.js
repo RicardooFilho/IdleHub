@@ -28,6 +28,11 @@ if (process.env.IDLEHUB_DATA) app.setPath('userData', process.env.IDLEHUB_DATA);
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+// O Chromium desenha no ritmo do monitor (240 vezes por segundo num de 240 Hz, 144 num de 144), mesmo com o limite
+// de FPS do jogo: animações de CSS e a composição das contas seguem esse ritmo. 64 (e não 60) porque o Chromium
+// entrega ~6% menos que o pedido, e o mosaico precisa de 30 inteiros. Medido: CPU -58% com 4 contas num monitor
+// de 239 Hz, temporizadores em 100% (docs/modo-economico.md).
+app.commandLine.appendSwitch('fake-vsync-rate', '64');
 // Recursos do Chromium que o app não usa e que seguram páginas antigas/serviços na RAM.
 app.commandLine.appendSwitch('disable-features', 'BackForwardCache,Translate,MediaRouter');
 
@@ -124,8 +129,24 @@ function onSecondInstance(_e, argv) {
   showWindow();
 }
 
+// Fechar para a bandeja. Por padrão a janela só é escondida: as contas continuam desenhando a 30 quadros/s sem
+// ninguém ver (~6% de CPU com 4 contas), mas os jogos ficam iguais a com a janela aberta. Com "Economizar recursos
+// na bandeja", ela é minimizada e sai da barra de tarefas: para de desenhar (0,2% de CPU), mas o requestAnimationFrame
+// cai para ~1 quadro/s, como ao minimizar à mão. Por isso fica como opção (docs/modo-economico.md).
+function hideToTray() {
+  if (!win || win.isDestroyed()) return;
+  if (!cfg.settings.trayEconomy) return win.hide();
+  const neverShown = !win.isVisible();
+  win.setSkipTaskbar(true);
+  win.minimize();
+  // "Começar minimizado": a janela aparece pela primeira vez já minimizada e o Windows pode criar o botão da barra
+  // de tarefas depois do setSkipTaskbar. Tira de novo quando ele já existe.
+  if (neverShown) setTimeout(() => win && !win.isDestroyed() && win.isMinimized() && win.setSkipTaskbar(true), 1000);
+}
+
 function showWindow() {
   if (!win || win.isDestroyed()) return;
+  win.setSkipTaskbar(false); // voltou da bandeja econômica: o botão da barra de tarefas volta junto
   if (win.isMinimized()) win.restore();
   win.show();
   win.focus();
@@ -264,11 +285,12 @@ function createWindow() {
   }
   win.once('ready-to-show', () => {
     if (!cfg.settings.startMinimized || !cfg.onboarded) win.show();
+    else if (cfg.settings.trayEconomy) hideToTray();
   });
   win.on('close', (e) => {
     if (!quitting && cfg.settings.closeToTray) {
       e.preventDefault();
-      win.hide();
+      hideToTray();
       if (!trayHintShown) {
         trayHintShown = true;
         notify('IdleHub continua rodando', 'As contas seguem ativas. Use o ícone perto do relógio para abrir ou sair.', undefined, { phone: false });
@@ -285,15 +307,12 @@ function createWindow() {
     panel?.setWindowShown(false);
     mgr?.setWindowShown(false);
   };
-  win.on('show', () => {
-    mgr?.setTrayHidden(false);
+  win.on('show', onShown);
+  win.on('restore', () => {
+    win.setSkipTaskbar(false); // voltou da bandeja econômica por outro caminho (Alt+Tab): o botão volta junto
     onShown();
   });
-  win.on('restore', onShown);
-  win.on('hide', () => {
-    onHidden();
-    mgr?.setTrayHidden(true);
-  });
+  win.on('hide', onHidden);
   win.on('minimize', onHidden);
   win.webContents.setWindowOpenHandler(({ url }) => {
     // Só http(s) vai para o navegador: outros esquemas (file:, ms-…) poderiam abrir programas.
@@ -462,6 +481,7 @@ function registerIpc() {
       connectionNotifyMin: Math.round(num(s.connectionNotifyMin, d.connectionNotifyMin, 0, 240)),
       backgroundFps: num(s.backgroundFps, d.backgroundFps, 0, 144),
       mosaicFps: num(s.mosaicFps, d.mosaicFps, 0, 144),
+      focusFps: num(s.focusFps, d.focusFps, 0, 240),
       trayEconomy: !!s.trayEconomy,
       pauseCssAnimations: !!s.pauseCssAnimations,
       tileBaseWidth: num(s.tileBaseWidth, d.tileBaseWidth, 480, 3840),

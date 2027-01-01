@@ -177,7 +177,7 @@ modos "limitar" dão o mesmo atraso nos temporizadores e param o rAF de vez).
 1. **Confirmar no app real** o que o AGENTS.md assume: com contas reais, escondidas e minimizadas, o rAF cai para 1 fps
    e o `setTimeout` perde 5% a 16%? Se sim, o texto "o limite de FPS só reduz a animação" precisa ser corrigido, e
    aceitar isso nas escondidas (o que já acontece hoje) vira uma decisão consciente.
-2. Decidir se a **bandeja** deve esconder as views (ganho de ~6% de CPU com 4 contas), pagando o mesmo custo.
+2. Decidir se a **bandeja** deve esconder as views (ganho de ~6% de CPU com 4 contas), pagando o mesmo custo. (Feito em 31/12/2026 como opção desligada por padrão: veja "Bandeja, ritmo de quadros e FPS da conta expandida".)
 3. Se o modo econômico voltar: por jogo (opt-in), desligado por padrão, com aviso de que "jogos que contam por
    quadro ou por `setTimeout` andam mais devagar", usando `setVisible(false)` + `capturePage` a cada 15 s.
 
@@ -202,6 +202,87 @@ explicação provável (inferência, não confirmada): pedindo quadro a cada atu
 temporizadores precisos; sem isso, o Windows volta à resolução de ~15,6 ms e um `setTimeout` de 50 ms vira ~56 ms.
 Ou seja, os pedidos "inúteis" do limitador de hoje estão ajudando os jogos. Não mexa nele sem medir esse efeito.
 
+## Bandeja, ritmo de quadros e FPS da conta expandida (28/11 e 31/12/2026)
+
+Duas rodadas da mesma sonda. A de **28/11/2026** foi feita com monitor de **239 Hz**, 60 s por cenário. A de
+**31/12/2026** foi curta (30 s por cenário, uma rodada só), com o PC parado e o monitor provavelmente apagado: o
+Windows dizia 239 Hz, mas sem `fake-vsync-rate` a página desenhou no máximo **75** quadros/s, então o "ritmo do
+monitor" nessa rodada foi 75 Hz.
+
+### Bandeja
+
+Com 4 contas escondidas (`setVisible(false)`, o que o app faz com as que não estão na tela), 31/12/2026:
+
+| Bandeja | rAF (fps) | setTimeout | setInterval / Date / WS | CPU total | Mem. contas |
+|---|---|---|---|---|---|
+| `win.hide()` (padrão) | 29,7 | 91% | 100% | 2,5% | 475 MB |
+| minimizada e fora da barra de tarefas (`trayEconomy` de agora, estado `tray-min`) | 1,0 | 80% | 100% | 0,2% | 168 MB |
+| views tiradas da janela + `win.hide()` (`trayEconomy` de antes, 05/12) | 0,0 | 81% | 100% | 0,2% | 166 MB |
+
+- Com `win.hide()` o Chromium continua desenhando as contas a 30 quadros/s sem ninguém ver. Na rodada de 28/11:
+  2,4% de CPU com `win.hide()` contra 0,2% minimizada, `setTimeout` igual (98%) nas duas. Nos jogos reais, minimizar
+  levou o app de ~38% para ~8% da CPU do PC (11 contas, medido à mão em 28/11).
+- **Decisão:** a bandeja padrão continua com `win.hide()`, porque minimizada o `requestAnimationFrame` cai para
+  1 quadro/s (o piso do projeto é 30) e o `setTimeout` encadeado fica mais lento (aqui, 80%; em 28/11, igual). Isso
+  quebra a regra de ouro para jogos que contam progresso por quadro. O ganho fica na opção **Economizar recursos na
+  bandeja** (`trayEconomy`, desligada por padrão, com aviso), que agora **minimiza** a janela e a tira da barra de
+  tarefas (`hideToTray()` em `src/main/main.js`) em vez de tirar as views da janela: mesma CPU (0,2%), mas o rAF fica
+  em 1 quadro/s em vez de parar de vez (0), e não há mais views para tirar e recolocar ao abrir a janela.
+- Minimizada e fora da barra de tarefas, a janela ainda aparece no Alt+Tab. Voltar por ele devolve o botão da barra
+  de tarefas (evento `restore`).
+
+### `fake-vsync-rate` e FPS da conta expandida
+
+O Chromium desenha no ritmo do monitor mesmo com o limitador de FPS do preload: animações de CSS e a composição das
+contas seguem esse ritmo. `fake-vsync-rate` dá a ele um ritmo fixo.
+
+28/11/2026, monitor de 239 Hz, 4 contas visíveis:
+
+| `fake-vsync-rate` | Limite | rAF (fps) | setTimeout | CPU total |
+|---|---|---|---|---|
+| (do monitor, 239 Hz) | sem limite (era o da conta expandida) | 211 a 237 | 94% a 98% | 15,5% a 15,9% |
+| (do monitor, 239 Hz) | 60 | 59 a 60 | 97% a 98% | 9,1% |
+| (do monitor, 239 Hz) | 30 | 30 | 98% | 7,1% a 7,7% |
+| 60 | 30 | 28,2 | 98% | 3,1% |
+| **64** | **30** | **30,0** | **98%** | **3,2%** |
+| **64** | **60** | **59,8** | **98%** | **5,0%** |
+| 64 | sem limite | 59,9 | 98% | 4,9% |
+
+31/12/2026, "monitor" a 75 Hz (veja acima), 4 contas visíveis:
+
+| `fake-vsync-rate` | Limite | rAF (fps) | setTimeout | CPU total |
+|---|---|---|---|---|
+| (do monitor, 75 Hz) | 30 | **25,0** | 94% | 2,8% |
+| **64** | **30** | **29,7** | 91% a 93% | **2,5%** |
+| (do monitor, 75 Hz) | 60 | 37,5 | 94% | 3,3% |
+| **64** | **60** | **59,3** | 95% | **4,0%** |
+| (do monitor, 75 Hz) | sem limite | 75,0 | 94% | 5,1% |
+| 64 | sem limite | 59,4 | 95% | 3,9% |
+
+- `setInterval`, `Date` e WebSocket ficaram em 100% em todas.
+- Por que **64** e não 60: o Chromium entrega ~6% menos que o pedido; com 60 o mosaico fica em 28 quadros/s, abaixo
+  do piso de 30. Com 64, fica em 30.
+- Achado da rodada de 31/12: num ritmo de 75 Hz, o limitador de 30 **só consegue 25** (ele só pode desenhar em
+  quadros do monitor: 75 / 3). Com `fake-vsync-rate` 64 o mosaico volta para 30. O mesmo vale para monitores de
+  ritmo que não é múltiplo de 30 (75, 100, 165 Hz…).
+- **`focusFps`** (60 por padrão, 0 = sem limite): a conta expandida não tinha limite. Com `fake-vsync-rate` 64 ela já
+  fica em ~60, então o limite é uma segunda proteção (e vale se a chave sair um dia).
+- Baixar o FPS do mosaico **quase não economiza** (28/11: 30 → 15 → 10 deu 7,6% → 7,2% → 7,1% de CPU no ritmo de
+  239 Hz): o custo vem do Chromium trabalhando no ritmo do monitor, não do desenho do jogo.
+- `disable-gpu-vsync` sozinha não mudou nada (28/11, 7,7%).
+- Não medido: monitor de 60 Hz de verdade (o app passa a desenhar a 64 em vez de 60, ~7% a mais na pior hipótese) e
+  se a imagem fica com cortes (*tearing*) em algum PC.
+
+### Para repetir
+
+```
+node scripts/economy-probe/run.js --modes=hidden,removed --states=tray,tray-min --ms=30000
+node scripts/economy-probe/run.js --modes=visible --states=normal --fps=30,60,0 --vsync=monitor,64 --ms=30000
+```
+
+`--vsync` e `--fps` aceitam listas (`monitor` = sem a chave); o padrão da sonda é 64, como o app. Para experimentar
+outras chaves: `IDLEHUB_PROBE_SWITCHES="chave,chave=valor"`.
+
 ## Limites da medição
 
 - **Página sintética**, não jogos reais: sem login, sem áudio, sem Worker/WebGL. Jogos de verdade podem pesar mais
@@ -210,7 +291,7 @@ Ou seja, os pedidos "inúteis" do limitador de hoje estão ajudando os jogos. N�
   (81% a 92% no mesmo modo), então ele só aponta a direção. Os outros números foram estáveis.
 - A **cobertura por outra janela** não mudou nada; a explicação provável (a chave `disable-backgrounding-occluded-windows`)
   é uma **inferência**, não foi testada sem a chave, e não confirmamos por outro meio que a janela de cima cobria tudo.
-- "Bandeja" aqui é só `win.hide()`. Não testamos tela bloqueada, monitor desligado, suspensão nem troca de usuário.
+- "Bandeja" nas tabelas grandes é só `win.hide()`; a minimizada (`tray-min`) está na seção de 28/11 e 31/12. Não testamos de propósito tela bloqueada, monitor desligado (a rodada de 31/12 provavelmente foi com ele apagado), suspensão nem troca de usuário.
 - Medimos até **9 minutos**; efeitos que só aparecem depois de horas (vazamentos, limitação mais agressiva) não foram vistos.
 - O mosaico foi medido numa janela de 760×480 (contas pequenas, ~380×240). Em tela cheia a referência visível custa mais.
 - Os dados brutos (um cenário por linha) estão em [`modo-economico-dados.jsonl`](modo-economico-dados.jsonl).
